@@ -20,25 +20,35 @@ jobs:
             cd /opt/vital-fitness
             git pull origin main
             cd vital-fitness
+
+            # 确保 Docker 服务处于运行状态
+            if ! docker info >/dev/null 2>&1; then
+              echo ">>> Docker daemon 未运行，尝试启动..."
+              (systemctl start docker || service docker start || sudo systemctl start docker || sudo service docker start)
+              sleep 3
+            fi
+
             # 若 GitHub Secrets 配置了敏感环境变量则注入（兼容 WECHAT_* 与 WX_* 命名），否则回退读取服务器本地 .env
-            [ -n "${{ secrets.JWT_SECRET }}" ] && export JWT_SECRET="${{ secrets.JWT_SECRET }}"
-            [ -n "${{ secrets.WX_APP_ID }}" ] && export WX_APP_ID="${{ secrets.WX_APP_ID }}"
-            [ -z "${WX_APP_ID}" ] && [ -n "${{ secrets.WECHAT_APP_ID }}" ] && export WX_APP_ID="${{ secrets.WECHAT_APP_ID }}"
-            [ -n "${{ secrets.WX_APP_SECRET }}" ] && export WX_APP_SECRET="${{ secrets.WX_APP_SECRET }}"
-            [ -z "${WX_APP_SECRET}" ] && [ -n "${{ secrets.WECHAT_APP_SECRET }}" ] && export WX_APP_SECRET="${{ secrets.WECHAT_APP_SECRET }}"
-            [ -n "${{ secrets.DASHSCOPE_API_KEY }}" ] && export DASHSCOPE_API_KEY="${{ secrets.DASHSCOPE_API_KEY }}"
-            [ -n "${{ secrets.DB_PASSWORD }}" ] && export DB_PASSWORD="${{ secrets.DB_PASSWORD }}"
-            [ -n "${{ secrets.MYSQL_ROOT_PASSWORD }}" ] && export MYSQL_ROOT_PASSWORD="${{ secrets.MYSQL_ROOT_PASSWORD }}"
+            if [ -n "${{ secrets.JWT_SECRET }}" ]; then export JWT_SECRET="${{ secrets.JWT_SECRET }}"; fi
+            if [ -n "${{ secrets.WX_APP_ID }}" ]; then export WX_APP_ID="${{ secrets.WX_APP_ID }}"; fi
+            if [ -z "${WX_APP_ID}" ] && [ -n "${{ secrets.WECHAT_APP_ID }}" ]; then export WX_APP_ID="${{ secrets.WECHAT_APP_ID }}"; fi
+            if [ -n "${{ secrets.WX_APP_SECRET }}" ]; then export WX_APP_SECRET="${{ secrets.WX_APP_SECRET }}"; fi
+            if [ -z "${WX_APP_SECRET}" ] && [ -n "${{ secrets.WECHAT_APP_SECRET }}" ]; then export WX_APP_SECRET="${{ secrets.WECHAT_APP_SECRET }}"; fi
+            if [ -n "${{ secrets.DASHSCOPE_API_KEY }}" ]; then export DASHSCOPE_API_KEY="${{ secrets.DASHSCOPE_API_KEY }}"; fi
+            if [ -n "${{ secrets.DB_PASSWORD }}" ]; then export DB_PASSWORD="${{ secrets.DB_PASSWORD }}"; fi
+            if [ -n "${{ secrets.MYSQL_ROOT_PASSWORD }}" ]; then export MYSQL_ROOT_PASSWORD="${{ secrets.MYSQL_ROOT_PASSWORD }}"; fi
+
             # 若 Secrets 与本地 .env 均未配置 JWT_SECRET，自动生成持久化随机密钥避免空密钥签发
             if [ -z "${JWT_SECRET}" ] && ! grep -q '^JWT_SECRET=' .env 2>/dev/null; then
               echo "JWT_SECRET=$(openssl rand -hex 32)" >> .env
             fi
+
             docker compose up -d mysql
             docker compose down api web --remove-orphans || true
             docker compose build --no-cache api web
             docker compose up -d api web
             docker image prune -f
-            sleep 5
+            sleep 6
             docker compose ps
             curl -sf http://127.0.0.1:8080/health && echo ""
             curl -sfI http://127.0.0.1:80 | head -n 5
