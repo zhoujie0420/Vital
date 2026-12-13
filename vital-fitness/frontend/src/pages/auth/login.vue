@@ -14,6 +14,7 @@
 				<text class="app-subtitle">记录每一个进步的瞬间</text>
 			</view>
 
+			<!-- #ifdef MP-WEIXIN -->
 			<view class="login-section">
 				<view class="login-btn" :class="{ loading: loading }" @tap="handleWxLogin">
 					<text class="btn-text">{{ loading ? '登录中...' : '微信一键登录' }}</text>
@@ -23,6 +24,36 @@
 					<text class="browse-text">先体验再登录</text>
 				</view>
 			</view>
+			<!-- #endif -->
+
+			<!-- #ifndef MP-WEIXIN -->
+			<view class="login-section">
+				<view class="form-card">
+					<view class="input-group">
+						<text class="input-label">用户名 / 邮箱</text>
+						<input v-model="form.username" class="form-input" placeholder="请输入用户名或邮箱"
+							placeholder-class="input-placeholder" />
+					</view>
+					<view class="input-group">
+						<text class="input-label">密码</text>
+						<input v-model="form.password" password class="form-input" placeholder="请输入密码"
+							placeholder-class="input-placeholder" @confirm="handlePasswordLogin" />
+					</view>
+				</view>
+
+				<view class="login-btn primary-login" :class="{ loading: loading }" @tap="handlePasswordLogin">
+					<text class="btn-text">{{ loading ? '登录中...' : '登录' }}</text>
+				</view>
+
+				<view class="auth-links">
+					<text class="auth-link" @tap="goToRegister">没有账号？立即注册</text>
+				</view>
+
+				<view class="browse-btn" @tap="browseFirst">
+					<text class="browse-text">先体验再登录</text>
+				</view>
+			</view>
+			<!-- #endif -->
 		</view>
 	</view>
 </template>
@@ -30,10 +61,46 @@
 <script setup>
 	import { ref } from 'vue'
 	import { useUserStore } from '../../store'
-	import { wxLogin } from '../../api/user'
+	import { useDietPlanStore } from '../../store/dietPlan'
+	import { wxLogin, login } from '../../api/user'
 
 	const loading = ref(false)
 	const userStore = useUserStore()
+	const dietPlanStore = useDietPlanStore()
+	const form = ref({ username: '', password: '' })
+
+	const navigateAfterLogin = () => {
+		setTimeout(() => {
+			const pages = getCurrentPages()
+			if (pages.length > 1) {
+				uni.navigateBack()
+			} else {
+				uni.switchTab({ url: '/pages/index/index' })
+			}
+		}, 600)
+	}
+
+	const handlePasswordLogin = async () => {
+		const username = form.value.username.trim()
+		const password = form.value.password
+		if (!username || !password) {
+			uni.showToast({ title: '请输入用户名和密码', icon: 'none' })
+			return
+		}
+		loading.value = true
+		try {
+			const res = await login({ username, password })
+			userStore.saveLoginInfo({ token: res.data.token, user: res.data.user })
+			dietPlanStore.init()
+			dietPlanStore.syncFromServer()
+			uni.showToast({ title: '登录成功', icon: 'success' })
+			navigateAfterLogin()
+		} catch (err) {
+			// request.js 已提示具体错误
+		} finally {
+			loading.value = false
+		}
+	}
 
 	const handleWxLogin = () => {
 		loading.value = true
@@ -43,16 +110,10 @@
 				try {
 					const res = await wxLogin(loginRes.code)
 					userStore.saveLoginInfo({ token: res.data.token, user: res.data.user })
+					dietPlanStore.init()
+					dietPlanStore.syncFromServer()
 					uni.showToast({ title: '登录成功', icon: 'success' })
-					setTimeout(() => {
-						// 登录成功后返回上一页，若无则跳转首页
-						const pages = getCurrentPages()
-						if (pages.length > 1) {
-							uni.navigateBack()
-						} else {
-							uni.switchTab({ url: '/pages/index/index' })
-						}
-					}, 1000)
+					navigateAfterLogin()
 				} catch (err) {
 					uni.showToast({ title: '登录失败', icon: 'none' })
 				} finally { loading.value = false }
@@ -64,8 +125,11 @@
 		})
 	}
 
+	const goToRegister = () => {
+		uni.navigateTo({ url: '/pages/auth/register' })
+	}
+
 	const browseFirst = () => {
-		// 未登录先浏览体验：返回上一页或进入首页
 		const pages = getCurrentPages()
 		if (pages.length > 1) {
 			uni.navigateBack()
@@ -114,11 +178,13 @@
 	flex-direction: column;
 	justify-content: center;
 	padding: 60rpx 48rpx;
+	max-width: 720rpx;
+	margin: 0 auto;
 }
 
 .logo-section {
 	text-align: center;
-	margin-bottom: 120rpx;
+	margin-bottom: 88rpx;
 
 	.logo-mark {
 		width: 140rpx;
@@ -156,6 +222,41 @@
 	}
 }
 
+.form-card {
+	background: rgba(250, 250, 249, 0.05);
+	border: 0.5rpx solid rgba(250, 250, 249, 0.10);
+	border-radius: $radius-xl;
+	padding: $spacing-xl;
+	margin-bottom: $spacing-lg;
+
+	.input-group {
+		margin-bottom: $spacing-lg;
+		&:last-child { margin-bottom: 0; }
+	}
+	.input-label {
+		display: block;
+		font-size: $font-caption1;
+		color: rgba(250, 250, 249, 0.55);
+		margin-bottom: $spacing-xs;
+		font-weight: 500;
+	}
+	.form-input {
+		width: 100%;
+		height: 84rpx;
+		padding: 0 $spacing-lg;
+		border-radius: $radius-md;
+		background: rgba(250, 250, 249, 0.07);
+		border: 1rpx solid rgba(250, 250, 249, 0.08);
+		color: #FAFAF9;
+		font-size: $font-body;
+		box-sizing: border-box;
+	}
+}
+
+.input-placeholder {
+	color: rgba(250, 250, 249, 0.25);
+}
+
 .login-section {
 	.login-btn {
 		background: rgba(250, 250, 249, 0.08);
@@ -167,9 +268,15 @@
 		text-align: center;
 		transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 
+		&.primary-login {
+			background: $color-primary;
+			border-color: transparent;
+			box-shadow: 0 8rpx 32rpx rgba(16, 185, 129, 0.32);
+		}
+
 		&:active {
 			transform: scale(0.97);
-			background: rgba(250, 250, 249, 0.14);
+			opacity: 0.9;
 		}
 		&.loading { opacity: 0.5; pointer-events: none; }
 
@@ -177,6 +284,16 @@
 			font-size: $font-callout;
 			font-weight: 600;
 			color: #FAFAF9;
+		}
+	}
+
+	.auth-links {
+		margin-top: $spacing-lg;
+		text-align: center;
+		.auth-link {
+			font-size: $font-subhead;
+			color: $color-primary;
+			font-weight: 500;
 		}
 	}
 
@@ -189,7 +306,7 @@
 	}
 
 	.browse-btn {
-		margin-top: $spacing-2xl;
+		margin-top: $spacing-xl;
 		text-align: center;
 		padding: $spacing-md 0;
 

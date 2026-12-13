@@ -90,11 +90,15 @@ vital-fitness/
 - 今日热量概览 + 三大营养素进度条
 - 完整 CRUD + 分页加载 + 下拉刷新
 
-### 饮食规划（开发中）
+### 饮食规划
 - 5 个系统预设模板（均衡饮食、碳循环、碳水渐降、高蛋白增肌、低碳减脂）
 - 基于体重自动计算每日营养目标
 - 碳循环 / 碳水渐降等多种方案类型
-- Pinia Store + localStorage 持久化
+- Pinia Store + localStorage 离线缓存 + 登录后云端持久化同步
+
+### AI 食物识别
+- 支持拍照或相册上传食物图片，调用 DashScope `qwen-vl-plus` 自动识别食物名称、份量与营养成分
+- 低置信度项标记“结果仅供参考”，支持按项勾选与克数调整后批量写入饮食记录
 
 ### 体重管理
 - 大号数字输入 + BMI 自动计算
@@ -154,7 +158,9 @@ go run cmd/main.go
 
 ```bash
 cd vital-fitness
-docker-compose up -d
+cp .env.example .env
+# 编辑 .env 填入 JWT_SECRET、WX_APP_ID、WX_APP_SECRET、DASHSCOPE_API_KEY 等真实配置
+docker compose up -d --build
 ```
 
 ### 服务器部署
@@ -168,6 +174,8 @@ curl -sSL https://raw.githubusercontent.com/zhoujie0420/Vital/main/vital-fitness
 ### 认证（无需 Token）
 | 方法 | 路径 | 说明 |
 |------|------|------|
+| POST | /api/v1/auth/register | Web 端账号注册（返回 Token） |
+| POST | /api/v1/auth/login | Web 端账号/邮箱密码登录 |
 | POST | /api/v1/auth/wx-login | 微信登录 |
 | POST | /api/v1/auth/logout | 登出 |
 
@@ -180,23 +188,31 @@ curl -sSL https://raw.githubusercontent.com/zhoujie0420/Vital/main/vital-fitness
 ### 训练
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| GET | /api/v1/exercises/ | 获取动作库 |
+| GET | /api/v1/exercises/ | 获取动作库（系统预置 20 个动作） |
 | POST | /api/v1/exercises/ | 创建动作 |
-| POST | /api/v1/workouts/ | 创建训练记录 |
+| POST | /api/v1/workouts/ | 创建训练记录（支持 `set_details` 逐组明细与自重 0kg） |
 | GET | /api/v1/workouts/ | 获取训练列表（category/page/page_size） |
+| GET | /api/v1/workouts/history | 获取某动作最近记录与 PR（`exercise_id`） |
 | GET | /api/v1/workouts/:id | 获取训练详情 |
 | PUT | /api/v1/workouts/:id | 更新训练记录 |
 | DELETE | /api/v1/workouts/:id | 删除训练记录 |
 
-### 饮食
+### 饮食与规划
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| GET | /api/v1/foods/ | 搜索食物库（keyword/category） |
+| GET | /api/v1/foods/ | 搜索食物库（keyword/category，预置 48 种常见食物） |
 | POST | /api/v1/foods/ | 创建自定义食物 |
+| POST | /api/v1/foods/recognize | AI 拍照识别食物营养 |
 | POST | /api/v1/diets/ | 创建饮食记录 |
 | GET | /api/v1/diets/ | 获取饮食列表 |
 | PUT | /api/v1/diets/:id | 更新饮食记录 |
 | DELETE | /api/v1/diets/:id | 删除饮食记录 |
+| GET | /api/v1/diet-plans/ | 获取云端饮食规划列表 |
+| POST | /api/v1/diet-plans/ | 创建/同步饮食规划 |
+| PUT | /api/v1/diet-plans/:id | 更新饮食规划 |
+| DELETE | /api/v1/diet-plans/:id | 删除饮食规划 |
+| POST | /api/v1/diet-plans/:id/activate | 启用指定饮食规划 |
+| POST | /api/v1/diet-plans/:id/deactivate | 停用指定饮食规划 |
 
 ### 体重
 | 方法 | 路径 | 说明 |

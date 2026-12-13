@@ -245,6 +245,7 @@
 <script>
 	import { getFoods, createFood, createDietRecord, recognizeFood } from '../../api/diet'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
+	import { convertToSelectedFood } from '../../utils/foodRecognitionCalc'
 
 	export default {
 		data() {
@@ -466,14 +467,7 @@
 				return ((food.fat_per_100g || 0) * g / 100).toFixed(1)
 			},
 			convertToSelectedFood(recognizedFood) {
-				return {
-					name: recognizedFood.name,
-					grams: parseFloat(recognizedFood.estimated_grams) || 0,
-					calories: parseFloat((recognizedFood.calories_per_100g * (parseFloat(recognizedFood.estimated_grams) || 0) / 100).toFixed(1)),
-					protein: parseFloat((recognizedFood.protein_per_100g * (parseFloat(recognizedFood.estimated_grams) || 0) / 100).toFixed(1)),
-					carbs: parseFloat((recognizedFood.carbs_per_100g * (parseFloat(recognizedFood.estimated_grams) || 0) / 100).toFixed(1)),
-					fat: parseFloat((recognizedFood.fat_per_100g * (parseFloat(recognizedFood.estimated_grams) || 0) / 100).toFixed(1))
-				}
+				return convertToSelectedFood(recognizedFood)
 			},
 			confirmRecognition() {
 				const selected = this.recognizedFoods.filter(f => f.selected)

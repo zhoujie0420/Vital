@@ -19,6 +19,8 @@ vital-fitness/backend/vendor/
 
 # Config (sensitive)
 vital-fitness/backend/configs/config.yaml
+.env
+vital-fitness/.env
 
 # Node
 vital-fitness/frontend/node_modules/

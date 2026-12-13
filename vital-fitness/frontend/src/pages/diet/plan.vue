@@ -68,7 +68,10 @@
 		return (app.globalData?.customBarHeight || 88) + 8
 	})
 
-	onShow(() => store.init())
+	onShow(() => {
+		store.init()
+		store.syncFromServer()
+	})
 
 	const goBack = () => uni.navigateBack()
 

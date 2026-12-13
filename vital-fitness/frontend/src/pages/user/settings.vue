@@ -30,7 +30,7 @@
 			</view>
 		</view>
 
-		<view class="logout-btn" @tap="handleLogout">
+		<view v-if="isLoggedIn" class="logout-btn" @tap="handleLogout">
 			<text class="logout-text">退出登录</text>
 		</view>
 	</view>
@@ -39,9 +39,12 @@
 <script setup>
 	import { computed } from 'vue'
 	import { logout } from '../../api/user'
+	import { useUserStore } from '../../store'
 	import { CURRENT_VERSION } from '../../utils/changelog'
 
 	const currentVersion = CURRENT_VERSION
+	const userStore = useUserStore()
+	const isLoggedIn = computed(() => userStore.isLoggedIn)
 
 	const topPadding = computed(() => {
 		const app = getApp()
@@ -52,9 +55,19 @@
 	const goToChangelog = () => uni.navigateTo({ url: '/pages/user/changelog' })
 	const clearCache = () => {
 		uni.showModal({
-			title: '清除缓存', content: '确定清除？',
+			title: '清除缓存',
+			content: '将清除本地缓存数据（不会退出登录），确定继续？',
 			success: (res) => {
-				if (res.confirm) uni.showToast({ title: '已清除', icon: 'success' })
+				if (res.confirm) {
+					try {
+						const token = uni.getStorageSync('token')
+						const userInfo = uni.getStorageSync('userInfo')
+						uni.clearStorageSync()
+						if (token) uni.setStorageSync('token', token)
+						if (userInfo) uni.setStorageSync('userInfo', userInfo)
+					} catch (e) {}
+					uni.showToast({ title: '已清除缓存', icon: 'success' })
+				}
 			}
 		})
 	}
@@ -64,8 +77,7 @@
 			success: async (res) => {
 				if (res.confirm) {
 					try { await logout() } catch (e) {}
-					uni.removeStorageSync('token')
-					uni.removeStorageSync('userInfo')
+					userStore.logout()
 					uni.showToast({ title: '已退出登录', icon: 'success' })
 					setTimeout(() => uni.navigateBack(), 800)
 				}

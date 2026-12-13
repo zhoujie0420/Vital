@@ -10,8 +10,8 @@ CREATE TABLE IF NOT EXISTS users (
     deleted_at TIMESTAMP NULL,
 
     username VARCHAR(50) NOT NULL UNIQUE,
-    email VARCHAR(100) NOT NULL UNIQUE,
-    phone VARCHAR(20) UNIQUE,
+    email VARCHAR(100),
+    phone VARCHAR(20),
     password VARCHAR(255) NOT NULL,
     avatar VARCHAR(255),
     nickname VARCHAR(50),
@@ -55,9 +55,10 @@ CREATE TABLE IF NOT EXISTS workouts (
     exercise_id BIGINT UNSIGNED NOT NULL,
     workout_date DATE NOT NULL,
 
-    weight DECIMAL(10,2),
+    weight DECIMAL(10,2) DEFAULT 0,
     sets INT NOT NULL DEFAULT 1,
     reps INT NOT NULL DEFAULT 1,
+    set_details TEXT COMMENT '每组明细(JSON格式)',
     rest_time INT COMMENT '休息时间(秒)',
 
     feeling TINYINT DEFAULT 3 COMMENT '训练感受(1-5分)',
@@ -142,7 +143,55 @@ CREATE TABLE IF NOT EXISTS diet_records (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 插入一些基础动作数据
+-- 食物库表
+CREATE TABLE IF NOT EXISTS foods (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted_at TIMESTAMP NULL,
+
+    name VARCHAR(100) NOT NULL,
+    category VARCHAR(50),
+    calories DECIMAL(10,2),
+    protein DECIMAL(10,2),
+    carbs DECIMAL(10,2),
+    fat DECIMAL(10,2),
+    unit VARCHAR(20) DEFAULT '100g',
+    is_custom BOOLEAN DEFAULT FALSE,
+    user_id BIGINT UNSIGNED DEFAULT 0,
+
+    INDEX idx_food_category (category),
+    INDEX idx_food_user_id (user_id),
+    INDEX idx_food_deleted_at (deleted_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 饮食规划表
+CREATE TABLE IF NOT EXISTS diet_plans (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted_at TIMESTAMP NULL,
+
+    client_id VARCHAR(64) NOT NULL,
+    user_id BIGINT UNSIGNED NOT NULL,
+    template_id VARCHAR(64) NULL,
+    name VARCHAR(100) NOT NULL,
+    type VARCHAR(32) NOT NULL DEFAULT 'fixed',
+    is_active BOOLEAN DEFAULT FALSE,
+    started_at VARCHAR(64),
+    macro_targets TEXT NOT NULL,
+    cycle_config TEXT,
+    taper_config TEXT,
+
+    UNIQUE KEY idx_diet_plan_user_client (user_id, client_id),
+    INDEX idx_diet_plan_user_id (user_id),
+    INDEX idx_diet_plan_is_active (is_active),
+    INDEX idx_diet_plan_deleted_at (deleted_at),
+
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 插入一些基础动作数据（后端启动时也会幂等补齐完整动作库和常见食物库）
 INSERT INTO exercises (name, category, description) VALUES
 ('杠铃卧推', '胸部', '经典的胸部训练动作，主要锻炼胸大肌'),
 ('哑铃飞鸟', '胸部', '孤立训练胸部的动作，增加胸部宽度'),

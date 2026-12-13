@@ -1,13 +1,12 @@
 /**
  * 统一请求封装
  */
+import { useUserStore } from '../store'
 
 // 条件编译：H5 用相对路径（nginx 代理），小程序直接请求服务器
+let BASE_URL = 'https://api.bodysynclab.fun/api/v1'
 // #ifdef H5
-const BASE_URL = '/api/v1'
-// #endif
-// #ifndef H5
-const BASE_URL = 'https://api.bodysynclab.fun/api/v1'
+BASE_URL = '/api/v1'
 // #endif
 
 const request = (options) => {
@@ -25,20 +24,26 @@ const request = (options) => {
       },
       success: (res) => {
         if (res.statusCode === 401) {
-          // token 过期，清除登录状态并提示，避免强制跳转打断用户浏览
-          uni.removeStorageSync('token')
-          uni.removeStorageSync('userInfo')
-          uni.showModal({
-            title: '登录提示',
-            content: '登录已过期，是否重新登录？',
-            confirmText: '去登录',
-            cancelText: '再看看',
-            success: (modalRes) => {
-              if (modalRes.confirm) {
-                uni.navigateTo({ url: '/pages/auth/login' })
+          // token 过期，同步清理 Pinia 和本地登录态，避免强制跳转打断用户浏览
+          try {
+            useUserStore().logout()
+          } catch (e) {
+            uni.removeStorageSync('token')
+            uni.removeStorageSync('userInfo')
+          }
+          if (!options.silent) {
+            uni.showModal({
+              title: '登录提示',
+              content: '登录已过期，是否重新登录？',
+              confirmText: '去登录',
+              cancelText: '再看看',
+              success: (modalRes) => {
+                if (modalRes.confirm) {
+                  uni.navigateTo({ url: '/pages/auth/login' })
+                }
               }
-            }
-          })
+            })
+          }
           reject(new Error('登录已过期'))
           return
         }
@@ -47,21 +52,25 @@ const request = (options) => {
           resolve(res.data)
         } else {
           const msg = (res.data && res.data.message) || '请求失败'
-          uni.showToast({ title: msg, icon: 'none' })
+          if (!options.silent) {
+            uni.showToast({ title: msg, icon: 'none' })
+          }
           reject(new Error(msg))
         }
       },
       fail: (err) => {
-        uni.showToast({ title: '网络异常，请稍后重试', icon: 'none' })
+        if (!options.silent) {
+          uni.showToast({ title: '网络异常，请稍后重试', icon: 'none' })
+        }
         reject(err)
       }
     })
   })
 }
 
-export const get = (url, data) => request({ url, method: 'GET', data })
-export const post = (url, data) => request({ url, method: 'POST', data })
-export const put = (url, data) => request({ url, method: 'PUT', data })
-export const del = (url, data) => request({ url, method: 'DELETE', data })
+export const get = (url, data, opts = {}) => request({ url, method: 'GET', data, ...opts })
+export const post = (url, data, opts = {}) => request({ url, method: 'POST', data, ...opts })
+export const put = (url, data, opts = {}) => request({ url, method: 'PUT', data, ...opts })
+export const del = (url, data, opts = {}) => request({ url, method: 'DELETE', data, ...opts })
 
 export default request

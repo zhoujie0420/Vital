@@ -32,6 +32,9 @@ func main() {
 
 	// 初始化日志
 	utils.InitLogger(cfg.LogLevel)
+	for _, w := range cfg.Validate() {
+		utils.GetLogger().Warn(w)
+	}
 
 	// 初始化数据库
 	db := utils.InitDatabase(cfg.Database)
@@ -46,8 +49,14 @@ func main() {
 		&model.WeightRecord{},
 		&model.MoodRecord{},
 		&model.DietRecord{},
+		&model.DietPlan{},
 		&model.Food{},
 	)
+
+	// 幂等初始化系统预置动作和食物数据
+	if err := utils.SeedDefaultData(db); err != nil {
+		utils.GetLogger().Warn("failed to seed default data: " + err.Error())
+	}
 
 	// 初始化JWT
 	middleware.InitJWT(cfg.JWT)

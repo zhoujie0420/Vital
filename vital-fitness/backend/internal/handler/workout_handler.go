@@ -58,6 +58,21 @@ func (h *WorkoutHandler) GetWorkout(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 200, "data": workout})
 }
 
+func (h *WorkoutHandler) GetExerciseHistory(c *gin.Context) {
+	userID := c.GetUint("user_id")
+	exerciseID, err := strconv.ParseUint(c.Query("exercise_id"), 10, 32)
+	if err != nil || exerciseID == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "请提供有效的 exercise_id"})
+		return
+	}
+	history, err := h.workoutService.GetExerciseHistory(userID, uint(exerciseID))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": history})
+}
+
 func (h *WorkoutHandler) UpdateWorkout(c *gin.Context) {
 	userID := c.GetUint("user_id")
 	id, _ := strconv.ParseUint(c.Param("id"), 10, 32)

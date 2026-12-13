@@ -11,7 +11,7 @@ type User struct {
 	CreatedAt time.Time      `json:"created_at"`
 	UpdatedAt time.Time      `json:"updated_at"`
 	DeletedAt gorm.DeletedAt `gorm:"index" json:"deleted_at,omitempty"`
-	OpenID    string         `gorm:"size:100;uniqueIndex;column:open_id" json:"-"`
+	OpenID    *string        `gorm:"size:100;uniqueIndex;column:open_id" json:"-"`
 	Username  string         `gorm:"size:50;uniqueIndex" json:"username"`
 	Email     string         `gorm:"size:100;index" json:"email"`
 	Phone     string         `gorm:"size:20;index" json:"phone,omitempty"`
@@ -41,6 +41,18 @@ type UserProfile struct {
 
 type WxLoginRequest struct {
 	Code string `json:"code" binding:"required"`
+}
+
+type RegisterRequest struct {
+	Username string `json:"username" binding:"required"`
+	Password string `json:"password" binding:"required"`
+	Nickname string `json:"nickname,omitempty"`
+	Email    string `json:"email,omitempty"`
+}
+
+type PasswordLoginRequest struct {
+	Username string `json:"username" binding:"required"`
+	Password string `json:"password" binding:"required"`
 }
 
 type LoginResponse struct {

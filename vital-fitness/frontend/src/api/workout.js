@@ -12,6 +12,9 @@ export const createWorkout = (data) => post('/workouts/', data)
 // 获取训练记录列表
 export const getWorkouts = (params) => get('/workouts/', params)
 
+// 获取某动作的历史最近记录与个人最佳(PR)
+export const getExerciseHistory = (exerciseId) => get('/workouts/history', { exercise_id: exerciseId }, { silent: true })
+
 // 获取单条训练记录
 export const getWorkout = (id) => get(`/workouts/${id}`)
 

@@ -5,12 +5,12 @@ services:
     container_name: vital_mysql
     restart: always
     environment:
-      MYSQL_ROOT_PASSWORD: rootpassword
-      MYSQL_DATABASE: vital_fitness
-      MYSQL_USER: vitaluser
-      MYSQL_PASSWORD: vitalpass
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpassword}
+      MYSQL_DATABASE: ${DB_NAME:-vital_fitness}
+      MYSQL_USER: ${DB_USER:-vitaluser}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-vitalpass}
     ports:
-      - "3306:3306"
+      - "127.0.0.1:3306:3306"
     volumes:
       - mysql_data:/var/lib/mysql
       - ./mysql/init:/docker-entrypoint-initdb.d
@@ -33,13 +33,13 @@ services:
       - LOG_LEVEL=info
       - DB_HOST=mysql
       - DB_PORT=3306
-      - DB_USER=vitaluser
-      - DB_PASSWORD=vitalpass
-      - DB_NAME=vital_fitness
-      - JWT_SECRET=vital_fitness_secret_key
-      - JWT_EXPIRE=24
-      - WX_APP_ID=wxcfe982f21211f9c6
-      - WX_APP_SECRET=7a72fe7769b53e048bb7a8e1b10ccfaa
+      - DB_USER=${DB_USER:-vitaluser}
+      - DB_PASSWORD=${DB_PASSWORD:-vitalpass}
+      - DB_NAME=${DB_NAME:-vital_fitness}
+      - JWT_SECRET=${JWT_SECRET}
+      - JWT_EXPIRE=${JWT_EXPIRE:-24}
+      - WX_APP_ID=${WX_APP_ID}
+      - WX_APP_SECRET=${WX_APP_SECRET}
       - DASHSCOPE_API_KEY=${DASHSCOPE_API_KEY}
     depends_on:
       - mysql

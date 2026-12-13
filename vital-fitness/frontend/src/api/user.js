@@ -1,5 +1,11 @@
 import { post, get, put } from '../utils/request'
 
+// 账号注册（Web 端）
+export const register = (data) => post('/auth/register', data)
+
+// 账号密码登录（Web 端）
+export const login = (data) => post('/auth/login', data)
+
 // 微信登录
 export const wxLogin = (code) => post('/auth/wx-login', { code })
 

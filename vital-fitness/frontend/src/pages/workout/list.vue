@@ -73,7 +73,7 @@
 			return {
 				tabList: [
 					{ name: '全部' }, { name: '胸部' }, { name: '背部' },
-					{ name: '腿部' }, { name: '肩部' }, { name: '手臂' }
+					{ name: '腿部' }, { name: '肩部' }, { name: '手臂' }, { name: '核心' }
 				],
 				currentTab: 0,
 				workoutList: [],

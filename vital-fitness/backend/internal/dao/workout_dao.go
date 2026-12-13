@@ -52,6 +52,15 @@ func (d *WorkoutDAO) Delete(id uint, userID uint) error {
 	return d.db.Where("id = ? AND user_id = ?", id, userID).Delete(&model.Workout{}).Error
 }
 
+func (d *WorkoutDAO) FindAllByExercise(userID uint, exerciseID uint) ([]model.Workout, error) {
+	var workouts []model.Workout
+	err := d.db.Preload("Exercise").
+		Where("user_id = ? AND exercise_id = ?", userID, exerciseID).
+		Order("workout_date DESC, created_at DESC").
+		Find(&workouts).Error
+	return workouts, err
+}
+
 // Exercise 相关
 func (d *WorkoutDAO) FindAllExercises(category string) ([]model.Exercise, error) {
 	var exercises []model.Exercise

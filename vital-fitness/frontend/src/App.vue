@@ -3,6 +3,14 @@
 		onLaunch() {
 			// 不强制跳转登录页，允许用户浏览体验功能后再自行选择是否登录
 			// 获取系统信息，设置全局状态栏高度
+			// #ifdef H5
+			this.globalData = {
+				statusBarHeight: 0,
+				navBarHeight: 12,
+				customBarHeight: 12
+			}
+			// #endif
+			// #ifndef H5
 			const sysInfo = uni.getSystemInfoSync()
 			const statusBarHeight = sysInfo.statusBarHeight || 20
 			let navBarHeight = 44
@@ -19,6 +27,7 @@
 				navBarHeight,
 				customBarHeight
 			}
+			// #endif
 		},
 		globalData: {
 			statusBarHeight: 44,

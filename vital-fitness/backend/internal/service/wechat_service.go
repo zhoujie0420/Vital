@@ -74,9 +74,15 @@ func (s *WeChatService) LoginOrRegister(openID string) (*model.User, error) {
 	}
 
 	// 不存在则自动创建
+	oid := openID
+	prefix := openID
+	if len(prefix) > 8 {
+		prefix = prefix[:8]
+	}
 	user = &model.User{
-		OpenID:   openID,
-		Username: "wx_" + openID[:8],
+		OpenID:   &oid,
+		Username: "wx_" + prefix,
+		Email:    "wx_" + prefix + "@vital.local",
 		Nickname: "微信用户",
 	}
 

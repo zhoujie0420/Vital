@@ -16,8 +16,8 @@
 				</view>
 				<view class="card-stats">
 					<view class="stat">
-						<text class="stat-val">{{ w.weight }}</text>
-						<text class="stat-unit">kg</text>
+						<text class="stat-val">{{ w.weight > 0 ? w.weight : '自重' }}</text>
+						<text v-if="w.weight > 0" class="stat-unit">kg</text>
 					</view>
 					<view class="stat-divider"></view>
 					<view class="stat">
@@ -29,6 +29,11 @@
 						<text class="stat-val">{{ w.reps }}</text>
 						<text class="stat-unit">次</text>
 					</view>
+				</view>
+				<view v-if="parseSetDetails(w).length > 0" class="set-chips">
+					<text v-for="(s, idx) in parseSetDetails(w)" :key="idx" class="set-chip">
+						{{ idx + 1 }}: {{ s.weight > 0 ? s.weight + 'kg' : '自重' }}×{{ s.reps }}
+					</text>
 				</view>
 				<text v-if="w.notes" class="card-notes">{{ w.notes }}</text>
 				<view class="card-actions">
@@ -140,10 +145,19 @@
 					})
 				} catch (e) {}
 			},
+			parseSetDetails(w) {
+				if (!w || !w.set_details) return []
+				try {
+					const arr = JSON.parse(w.set_details)
+					return Array.isArray(arr) ? arr : []
+				} catch (e) {
+					return []
+				}
+			},
 			startEdit(w) {
 				this.editingId = w.id
 				this.editForm = {
-					weight: String(w.weight),
+					weight: String(w.weight ?? 0),
 					sets: String(w.sets),
 					reps: String(w.reps),
 					notes: w.notes || ''
@@ -151,11 +165,18 @@
 				this.showEdit = true
 			},
 			async saveEdit() {
+				const parsedWeight = parseFloat(this.editForm.weight)
+				const parsedSets = parseInt(this.editForm.sets, 10)
+				const parsedReps = parseInt(this.editForm.reps, 10)
+				if (Number.isNaN(parsedWeight) || parsedWeight < 0 || !parsedSets || parsedSets < 1 || !parsedReps || parsedReps < 1) {
+					uni.showToast({ title: '请输入有效的重量、组数和次数', icon: 'none' })
+					return
+				}
 				try {
 					await updateWorkout(this.editingId, {
-						weight: parseFloat(this.editForm.weight),
-						sets: parseInt(this.editForm.sets),
-						reps: parseInt(this.editForm.reps),
+						weight: parsedWeight,
+						sets: parsedSets,
+						reps: parsedReps,
 						notes: this.editForm.notes
 					})
 					uni.showToast({ title: '更新成功', icon: 'success' })
@@ -252,6 +273,23 @@
 			width: 1rpx;
 			height: 32rpx;
 			background: $color-separator;
+		}
+	}
+
+	.set-chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: $spacing-xs;
+		margin-bottom: $spacing-md;
+
+		.set-chip {
+			padding: 4rpx $spacing-sm;
+			border-radius: $spacing-xs;
+			background: $color-fill;
+			color: $color-label-tertiary;
+			font-size: $font-caption2;
+			font-weight: 500;
+			font-variant-numeric: tabular-nums;
 		}
 	}
 

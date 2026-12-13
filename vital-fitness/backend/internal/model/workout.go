@@ -20,6 +20,12 @@ type Exercise struct {
 	ImageURL    string `gorm:"size:255" json:"image_url,omitempty"`
 }
 
+// SetItem 单组训练明细
+type SetItem struct {
+	Weight float64 `json:"weight"`
+	Reps   int     `json:"reps"`
+}
+
 // Workout 训练记录模型
 type Workout struct {
 	ID        uint           `gorm:"primarykey" json:"id"`
@@ -32,10 +38,11 @@ type Workout struct {
 	Exercise    Exercise  `gorm:"foreignKey:ExerciseID" json:"exercise"`
 	WorkoutDate time.Time `gorm:"not null;index" json:"workout_date"`
 
-	Weight   float64 `gorm:"type:decimal(10,2)" json:"weight"` // 重量(kg)
-	Sets     int     `gorm:"not null;default:1" json:"sets"`   // 组数
-	Reps     int     `gorm:"not null;default:1" json:"reps"`   // 次数
-	RestTime int     `json:"rest_time,omitempty"`              // 休息时间(秒)
+	Weight     float64 `gorm:"type:decimal(10,2)" json:"weight"`         // 重量(kg)，自重动作可为0
+	Sets       int     `gorm:"not null;default:1" json:"sets"`           // 组数
+	Reps       int     `gorm:"not null;default:1" json:"reps"`           // 次数
+	SetDetails string  `gorm:"type:text" json:"set_details,omitempty"`   // 每组明细JSON: [{"weight":60,"reps":10}]
+	RestTime   int     `json:"rest_time,omitempty"`                      // 休息时间(秒)
 
 	Feeling  int    `gorm:"default:3" json:"feeling"`            // 训练感受(1-5分)
 	Notes    string `gorm:"type:text" json:"notes,omitempty"`    // 备注
@@ -56,9 +63,10 @@ func (Workout) TableName() string {
 type CreateWorkoutRequest struct {
 	ExerciseID  uint      `json:"exercise_id" binding:"required"`
 	WorkoutDate time.Time `json:"workout_date" binding:"required"`
-	Weight      float64   `json:"weight" binding:"required"`
-	Sets        int       `json:"sets" binding:"required,min=1"`
-	Reps        int       `json:"reps" binding:"required,min=1"`
+	Weight      float64   `json:"weight" binding:"gte=0"`
+	Sets        int       `json:"sets" binding:"omitempty,min=1"`
+	Reps        int       `json:"reps" binding:"omitempty,min=1"`
+	SetDetails  []SetItem `json:"set_details,omitempty"`
 	RestTime    int       `json:"rest_time,omitempty"`
 	Feeling     int       `json:"feeling,omitempty"`
 	Notes       string    `json:"notes,omitempty"`
@@ -68,12 +76,24 @@ type CreateWorkoutRequest struct {
 type UpdateWorkoutRequest struct {
 	ExerciseID  uint      `json:"exercise_id,omitempty"`
 	WorkoutDate time.Time `json:"workout_date,omitempty"`
-	Weight      float64   `json:"weight,omitempty"`
+	Weight      *float64  `json:"weight,omitempty"`
 	Sets        int       `json:"sets,omitempty"`
 	Reps        int       `json:"reps,omitempty"`
+	SetDetails  []SetItem `json:"set_details,omitempty"`
 	RestTime    int       `json:"rest_time,omitempty"`
 	Feeling     int       `json:"feeling,omitempty"`
-	Notes       string    `json:"notes,omitempty"`
+	Notes       *string   `json:"notes,omitempty"`
+}
+
+// ExerciseHistoryResponse 某动作的历史最近记录与个人最佳(PR)
+type ExerciseHistoryResponse struct {
+	ExerciseID    uint      `json:"exercise_id"`
+	LastWorkout   *Workout  `json:"last_workout,omitempty"`
+	LastSets      []SetItem `json:"last_sets,omitempty"`
+	MaxWeight     float64   `json:"max_weight"`
+	MaxReps       int       `json:"max_reps"`
+	Estimated1RM  float64   `json:"estimated_1rm"`
+	TotalSessions int64     `json:"total_sessions"`
 }
 
 // WorkoutResponse 训练记录响应

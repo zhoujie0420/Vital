@@ -41,8 +41,13 @@ else
     git clone https://github.com/zhoujie0420/Vital.git "$PROJECT_DIR"
 fi
 
-# 4. 启动服务
+# 4. 检查环境变量文件
 cd "$PROJECT_DIR/vital-fitness"
+if [ ! -f .env ]; then
+    echo ">>> 未检测到 .env，从 .env.example 生成模板（请务必修改其中的密钥后再上线）..."
+    cp .env.example .env
+fi
+
 echo ">>> 停止旧服务（如果有）..."
 docker compose down 2>/dev/null || true
 
@@ -64,5 +69,4 @@ echo ""
 echo "访问地址："
 echo "  前端:     http://$(curl -s ifconfig.me):80"
 echo "  后端API:  http://$(curl -s ifconfig.me):8080/health"
-echo "  phpMyAdmin: http://$(curl -s ifconfig.me):8081"
 echo "========================================="

@@ -227,6 +227,7 @@
 	onShow(() => {
 		loadDashboard()
 		dietPlanStore.init()
+		dietPlanStore.syncFromServer()
 		loadTodayDiet()
 	})
 

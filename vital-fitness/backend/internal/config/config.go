@@ -106,6 +106,20 @@ func LoadConfig() *Config {
 	return &config
 }
 
+// Validate 检查关键安全配置，返回告警列表
+func (c *Config) Validate() []string {
+	var warnings []string
+	if c.JWT.Secret == "" {
+		warnings = append(warnings, "JWT_SECRET is empty; please configure a strong random secret")
+	} else if c.Mode == "release" && c.JWT.Secret == "vital_fitness_secret_key" {
+		warnings = append(warnings, "JWT_SECRET is using the insecure default value in release mode")
+	}
+	if c.WeChat.AppID == "" || c.WeChat.AppSecret == "" {
+		warnings = append(warnings, "WX_APP_ID or WX_APP_SECRET is not configured; WeChat login will not work")
+	}
+	return warnings
+}
+
 func envOverride(target *string, key string) {
 	if v := os.Getenv(key); v != "" {
 		*target = v

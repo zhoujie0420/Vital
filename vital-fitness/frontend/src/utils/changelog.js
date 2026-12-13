@@ -6,9 +6,23 @@
  * type 取值：feature(新增) / improvement(优化) / fix(修复) / security(安全)
  */
 
-export const CURRENT_VERSION = '1.1.0'
+export const CURRENT_VERSION = '1.2.0'
 
 export const CHANGELOG = [
+  {
+    version: '1.2.0',
+    date: '2026-12-13',
+    title: 'Web 端上线、训练深化与云端饮食规划',
+    changes: [
+      { type: 'feature', text: 'Web 端支持用户名/邮箱密码注册与登录，补齐浏览器端完整使用闭环' },
+      { type: 'fix', text: '修复多组训练重复生成多条记录的问题，支持单次记录保存逐组明细与自重动作（0kg）' },
+      { type: 'feature', text: '训练记录页新增历史上次数据自动带入、个人最佳（最高重量/预估1RM）展示与组间休息计时器' },
+      { type: 'feature', text: '饮食规划支持后端云端持久化与多端同步（自动迁移本地历史方案）' },
+      { type: 'feature', text: '后端启动幂等预置 48 种常见健身食物与 20 个标准训练动作' },
+      { type: 'security', text: '清理 Docker Compose 硬编码密钥，限制 MySQL 仅本机监听，完善部署构建与自动化测试' },
+      { type: 'fix', text: '修复设置页退出登录状态同步与缓存清理逻辑' }
+    ]
+  },
   {
     version: '1.1.0',
     date: '2026-05-06',

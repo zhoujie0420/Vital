@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"net/http"
 
 	"vital-fitness/backend/internal/config"
@@ -26,6 +27,78 @@ func NewAuthHandler(wxCfg config.WeChat) *AuthHandler {
 	}
 }
 
+func (h *AuthHandler) issueLoginResponse(c *gin.Context, message string, user *model.User) {
+	token, expiresAt, err := middleware.GenerateToken(user.ID, user.Username)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "生成token失败"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"code":    200,
+		"message": message,
+		"data": model.LoginResponse{
+			Token: token,
+			User: model.UserProfile{
+				ID:       user.ID,
+				Username: user.Username,
+				Email:    user.Email,
+				Avatar:   user.Avatar,
+				Nickname: user.Nickname,
+				Gender:   user.Gender,
+				Height:   user.Height,
+				Weight:   user.Weight,
+			},
+			ExpiresAt: expiresAt,
+		},
+	})
+}
+
+// Register 账号密码注册（Web 端）
+func (h *AuthHandler) Register(c *gin.Context) {
+	var req model.RegisterRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "请填写用户名和密码"})
+		return
+	}
+
+	user, err := h.userService.Register(&req)
+	if err != nil {
+		status := http.StatusInternalServerError
+		if errors.Is(err, service.ErrInvalidUsername) ||
+			errors.Is(err, service.ErrInvalidPassword) ||
+			errors.Is(err, service.ErrUsernameExists) ||
+			errors.Is(err, service.ErrEmailExists) {
+			status = http.StatusBadRequest
+		}
+		c.JSON(status, gin.H{"code": status, "message": err.Error()})
+		return
+	}
+
+	h.issueLoginResponse(c, "注册成功", user)
+}
+
+// Login 账号密码登录（Web 端）
+func (h *AuthHandler) Login(c *gin.Context) {
+	var req model.PasswordLoginRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "请输入用户名和密码"})
+		return
+	}
+
+	user, err := h.userService.Login(&req)
+	if err != nil {
+		status := http.StatusUnauthorized
+		if !errors.Is(err, service.ErrInvalidCredentials) {
+			status = http.StatusInternalServerError
+		}
+		c.JSON(status, gin.H{"code": status, "message": err.Error()})
+		return
+	}
+
+	h.issueLoginResponse(c, "登录成功", user)
+}
+
 // WxLogin 微信小程序登录
 func (h *AuthHandler) WxLogin(c *gin.Context) {
 	var req model.WxLoginRequest
@@ -48,28 +121,7 @@ func (h *AuthHandler) WxLogin(c *gin.Context) {
 		return
 	}
 
-	// 生成 token
-	token, expiresAt, err := middleware.GenerateToken(user.ID, user.Username)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "生成token失败"})
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{
-		"code":    200,
-		"message": "登录成功",
-		"data": model.LoginResponse{
-			Token: token,
-			User: model.UserProfile{
-				ID:       user.ID,
-				Username: user.Username,
-				Avatar:   user.Avatar,
-				Nickname: user.Nickname,
-				Gender:   user.Gender,
-			},
-			ExpiresAt: expiresAt,
-		},
-	})
+	h.issueLoginResponse(c, "登录成功", user)
 }
 
 // Logout 用户登出

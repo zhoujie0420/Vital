@@ -9,6 +9,22 @@ import { defineStore } from 'pinia'
 import { PUBLIC_TEMPLATES } from '../utils/dietPlanTemplates.js'
 import { calculateMacrosFromTemplate, validatePlanInput } from '../utils/dietPlanCalc.js'
 import { useUserStore } from './index.js'
+import {
+  getDietPlans,
+  saveDietPlan,
+  updateDietPlanApi,
+  deleteDietPlanApi,
+  activateDietPlanApi,
+  deactivateDietPlanApi
+} from '../api/dietPlan.js'
+
+function hasAuthToken() {
+  try {
+    return typeof uni !== 'undefined' && typeof uni.getStorageSync === 'function' && !!uni.getStorageSync('token')
+  } catch (e) {
+    return false
+  }
+}
 
 /**
  * 生成简易 UUID
@@ -61,6 +77,62 @@ export const useDietPlanStore = defineStore('dietPlan', {
      */
     init() {
       this._restore()
+    },
+
+    /**
+     * 登录态下与云端同步饮食规划：
+     * - 云端有数据时以云端为准并刷新本地缓存
+     * - 云端为空且本地有历史方案时，自动迁移上传至云端
+     */
+    async syncFromServer() {
+      if (!hasAuthToken()) return
+      try {
+        const res = await getDietPlans()
+        const serverPlans = Array.isArray(res?.data) ? res.data : []
+        if (serverPlans.length > 0) {
+          this.plans = serverPlans
+          const active = serverPlans.find(p => p.isActive)
+          this.activePlanId = active ? active.id : null
+          this._persist()
+        } else if (this.plans.length > 0) {
+          // 迁移本地已有方案到云端
+          for (const plan of this.plans) {
+            try {
+              await saveDietPlan(plan)
+            } catch (e) {}
+          }
+        }
+      } catch (e) {
+        // 网络异常时静默保留本地缓存，不打断使用
+      }
+    },
+
+    _syncCreate(plan) {
+      if (!hasAuthToken()) return
+      saveDietPlan(plan).catch(() => {})
+    },
+
+    _syncUpdate(plan) {
+      if (!hasAuthToken()) return
+      updateDietPlanApi(plan.id, plan).catch(() => {
+        // 若云端尚无该方案则回退 upsert
+        saveDietPlan(plan).catch(() => {})
+      })
+    },
+
+    _syncDelete(planId) {
+      if (!hasAuthToken()) return
+      deleteDietPlanApi(planId).catch(() => {})
+    },
+
+    _syncActivate(planId) {
+      if (!hasAuthToken()) return
+      activateDietPlanApi(planId).catch(() => {})
+    },
+
+    _syncDeactivate(planId) {
+      if (!hasAuthToken()) return
+      deactivateDietPlanApi(planId).catch(() => {})
     },
 
     // ==================== 持久化 ====================
@@ -179,6 +251,7 @@ export const useDietPlanStore = defineStore('dietPlan', {
 
       this.plans.push(plan)
       this._persist()
+      this._syncCreate(plan)
       return plan
     },
 
@@ -225,6 +298,7 @@ export const useDietPlanStore = defineStore('dietPlan', {
 
       this.plans.push(plan)
       this._persist()
+      this._syncCreate(plan)
       return plan
     },
 
@@ -252,6 +326,7 @@ export const useDietPlanStore = defineStore('dietPlan', {
       // 合并更新
       Object.assign(plan, updates, preserved)
       this._persist()
+      this._syncUpdate(plan)
       return plan
     },
 
@@ -273,6 +348,7 @@ export const useDietPlanStore = defineStore('dietPlan', {
 
       this.plans.splice(index, 1)
       this._persist()
+      this._syncDelete(planId)
     },
 
     // ==================== 激活/停用 ====================
@@ -297,6 +373,7 @@ export const useDietPlanStore = defineStore('dietPlan', {
       target.isActive = true
       this.activePlanId = planId
       this._persist()
+      this._syncActivate(planId)
     },
 
     /**
@@ -313,6 +390,7 @@ export const useDietPlanStore = defineStore('dietPlan', {
       target.isActive = false
       this.activePlanId = null
       this._persist()
+      this._syncDeactivate(planId)
     },
 
     // ==================== 自定义模板 CRUD ====================
