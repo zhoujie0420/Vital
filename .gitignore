@@ -21,6 +21,8 @@ vital-fitness/backend/vendor/
 vital-fitness/backend/configs/config.yaml
 .env
 vital-fitness/.env
+private.*.key
+*.key
 
 # Node
 vital-fitness/frontend/node_modules/
