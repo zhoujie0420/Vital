@@ -14,16 +14,16 @@
 			</view>
 			<view class="summary-macros">
 				<view class="macro-col">
-					<view class="macro-track"><view class="macro-fill fill-teal" :style="{ width: macroPercent(totalProtein, 120) }"></view></view>
-					<text class="macro-label">蛋白 {{ totalProtein }}g</text>
+					<view class="macro-track"><view class="macro-fill fill-teal" :style="{ width: macroPercent(totalProtein, targetProtein) }"></view></view>
+					<text class="macro-label">蛋白 {{ totalProtein }}/{{ targetProtein }}g</text>
 				</view>
 				<view class="macro-col">
-					<view class="macro-track"><view class="macro-fill fill-orange" :style="{ width: macroPercent(totalCarbs, 250) }"></view></view>
-					<text class="macro-label">碳水 {{ totalCarbs }}g</text>
+					<view class="macro-track"><view class="macro-fill fill-orange" :style="{ width: macroPercent(totalCarbs, targetCarbs) }"></view></view>
+					<text class="macro-label">碳水 {{ totalCarbs }}/{{ targetCarbs }}g</text>
 				</view>
 				<view class="macro-col">
-					<view class="macro-track"><view class="macro-fill fill-yellow" :style="{ width: macroPercent(totalFat, 65) }"></view></view>
-					<text class="macro-label">脂肪 {{ totalFat }}g</text>
+					<view class="macro-track"><view class="macro-fill fill-yellow" :style="{ width: macroPercent(totalFat, targetFat) }"></view></view>
+					<text class="macro-label">脂肪 {{ totalFat }}/{{ targetFat }}g</text>
 				</view>
 			</view>
 		</view>
@@ -43,6 +43,11 @@
 					<view class="meal-record-info">
 						<text class="meal-record-cal">{{ r.total_calories }} kcal</text>
 						<text class="meal-record-macro">蛋白{{ r.protein }}g · 碳水{{ r.carbs }}g · 脂肪{{ r.fat }}g</text>
+						<view v-if="parseFoodItems(r).length > 0" class="food-items-list">
+							<text v-for="(fi, idx) in parseFoodItems(r)" :key="idx" class="food-item-pill">
+								{{ fi.name }} {{ fi.grams }}g · {{ fi.calories }}kcal
+							</text>
+						</view>
 						<text v-if="r.notes" class="meal-record-notes">{{ r.notes }}</text>
 					</view>
 					<text class="meal-record-delete" @tap="confirmDelete(r)">删除</text>
@@ -52,7 +57,7 @@
 
 		<view v-if="records.length === 0" class="empty">
 			<view class="empty-icon">
-				<text class="empty-icon-letter">D</text>
+				<AppleIcon name="utensils" color="#8E8E93" :size="48" />
 			</view>
 			<text class="empty-title">当天暂无饮食记录</text>
 			<text class="empty-desc">点击右上角添加记录</text>
@@ -62,8 +67,12 @@
 
 <script>
 	import { getDietRecords, deleteDietRecord } from '../../api/diet'
+	import { useDietPlanStore } from '../../store/dietPlan'
+	import { getTodayTargets } from '../../utils/dietPlanCalc'
+	import AppleIcon from '../../components/AppleIcon.vue'
 
 	export default {
+		components: { AppleIcon },
 		data() {
 			return {
 				date: '', records: [],
@@ -93,12 +102,32 @@
 			totalCal() { return this.records.reduce((s, r) => s + (r.total_calories || 0), 0).toFixed(0) },
 			totalProtein() { return this.records.reduce((s, r) => s + (r.protein || 0), 0).toFixed(0) },
 			totalCarbs() { return this.records.reduce((s, r) => s + (r.carbs || 0), 0).toFixed(0) },
-			totalFat() { return this.records.reduce((s, r) => s + (r.fat || 0), 0).toFixed(0) }
+			totalFat() { return this.records.reduce((s, r) => s + (r.fat || 0), 0).toFixed(0) },
+			planTargets() {
+				const store = useDietPlanStore()
+				store.init()
+				if (store.activePlan) {
+					return getTodayTargets(store.activePlan, this.date ? new Date(this.date + 'T00:00:00') : new Date())
+				}
+				return { protein: 120, carbs: 250, fat: 65 }
+			},
+			targetProtein() { return Math.round(this.planTargets.protein || 120) },
+			targetCarbs() { return Math.round(this.planTargets.carbs || 250) },
+			targetFat() { return Math.round(this.planTargets.fat || 65) }
 		},
 		onLoad(opts) { this.date = opts.date || '' },
 		onShow() { this.load() },
 		methods: {
 			goBack() { uni.navigateBack() },
+			parseFoodItems(r) {
+				if (!r || !r.food_items) return []
+				try {
+					const arr = JSON.parse(r.food_items)
+					return Array.isArray(arr) ? arr : []
+				} catch {
+					return []
+				}
+			},
 			goAdd() { uni.navigateTo({ url: '/pages/diet/add' }) },
 			getMealRecords(type) { return this.records.filter(r => r.meal_type === type) },
 			getMealCal(type) { return this.getMealRecords(type).reduce((s, r) => s + (r.total_calories || 0), 0).toFixed(0) },
@@ -279,6 +308,20 @@
 			font-size: $font-caption2;
 			color: $color-label-quaternary;
 			margin-top: 4rpx;
+		}
+		.food-items-list {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 8rpx;
+			margin-top: 10rpx;
+		}
+		.food-item-pill {
+			font-size: $font-caption2;
+			color: $color-label-secondary;
+			background: $color-fill;
+			padding: 6rpx 14rpx;
+			border-radius: $radius-full;
+			font-variant-numeric: tabular-nums;
 		}
 		.meal-record-notes {
 			display: block;

@@ -6,9 +6,23 @@
 			<view class="nav-placeholder"></view>
 		</view>
 
-		<!-- 餐次选择 -->
+		<!-- 餐次与日期选择 -->
 		<view class="card">
-			<text class="card-label">餐次</text>
+			<view class="meal-top-row">
+				<text class="card-label meal-label">餐次</text>
+				<view class="meal-top-actions">
+					<picker mode="date" :value="recordDate" @change="onDateChange">
+						<view class="inline-chip">
+							<AppleIcon name="calendar" color="#0062CE" :size="24" />
+							<text class="inline-chip-text">{{ recordDate === todayStr ? '今天' : recordDate }}</text>
+						</view>
+					</picker>
+					<view class="inline-chip" @tap="copyRecentSameMeal">
+						<AppleIcon name="copy" color="#0062CE" :size="24" />
+						<text class="inline-chip-text">复制最近同餐</text>
+					</view>
+				</view>
+			</view>
 			<view class="segment">
 				<text v-for="m in meals" :key="m.type" class="segment-item"
 					:class="{ active: mealType === m.type }" @tap="mealType = m.type">
@@ -244,7 +258,7 @@
 </template>
 
 <script>
-	import { getFoods, createFood, createDietRecord, recognizeFood } from '../../api/diet'
+	import { getFoods, createFood, createDietRecord, getDietRecords, recognizeFood } from '../../api/diet'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
 	import { convertToSelectedFood } from '../../utils/foodRecognitionCalc'
 	import AppleIcon from '../../components/AppleIcon.vue'
@@ -252,10 +266,14 @@
 	export default {
 		components: { AppleIcon },
 		data() {
+			const now = new Date()
+			const p = (n) => String(n).padStart(2, '0')
+			const today = `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`
 			return {
 				saving: false, showCustom: false, showPortion: false,
 				enablePhotoRecognition: false,
 				showRecognition: false, recognizing: false, recognizedFoods: [], recognitionError: '',
+				todayStr: today, recordDate: today,
 				mealType: 'lunch', keyword: '', currentCat: '全部',
 				meals: [
 					{ type: 'breakfast', name: '早餐' },
@@ -307,6 +325,37 @@
 		},
 		methods: {
 			goBack() { uni.navigateBack() },
+			onDateChange(e) { this.recordDate = e.detail.value },
+			async copyRecentSameMeal() {
+				if (!checkLoggedIn()) { requireLogin(); return }
+				try {
+					const res = await getDietRecords({ page: 1, page_size: 40 })
+					const list = res.data || []
+					const match = list.find(r => r.meal_type === this.mealType && r.food_items)
+					if (!match) {
+						uni.showToast({ title: '暂无历史同餐记录', icon: 'none' })
+						return
+					}
+					const parsed = JSON.parse(match.food_items)
+					if (!Array.isArray(parsed) || parsed.length === 0) {
+						uni.showToast({ title: '历史记录中无食物明细', icon: 'none' })
+						return
+					}
+					const count = parsed.length
+					const copied = parsed.map(f => ({
+						name: f.name || '食物',
+						grams: Number(f.grams) || 100,
+						calories: Number(f.calories) || 0,
+						protein: f.protein !== undefined ? Number(f.protein) : parseFloat(((match.protein || 0) / count).toFixed(1)),
+						carbs: f.carbs !== undefined ? Number(f.carbs) : parseFloat(((match.carbs || 0) / count).toFixed(1)),
+						fat: f.fat !== undefined ? Number(f.fat) : parseFloat(((match.fat || 0) / count).toFixed(1))
+					}))
+					this.selectedFoods.push(...copied)
+					uni.showToast({ title: `已复用 ${copied.length} 项食物`, icon: 'success' })
+				} catch (e) {
+					uni.showToast({ title: '复制失败', icon: 'none' })
+				}
+			},
 			async searchFoods() {
 				try {
 					const res = await getFoods({
@@ -359,10 +408,20 @@
 				if (!checkLoggedIn()) { requireLogin(); return }
 				this.saving = true
 				try {
+					const isoDate = this.recordDate === this.todayStr
+						? new Date().toISOString()
+						: new Date(`${this.recordDate}T12:00:00`).toISOString()
 					await createDietRecord({
-						record_date: new Date().toISOString(),
+						record_date: isoDate,
 						meal_type: this.mealType,
-						food_items: JSON.stringify(this.selectedFoods.map(f => ({ name: f.name, grams: f.grams, calories: f.calories }))),
+						food_items: JSON.stringify(this.selectedFoods.map(f => ({
+							name: f.name,
+							grams: f.grams,
+							calories: f.calories,
+							protein: f.protein,
+							carbs: f.carbs,
+							fat: f.fat
+						}))),
 						total_calories: parseFloat(this.totalCalories),
 						protein: parseFloat(this.totalProtein),
 						carbs: parseFloat(this.totalCarbs),
@@ -508,6 +567,25 @@
 }
 
 // --- Segment ---
+.meal-top-row {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	margin-bottom: $spacing-md;
+	.meal-label { margin-bottom: 0; }
+	.meal-top-actions { display: flex; align-items: center; gap: $spacing-xs; }
+}
+.inline-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 6rpx;
+	padding: 8rpx $spacing-sm;
+	border-radius: $radius-full;
+	background: var(--fill-2);
+	cursor: pointer;
+	@include press-effect;
+	.inline-chip-text { font-size: $font-caption1; color: var(--accent-text); font-weight: 600; }
+}
 .segment { @include segment-control; }
 
 // --- Search ---

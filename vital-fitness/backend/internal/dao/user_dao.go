@@ -75,3 +75,8 @@ func (d *UserDAO) FindByOpenID(openID string) (*model.User, error) {
 	}
 	return &user, nil
 }
+
+// UpdateFields 按白名单更新指定用户字段
+func (d *UserDAO) UpdateFields(userID uint, fields map[string]interface{}) error {
+	return d.db.Model(&model.User{}).Where("id = ?", userID).Updates(fields).Error
+}

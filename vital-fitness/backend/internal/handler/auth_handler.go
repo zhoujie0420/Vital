@@ -40,14 +40,16 @@ func (h *AuthHandler) issueLoginResponse(c *gin.Context, message string, user *m
 		"data": model.LoginResponse{
 			Token: token,
 			User: model.UserProfile{
-				ID:       user.ID,
-				Username: user.Username,
-				Email:    user.Email,
-				Avatar:   user.Avatar,
-				Nickname: user.Nickname,
-				Gender:   user.Gender,
-				Height:   user.Height,
-				Weight:   user.Weight,
+				ID:           user.ID,
+				Username:     user.Username,
+				Email:        user.Email,
+				Avatar:       user.Avatar,
+				Nickname:     user.Nickname,
+				Gender:       user.Gender,
+				Height:       user.Height,
+				Weight:       user.Weight,
+				TargetWeight: user.TargetWeight,
+				HasPassword:  user.Password != "",
 			},
 			ExpiresAt: expiresAt,
 		},
@@ -157,7 +159,7 @@ func (h *AuthHandler) UpdateProfile(c *gin.Context) {
 	}
 
 	// 只允许更新这些字段
-	allowed := map[string]bool{"nickname": true, "avatar": true, "gender": true, "height": true, "weight": true}
+	allowed := map[string]bool{"nickname": true, "avatar": true, "gender": true, "height": true, "weight": true, "target_weight": true}
 	filtered := make(map[string]interface{})
 	for k, v := range updates {
 		if allowed[k] {
@@ -178,4 +180,28 @@ func (h *AuthHandler) UpdateProfile(c *gin.Context) {
 
 	profile, _ := h.userService.GetProfile(userID)
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "更新成功", "data": profile})
+}
+
+// BindAccount 绑定或更新 Web 登录账号与密码（打通小程序与 Web 双端数据）
+func (h *AuthHandler) BindAccount(c *gin.Context) {
+	userID := c.GetUint("user_id")
+	var req model.BindAccountRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "请填写用户名和密码"})
+		return
+	}
+
+	profile, err := h.userService.BindAccount(userID, &req)
+	if err != nil {
+		status := http.StatusInternalServerError
+		if errors.Is(err, service.ErrInvalidUsername) ||
+			errors.Is(err, service.ErrInvalidPassword) ||
+			errors.Is(err, service.ErrUsernameExists) {
+			status = http.StatusBadRequest
+		}
+		c.JSON(status, gin.H{"code": status, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "账号绑定成功", "data": profile})
 }

@@ -38,11 +38,14 @@ type Workout struct {
 	Exercise    Exercise  `gorm:"foreignKey:ExerciseID" json:"exercise"`
 	WorkoutDate time.Time `gorm:"not null;index" json:"workout_date"`
 
-	Weight     float64 `gorm:"type:decimal(10,2)" json:"weight"`         // 重量(kg)，自重动作可为0
-	Sets       int     `gorm:"not null;default:1" json:"sets"`           // 组数
-	Reps       int     `gorm:"not null;default:1" json:"reps"`           // 次数
-	SetDetails string  `gorm:"type:text" json:"set_details,omitempty"`   // 每组明细JSON: [{"weight":60,"reps":10}]
-	RestTime   int     `json:"rest_time,omitempty"`                      // 休息时间(秒)
+	Weight          float64 `gorm:"type:decimal(10,2)" json:"weight"`         // 重量(kg)，自重动作可为0
+	Sets            int     `gorm:"not null;default:1" json:"sets"`           // 组数
+	Reps            int     `gorm:"not null;default:1" json:"reps"`           // 次数
+	SetDetails      string  `gorm:"type:text" json:"set_details,omitempty"`   // 每组明细JSON: [{"weight":60,"reps":10}]
+	RestTime        int     `json:"rest_time,omitempty"`                      // 休息时间(秒)
+	DurationSeconds int     `json:"duration_seconds,omitempty"`               // 本次训练总时长(秒)
+	SessionID       string  `gorm:"size:64;index" json:"session_id,omitempty"`
+	SessionTitle    string  `gorm:"size:100" json:"session_title,omitempty"`
 
 	Feeling  int    `gorm:"default:3" json:"feeling"`            // 训练感受(1-5分)
 	Notes    string `gorm:"type:text" json:"notes,omitempty"`    // 备注
@@ -61,15 +64,58 @@ func (Workout) TableName() string {
 
 // CreateWorkoutRequest 创建训练记录请求
 type CreateWorkoutRequest struct {
-	ExerciseID  uint      `json:"exercise_id" binding:"required"`
-	WorkoutDate time.Time `json:"workout_date" binding:"required"`
-	Weight      float64   `json:"weight" binding:"gte=0"`
-	Sets        int       `json:"sets" binding:"omitempty,min=1"`
-	Reps        int       `json:"reps" binding:"omitempty,min=1"`
-	SetDetails  []SetItem `json:"set_details,omitempty"`
-	RestTime    int       `json:"rest_time,omitempty"`
-	Feeling     int       `json:"feeling,omitempty"`
-	Notes       string    `json:"notes,omitempty"`
+	ExerciseID      uint      `json:"exercise_id" binding:"required"`
+	WorkoutDate     time.Time `json:"workout_date" binding:"required"`
+	Weight          float64   `json:"weight" binding:"gte=0"`
+	Sets            int       `json:"sets" binding:"omitempty,min=1"`
+	Reps            int       `json:"reps" binding:"omitempty,min=1"`
+	SetDetails      []SetItem `json:"set_details,omitempty"`
+	RestTime        int       `json:"rest_time,omitempty"`
+	DurationSeconds int       `json:"duration_seconds,omitempty"`
+	SessionID       string    `json:"session_id,omitempty"`
+	SessionTitle    string    `json:"session_title,omitempty"`
+	Feeling         int       `json:"feeling,omitempty"`
+	Notes           string    `json:"notes,omitempty"`
+}
+
+// WorkoutSessionItem 一次训练中的单个动作条目
+type WorkoutSessionItem struct {
+	ExerciseID uint      `json:"exercise_id" binding:"required"`
+	SetDetails []SetItem `json:"set_details" binding:"required,min=1"`
+	RestTime   int       `json:"rest_time,omitempty"`
+	Notes      string    `json:"notes,omitempty"`
+}
+
+// CreateWorkoutSessionRequest 一次完整训练（多动作串联+时长）提交请求
+type CreateWorkoutSessionRequest struct {
+	SessionTitle    string               `json:"session_title,omitempty"`
+	WorkoutDate     time.Time            `json:"workout_date" binding:"required"`
+	DurationSeconds int                  `json:"duration_seconds"`
+	Notes           string               `json:"notes,omitempty"`
+	Items           []WorkoutSessionItem `json:"items" binding:"required,min=1"`
+}
+
+// NewPRInfo 本次训练打破的个人纪录
+type NewPRInfo struct {
+	ExerciseID   uint    `json:"exercise_id"`
+	ExerciseName string  `json:"exercise_name"`
+	Weight       float64 `json:"weight"`
+	Reps         int     `json:"reps"`
+	Estimated1RM float64 `json:"estimated_1rm"`
+}
+
+// WorkoutSessionSummary 训练结束后自动生成的战报汇总
+type WorkoutSessionSummary struct {
+	SessionID       string      `json:"session_id"`
+	SessionTitle    string      `json:"session_title"`
+	WorkoutDate     time.Time   `json:"workout_date"`
+	DurationSeconds int         `json:"duration_seconds"`
+	ExerciseCount   int         `json:"exercise_count"`
+	TotalSets       int         `json:"total_sets"`
+	TotalReps       int         `json:"total_reps"`
+	TotalVolume     float64     `json:"total_volume"`
+	NewPRs          []NewPRInfo `json:"new_prs"`
+	Workouts        []Workout   `json:"workouts"`
 }
 
 // UpdateWorkoutRequest 更新训练记录请求

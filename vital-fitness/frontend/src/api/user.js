@@ -17,3 +17,6 @@ export const getProfile = () => get('/users/profile')
 
 // 更新用户资料
 export const updateProfile = (data) => put('/users/profile', data)
+
+// 绑定/修改 Web 登录账号密码（打通小程序与 Web 双端数据）
+export const bindAccount = (data) => post('/users/bind-account', data)

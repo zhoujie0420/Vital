@@ -40,6 +40,7 @@ func SetupRouter(mode string, wxCfg config.WeChat, dsCfg config.DashScope) *gin.
 	// moodHandler := handler.NewMoodHandler() // 心情模块暂时关闭
 	dietHandler := handler.NewDietHandler()
 	dietPlanHandler := handler.NewDietPlanHandler()
+	waterHandler := handler.NewWaterHandler()
 	statsHandler := handler.NewStatsHandler()
 	foodRecognitionHandler := handler.NewFoodRecognitionHandler(dsCfg)
 
@@ -64,6 +65,7 @@ func SetupRouter(mode string, wxCfg config.WeChat, dsCfg config.DashScope) *gin.
 			{
 				users.GET("/profile", authHandler.GetProfile)
 				users.PUT("/profile", authHandler.UpdateProfile)
+				users.POST("/bind-account", authHandler.BindAccount)
 			}
 
 			// 统计接口
@@ -74,6 +76,7 @@ func SetupRouter(mode string, wxCfg config.WeChat, dsCfg config.DashScope) *gin.
 			workouts := authorized.Group("/workouts")
 			{
 				workouts.POST("/", workoutHandler.CreateWorkout)
+				workouts.POST("/session", workoutHandler.CreateWorkoutSession)
 				workouts.GET("/", workoutHandler.GetWorkouts)
 				workouts.GET("/history", workoutHandler.GetExerciseHistory)
 				workouts.GET("/:id", workoutHandler.GetWorkout)
@@ -121,6 +124,14 @@ func SetupRouter(mode string, wxCfg config.WeChat, dsCfg config.DashScope) *gin.
 				dietPlans.DELETE("/:id", dietPlanHandler.Delete)
 				dietPlans.POST("/:id/activate", dietPlanHandler.Activate)
 				dietPlans.POST("/:id/deactivate", dietPlanHandler.Deactivate)
+			}
+
+			// 饮水打卡接口
+			water := authorized.Group("/water")
+			{
+				water.GET("/today", waterHandler.GetDaily)
+				water.POST("/", waterHandler.Add)
+				water.DELETE("/:id", waterHandler.Delete)
 			}
 
 			// 食物库接口

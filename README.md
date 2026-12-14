@@ -10,14 +10,14 @@ Vital Fitness 是一个全栈健康管理微信小程序，帮助用户记录和
 - **框架**: Vue 3 + uni-app 3.x（微信小程序 + H5）
 - **状态管理**: Pinia
 - **构建工具**: Vite 5
-- **样式**: SCSS 设计系统（翡翠绿主色调）
+- **样式**: Apple HIG 语义设计系统（Light/Dark 自适应 + Liquid Glass 导航）
 - **测试**: Vitest + fast-check（属性测试）
 
 ### 后端
 - **语言**: Go 1.25
 - **Web 框架**: Gin
 - **数据库**: MySQL 8.0
-- **ORM**: GORM（AutoMigrate 7 张表）
+- **ORM**: GORM（AutoMigrate 9 张表）
 - **认证**: JWT（golang-jwt/v5）
 - **配置**: Viper（YAML + 环境变量）
 - **日志**: zap
@@ -73,22 +73,22 @@ vital-fitness/
 
 ### 用户认证
 - 微信小程序一键登录（code2session → 自动注册）
-- JWT Token 认证
-- 个人资料管理（昵称、性别、身高、体重）
-- 退出登录
+- Web 端用户名/邮箱密码注册与登录
+- 设置页绑定 Web 登录账号，打通小程序与 Web 双端数据同步
+- JWT Token 认证 + 游客浏览体验
+- 个人资料与目标体重管理
 
-### 训练记录
-- 动作库管理（按分类：胸/背/腿/肩/手臂/核心，预置 14 个动作）
-- 组表格记录（逐组填写重量和次数）
-- 按日期分组展示、按分类筛选
-- 完整 CRUD + 分页加载 + 下拉刷新
+### 训练记录（实时会话模式）
+- 实时训练计时器（暂停/继续）+ 推拉腿快捷分化模板 + 多动作同页记录
+- 勾选完成组自动启动组间休息倒计时（-15s / +15s / 跳过）
+- 训练完成自动生成战报（时长、总容量、新 PR 检测）并支持一键复制分享
+- 动作库搜索与自定义动作（预置 20 个动作）、上次历史自动带入、按日期补录
 
-### 饮食记录
-- 四餐记录（早餐/午餐/晚餐/加餐）
-- 食物库搜索 + 自定义食物
-- 份量选择 + 实时营养计算
-- 今日热量概览 + 三大营养素进度条
-- 完整 CRUD + 分页加载 + 下拉刷新
+### 饮食与饮水记录
+- 四餐记录（早餐/午餐/晚餐/加餐）+ 按日期补录 + 「复制最近同餐」
+- 食物库搜索（预置 48 种常见食物）+ 自定义食物 + AI 拍照识别
+- 每日饮水打卡（`+250ml` / `+500ml` 与每日目标进度条）
+- 饮食详情展示具体食物清单并联动当前饮食规划动态目标
 
 ### 饮食规划
 - 5 个系统预设模板（均衡饮食、碳循环、碳水渐降、高蛋白增肌、低碳减脂）
@@ -182,20 +182,29 @@ curl -sSL https://raw.githubusercontent.com/zhoujie0420/Vital/main/vital-fitness
 ### 用户
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| GET | /api/v1/users/profile | 获取个人资料 |
-| PUT | /api/v1/users/profile | 更新个人资料 |
+| GET | /api/v1/users/profile | 获取个人资料（含 `target_weight`、`has_password`） |
+| PUT | /api/v1/users/profile | 更新个人资料与目标体重 |
+| POST | /api/v1/users/bind-account | 绑定/修改 Web 登录账号密码（打通小程序与 Web） |
 
 ### 训练
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | GET | /api/v1/exercises/ | 获取动作库（系统预置 20 个动作） |
-| POST | /api/v1/exercises/ | 创建动作 |
-| POST | /api/v1/workouts/ | 创建训练记录（支持 `set_details` 逐组明细与自重 0kg） |
+| POST | /api/v1/exercises/ | 创建自定义动作 |
+| POST | /api/v1/workouts/ | 创建单动作训练记录（支持 `set_details` 与自重 0kg） |
+| POST | /api/v1/workouts/session | 批量保存实时训练会话并生成时长/容量/PR 战报 |
 | GET | /api/v1/workouts/ | 获取训练列表（category/page/page_size） |
 | GET | /api/v1/workouts/history | 获取某动作最近记录与 PR（`exercise_id`） |
 | GET | /api/v1/workouts/:id | 获取训练详情 |
 | PUT | /api/v1/workouts/:id | 更新训练记录 |
 | DELETE | /api/v1/workouts/:id | 删除训练记录 |
+
+### 饮水打卡
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | /api/v1/water/today | 获取指定日期饮水汇总与明细（可选 `date=YYYY-MM-DD`） |
+| POST | /api/v1/water/ | 新增饮水打卡（`amount_ml`） |
+| DELETE | /api/v1/water/:id | 删除饮水记录 |
 
 ### 饮食与规划
 | 方法 | 路径 | 说明 |
@@ -235,13 +244,13 @@ curl -sSL https://raw.githubusercontent.com/zhoujie0420/Vital/main/vital-fitness
 
 ## 设计系统
 
-统一的 SCSS 设计系统（`src/styles/variables.scss`）：
+基于 Apple Human Interface Guidelines 的语义设计系统（`src/App.vue` + `src/styles/variables.scss`）：
 
-- **主色**: 翡翠绿 `#10B981`
-- **强调色**: 暖橙 `#F97316`
-- **背景**: 暖白 `#FAFAF9`
-- **字体**: SF Pro + PingFang SC
-- **组件 Mixins**: card、primary-button、segment-control、skeleton-shimmer 等
+- **语义色令牌**: 自动跟随 Light / Dark Mode，保证 WCAG ≥ 4.5:1 对比度
+- **品牌色**: Apple System Blue (`--accent-fill` / `--accent-text`) + Apple Health 活动环色系
+- **导航架构**: 移动端悬浮 Liquid Glass TabBar + 桌面宽屏（≥900px）macOS 风格左侧边栏
+- **字体**: SF Pro + PingFang SC，数字统一启用 `tabular-nums` 等宽对齐
+- **图标体系**: 统一线宽矢量图标组件 `AppleIcon.vue`（同时兼容 H5 与微信小程序）
 
 ## 许可证
 

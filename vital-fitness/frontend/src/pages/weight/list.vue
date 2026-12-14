@@ -6,8 +6,30 @@
 			<text class="header-action" @tap="addWeight">+ 添加</text>
 		</view>
 
+		<!-- 目标体重卡片 -->
+		<view class="goal-card" @tap="openGoalModal">
+			<view class="goal-top">
+				<view class="goal-left">
+					<view class="goal-icon">
+						<AppleIcon name="target" color="#ffffff" :size="28" />
+					</view>
+					<view>
+						<text class="goal-title">目标体重</text>
+						<text class="goal-sub" v-if="targetWeight > 0">
+							{{ goalStatusText }}
+						</text>
+						<text class="goal-sub" v-else>点击设置你的目标体重</text>
+					</view>
+				</view>
+				<view class="goal-right">
+					<text class="goal-val tabular-nums" v-if="targetWeight > 0">{{ targetWeight }} kg</text>
+					<text class="goal-set-link" v-else>去设置 ›</text>
+				</view>
+			</view>
+		</view>
+
 		<view class="list">
-			<view v-for="(r, i) in weightList" :key="i" class="weight-card">
+			<view v-for="(r, i) in weightList" :key="r.id || i" class="weight-card">
 				<view class="weight-row">
 					<view class="weight-left">
 						<view class="weight-main">
@@ -18,8 +40,11 @@
 					</view>
 					<view class="weight-right">
 						<text class="weight-date">{{ formatDate(r.record_date) }}</text>
-						<view v-if="i < weightList.length - 1" class="weight-trend">
-							<text :class="getTrend(r, weightList[i+1]).cls">{{ getTrend(r, weightList[i+1]).text }}</text>
+						<view class="weight-right-bottom">
+							<view v-if="i < weightList.length - 1" class="weight-trend">
+								<text :class="getTrend(r, weightList[i+1]).cls">{{ getTrend(r, weightList[i+1]).text }}</text>
+							</view>
+							<text class="weight-delete" @tap.stop="confirmDelete(r)">删除</text>
 						</view>
 					</view>
 				</view>
@@ -36,21 +61,67 @@
 				<text>开始记录</text>
 			</view>
 		</view>
+
+		<!-- 设置目标体重弹窗 -->
+		<view v-if="showGoalModal" class="modal-mask" @tap="showGoalModal = false">
+			<view class="modal-box" @tap.stop>
+				<text class="modal-title">设置目标体重</text>
+				<text class="modal-desc">输入你的理想体重（kg），随时可修改</text>
+				<view class="modal-input-row">
+					<input
+						type="digit"
+						v-model="goalInput"
+						class="modal-input"
+						placeholder="例如 65.0"
+						focus
+					/>
+					<text class="modal-unit">kg</text>
+				</view>
+				<view class="modal-actions">
+					<view class="modal-btn cancel" @tap="showGoalModal = false"><text>取消</text></view>
+					<view class="modal-btn confirm" @tap="saveGoal"><text>{{ savingGoal ? '保存中...' : '保存' }}</text></view>
+				</view>
+			</view>
+		</view>
 	</view>
 </template>
 
 <script>
-	import { getWeights } from '../../api/weight'
+	import { getWeights, deleteWeight } from '../../api/weight'
+	import { getProfile, updateProfile } from '../../api/user'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
 	import AppleIcon from '../../components/AppleIcon.vue'
 
 	export default {
 		components: { AppleIcon },
-		data() { return { weightList: [], page: 1, pageSize: 20, total: 0, loading: false } },
+		data() {
+			return {
+				weightList: [],
+				page: 1,
+				pageSize: 20,
+				total: 0,
+				loading: false,
+				targetWeight: 0,
+				showGoalModal: false,
+				goalInput: '',
+				savingGoal: false
+			}
+		},
 		computed: {
 			topPadding() {
 				const app = getApp()
 				return (app.globalData?.customBarHeight || 88) + 8
+			},
+			latestWeight() {
+				return this.weightList.length > 0 ? this.weightList[0].weight : 0
+			},
+			goalStatusText() {
+				if (!this.targetWeight) return ''
+				if (!this.latestWeight) return `目标 ${this.targetWeight} kg`
+				const diff = +(this.latestWeight - this.targetWeight).toFixed(1)
+				if (Math.abs(diff) <= 0.2) return '已达成目标体重'
+				if (diff > 0) return `距离目标还差 -${diff} kg`
+				return `距离目标还差 +${Math.abs(diff)} kg`
 			}
 		},
 		onShow() { this.refresh() },
@@ -60,7 +131,37 @@
 			async refresh() {
 				this.page = 1
 				this.weightList = []
-				await this.load()
+				await Promise.all([this.load(), this.loadGoal()])
+			},
+			async loadGoal() {
+				if (!checkLoggedIn()) return
+				try {
+					const res = await getProfile()
+					if (res?.data?.target_weight) {
+						this.targetWeight = res.data.target_weight
+					}
+				} catch (e) {}
+			},
+			openGoalModal() {
+				if (!checkLoggedIn()) { requireLogin(); return }
+				this.goalInput = this.targetWeight > 0 ? String(this.targetWeight) : ''
+				this.showGoalModal = true
+			},
+			async saveGoal() {
+				const val = parseFloat(this.goalInput)
+				if (!val || val < 20 || val > 300) {
+					uni.showToast({ title: '请输入合理的体重 (20-300kg)', icon: 'none' })
+					return
+				}
+				this.savingGoal = true
+				try {
+					await updateProfile({ target_weight: val })
+					this.targetWeight = val
+					this.showGoalModal = false
+					uni.showToast({ title: '目标已更新', icon: 'success' })
+				} catch (e) {} finally {
+					this.savingGoal = false
+				}
 			},
 			async loadMore() {
 				if (this.loading || this.weightList.length >= this.total) return
@@ -82,6 +183,21 @@
 					this.total = res.total || 0
 				} catch (e) {}
 				this.loading = false
+			},
+			confirmDelete(r) {
+				uni.showModal({
+					title: '删除记录',
+					content: `确认删除 ${this.formatDate(r.record_date)} (${r.weight} kg) 的体重记录？`,
+					success: async (res) => {
+						if (res.confirm) {
+							try {
+								await deleteWeight(r.id)
+								uni.showToast({ title: '已删除', icon: 'success' })
+								this.refresh()
+							} catch (e) {}
+						}
+					}
+				})
 			},
 			addWeight() {
 				if (!checkLoggedIn()) { requireLogin(); return }
@@ -135,16 +251,77 @@
 		font-size: $font-subhead;
 		color: $color-primary;
 		font-weight: 600;
-		width: 60rpx;
+		width: 100rpx;
 		text-align: right;
 	}
+}
+
+// --- Goal Card ---
+.goal-card {
+	@include card;
+	padding: $spacing-lg $spacing-xl;
+	margin-bottom: $spacing-md;
+	@include press-effect;
+}
+
+.goal-top {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: $spacing-md;
+}
+
+.goal-left {
+	display: flex;
+	align-items: center;
+	gap: $spacing-md;
+}
+
+.goal-icon {
+	width: 56rpx;
+	height: 56rpx;
+	border-radius: $radius-sm;
+	background: var(--accent-fill);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+}
+
+.goal-title {
+	display: block;
+	font-size: $font-subhead;
+	font-weight: 600;
+	color: $color-label;
+}
+
+.goal-sub {
+	display: block;
+	font-size: $font-caption1;
+	color: $color-label-tertiary;
+	margin-top: 2rpx;
+}
+
+.goal-right {
+	flex-shrink: 0;
+}
+
+.goal-val {
+	font-size: $font-headline;
+	font-weight: 700;
+	color: var(--accent-text);
+}
+
+.goal-set-link {
+	font-size: $font-footnote;
+	color: var(--accent-text);
+	font-weight: 600;
 }
 
 // --- Weight Card ---
 .weight-card {
 	@include card;
 	margin-bottom: $spacing-sm;
-	@include press-effect;
 
 	.weight-row {
 		display: flex;
@@ -186,8 +363,14 @@
 			font-size: $font-footnote;
 			color: $color-label-quaternary;
 		}
+		.weight-right-bottom {
+			display: flex;
+			align-items: center;
+			justify-content: flex-end;
+			gap: $spacing-md;
+			margin-top: 8rpx;
+		}
 		.weight-trend {
-			margin-top: 6rpx;
 			font-size: $font-footnote;
 			font-weight: 600;
 			font-variant-numeric: tabular-nums;
@@ -196,16 +379,100 @@
 			.trend-down { color: $color-green; }
 			.trend-flat { color: $color-label-quaternary; }
 		}
+		.weight-delete {
+			font-size: $font-caption1;
+			color: $color-red;
+			font-weight: 500;
+			padding: 4rpx 8rpx;
+			&:active { opacity: 0.5; }
+		}
 	}
 }
 
 .empty {
 	@include empty-state;
+}
 
-	.empty-icon-letter {
-		font-size: 44rpx;
-		font-weight: 700;
-		color: $color-label-quaternary;
+// --- Modal ---
+.modal-mask {
+	position: fixed;
+	inset: 0;
+	background: rgba(0, 0, 0, 0.45);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	z-index: 999;
+	padding: $spacing-xl;
+}
+
+.modal-box {
+	width: 100%;
+	max-width: 600rpx;
+	background: $color-bg-elevated;
+	border-radius: $radius-xl;
+	padding: $spacing-xl;
+}
+
+.modal-title {
+	display: block;
+	font-size: $font-headline;
+	font-weight: 700;
+	color: $color-label;
+}
+
+.modal-desc {
+	display: block;
+	font-size: $font-caption1;
+	color: $color-label-tertiary;
+	margin-top: 6rpx;
+}
+
+.modal-input-row {
+	display: flex;
+	align-items: center;
+	background: $color-fill;
+	border-radius: $radius-md;
+	padding: $spacing-md $spacing-lg;
+	margin: $spacing-lg 0;
+}
+
+.modal-input {
+	flex: 1;
+	font-size: $font-title3;
+	font-weight: 600;
+	color: $color-label;
+	font-variant-numeric: tabular-nums;
+}
+
+.modal-unit {
+	font-size: $font-subhead;
+	color: $color-label-tertiary;
+	margin-left: $spacing-sm;
+}
+
+.modal-actions {
+	display: flex;
+	gap: $spacing-sm;
+}
+
+.modal-btn {
+	flex: 1;
+	height: 84rpx;
+	border-radius: $radius-md;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: $font-subhead;
+	font-weight: 600;
+	@include press-effect;
+
+	&.cancel {
+		background: $color-fill;
+		color: $color-label-secondary;
+	}
+	&.confirm {
+		background: var(--accent-fill);
+		color: #ffffff;
 	}
 }
 </style>

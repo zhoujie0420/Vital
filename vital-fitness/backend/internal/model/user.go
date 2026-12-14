@@ -20,23 +20,26 @@ type User struct {
 	Nickname  string         `gorm:"size:50" json:"nickname,omitempty"`
 	Gender    int            `gorm:"default:0" json:"gender,omitempty"`
 	Birthday  *time.Time     `json:"birthday,omitempty"`
-	Height    float64        `json:"height,omitempty"`
-	Weight    float64        `json:"weight,omitempty"`
+	Height       float64        `json:"height,omitempty"`
+	Weight       float64        `json:"weight,omitempty"`
+	TargetWeight float64        `json:"target_weight,omitempty"`
 }
 
 func (User) TableName() string { return "users" }
 
 type UserProfile struct {
-	ID        uint       `json:"id"`
-	Username  string     `json:"username"`
-	Email     string     `json:"email,omitempty"`
-	Phone     string     `json:"phone,omitempty"`
-	Avatar    string     `json:"avatar,omitempty"`
-	Nickname  string     `json:"nickname,omitempty"`
-	Gender    int        `json:"gender,omitempty"`
-	Height    float64    `json:"height,omitempty"`
-	Weight    float64    `json:"weight,omitempty"`
-	CreatedAt time.Time  `json:"created_at"`
+	ID           uint       `json:"id"`
+	Username     string     `json:"username"`
+	Email        string     `json:"email,omitempty"`
+	Phone        string     `json:"phone,omitempty"`
+	Avatar       string     `json:"avatar,omitempty"`
+	Nickname     string     `json:"nickname,omitempty"`
+	Gender       int        `json:"gender,omitempty"`
+	Height       float64    `json:"height,omitempty"`
+	Weight       float64    `json:"weight,omitempty"`
+	TargetWeight float64    `json:"target_weight,omitempty"`
+	HasPassword  bool       `json:"has_password"`
+	CreatedAt    time.Time  `json:"created_at"`
 }
 
 type WxLoginRequest struct {
@@ -51,6 +54,11 @@ type RegisterRequest struct {
 }
 
 type PasswordLoginRequest struct {
+	Username string `json:"username" binding:"required"`
+	Password string `json:"password" binding:"required"`
+}
+
+type BindAccountRequest struct {
 	Username string `json:"username" binding:"required"`
 	Password string `json:"password" binding:"required"`
 }

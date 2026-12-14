@@ -1,9 +1,12 @@
 package service
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"math"
+	"strings"
 
 	"vital-fitness/backend/internal/dao"
 	"vital-fitness/backend/internal/model"
@@ -106,6 +109,60 @@ func ComputeExerciseHistory(exerciseID uint, workouts []model.Workout) *model.Ex
 	return resp
 }
 
+// ComputeSetsVolume 计算逐组总容量 (Σ weight × reps) 与总次数
+func ComputeSetsVolume(sets []model.SetItem) (volume float64, totalReps int) {
+	for _, s := range sets {
+		if s.Reps <= 0 || s.Weight < 0 {
+			continue
+		}
+		totalReps += s.Reps
+		volume += s.Weight * float64(s.Reps)
+	}
+	return math.Round(volume*10) / 10, totalReps
+}
+
+// DetectNewPR 判断本次某动作的组数据是否打破了历史最高重量或预估 1RM（自重动作则比较单组最多次数）
+func DetectNewPR(prev *model.ExerciseHistoryResponse, sets []model.SetItem) (isPR bool, bestWeight float64, bestReps int, best1RM float64) {
+	for _, s := range sets {
+		if s.Reps <= 0 || s.Weight < 0 {
+			continue
+		}
+		if s.Weight > bestWeight || (s.Weight == bestWeight && s.Reps > bestReps) {
+			bestWeight = s.Weight
+			bestReps = s.Reps
+		}
+		if rm := Estimate1RM(s.Weight, s.Reps); rm > best1RM {
+			best1RM = rm
+		}
+	}
+	if bestReps == 0 {
+		return false, 0, 0, 0
+	}
+	if prev == nil || prev.TotalSessions == 0 {
+		return true, bestWeight, bestReps, best1RM
+	}
+	if bestWeight > 0 {
+		if bestWeight > prev.MaxWeight || best1RM > prev.Estimated1RM {
+			return true, bestWeight, bestReps, best1RM
+		}
+		return false, bestWeight, bestReps, best1RM
+	}
+	// 自重动作：按单组最多次数判定 PR
+	maxRepsThis := 0
+	for _, s := range sets {
+		if s.Reps > maxRepsThis {
+			maxRepsThis = s.Reps
+		}
+	}
+	return maxRepsThis > prev.MaxReps, 0, maxRepsThis, 0
+}
+
+func generateSessionID() string {
+	b := make([]byte, 8)
+	_, _ = rand.Read(b)
+	return "ws_" + hex.EncodeToString(b)
+}
+
 func (s *WorkoutService) CreateWorkout(userID uint, req *model.CreateWorkoutRequest) (*model.Workout, error) {
 	weight := req.Weight
 	sets := req.Sets
@@ -128,21 +185,107 @@ func (s *WorkoutService) CreateWorkout(userID uint, req *model.CreateWorkoutRequ
 	}
 
 	workout := &model.Workout{
-		UserID:      userID,
-		ExerciseID:  req.ExerciseID,
-		WorkoutDate: req.WorkoutDate,
-		Weight:      weight,
-		Sets:        sets,
-		Reps:        reps,
-		SetDetails:  setDetailsJSON,
-		RestTime:    req.RestTime,
-		Feeling:     req.Feeling,
-		Notes:       req.Notes,
+		UserID:          userID,
+		ExerciseID:      req.ExerciseID,
+		WorkoutDate:     req.WorkoutDate,
+		Weight:          weight,
+		Sets:            sets,
+		Reps:            reps,
+		SetDetails:      setDetailsJSON,
+		RestTime:        req.RestTime,
+		DurationSeconds: req.DurationSeconds,
+		SessionID:       req.SessionID,
+		SessionTitle:    strings.TrimSpace(req.SessionTitle),
+		Feeling:         req.Feeling,
+		Notes:           req.Notes,
 	}
 	if err := s.workoutDAO.Create(workout); err != nil {
 		return nil, errors.New("创建训练记录失败")
 	}
 	return s.workoutDAO.FindByID(workout.ID, userID)
+}
+
+// CreateWorkoutSession 一次保存多个训练动作并自动计算时长、容量与新 PR 战报
+func (s *WorkoutService) CreateWorkoutSession(userID uint, req *model.CreateWorkoutSessionRequest) (*model.WorkoutSessionSummary, error) {
+	if len(req.Items) == 0 {
+		return nil, errors.New("请至少完成一个动作")
+	}
+
+	sessionID := generateSessionID()
+	title := strings.TrimSpace(req.SessionTitle)
+	if title == "" {
+		title = "自由训练"
+	}
+
+	summary := &model.WorkoutSessionSummary{
+		SessionID:       sessionID,
+		SessionTitle:    title,
+		WorkoutDate:     req.WorkoutDate,
+		DurationSeconds: req.DurationSeconds,
+		NewPRs:          make([]model.NewPRInfo, 0),
+		Workouts:        make([]model.Workout, 0, len(req.Items)),
+	}
+
+	for _, item := range req.Items {
+		maxW, totalSets, bestReps, encoded, err := SummarizeSets(item.SetDetails)
+		if err != nil {
+			continue
+		}
+
+		// 先查历史 PR，再写入本次记录
+		prevHist, _ := s.GetExerciseHistory(userID, item.ExerciseID)
+		isPR, prW, prR, pr1RM := DetectNewPR(prevHist, item.SetDetails)
+
+		notes := strings.TrimSpace(item.Notes)
+		if notes == "" {
+			notes = strings.TrimSpace(req.Notes)
+		}
+
+		w := &model.Workout{
+			UserID:          userID,
+			ExerciseID:      item.ExerciseID,
+			WorkoutDate:     req.WorkoutDate,
+			Weight:          maxW,
+			Sets:            totalSets,
+			Reps:            bestReps,
+			SetDetails:      encoded,
+			RestTime:        item.RestTime,
+			DurationSeconds: req.DurationSeconds,
+			SessionID:       sessionID,
+			SessionTitle:    title,
+			Notes:           notes,
+		}
+		if err := s.workoutDAO.Create(w); err != nil {
+			return nil, errors.New("保存训练会话失败")
+		}
+		loaded, err := s.workoutDAO.FindByID(w.ID, userID)
+		if err != nil {
+			loaded = w
+		}
+
+		vol, repsCount := ComputeSetsVolume(item.SetDetails)
+		summary.Workouts = append(summary.Workouts, *loaded)
+		summary.ExerciseCount++
+		summary.TotalSets += totalSets
+		summary.TotalReps += repsCount
+		summary.TotalVolume = math.Round((summary.TotalVolume+vol)*10) / 10
+
+		if isPR {
+			summary.NewPRs = append(summary.NewPRs, model.NewPRInfo{
+				ExerciseID:   item.ExerciseID,
+				ExerciseName: loaded.Exercise.Name,
+				Weight:       prW,
+				Reps:         prR,
+				Estimated1RM: pr1RM,
+			})
+		}
+	}
+
+	if summary.ExerciseCount == 0 {
+		return nil, errors.New("请至少填写一组有效训练数据")
+	}
+
+	return summary, nil
 }
 
 func (s *WorkoutService) GetWorkouts(userID uint, category string, page, pageSize int) ([]model.Workout, int64, error) {

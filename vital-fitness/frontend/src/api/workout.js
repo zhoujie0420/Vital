@@ -6,8 +6,11 @@ export const getExercises = (category) => get('/exercises/', { category })
 // 创建自定义动作
 export const createExercise = (data) => post('/exercises/', data)
 
-// 创建训练记录
+// 创建单条训练记录
 export const createWorkout = (data) => post('/workouts/', data)
+
+// 提交一次完整训练会话（多动作 + 训练时长 + 自动计算容量与 PR）
+export const createWorkoutSession = (data) => post('/workouts/session', data)
 
 // 获取训练记录列表
 export const getWorkouts = (params) => get('/workouts/', params)

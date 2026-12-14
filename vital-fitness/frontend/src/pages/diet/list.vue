@@ -59,6 +59,28 @@
 			</view>
 		</view>
 
+		<!-- 今日饮水打卡卡片 -->
+		<view class="water-card">
+			<view class="water-top">
+				<view class="water-left">
+					<view class="water-icon-badge">
+						<AppleIcon name="droplet" color="#ffffff" :size="28" />
+					</view>
+					<view>
+						<text class="water-title">今日饮水</text>
+						<text class="water-val tabular-nums">{{ waterTotal }} / {{ waterGoal }} ml</text>
+					</view>
+				</view>
+				<view class="water-btns">
+					<text class="water-pill" @tap="logWater(250)">+250ml</text>
+					<text class="water-pill" @tap="logWater(500)">+500ml</text>
+				</view>
+			</view>
+			<view class="water-track">
+				<view class="water-fill" :style="{ width: macroPct(waterTotal, waterGoal) }"></view>
+			</view>
+		</view>
+
 		<!-- 按餐次分区 -->
 		<view class="meal-card" v-for="meal in mealSections" :key="meal.type">
 			<view class="meal-header">
@@ -124,6 +146,7 @@
 
 <script>
 	import { getDietRecords } from '../../api/diet'
+	import { getDailyWater, addWaterRecord } from '../../api/water'
 	import { useDietPlanStore } from '../../store/dietPlan'
 	import { getTodayTargets } from '../../utils/dietPlanCalc'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
@@ -135,6 +158,7 @@
 			return {
 				dietList: [], page: 1, pageSize: 50, total: 0, loading: false,
 				showHistory: false,
+				waterTotal: 0, waterGoal: 2000,
 				mealSections: [
 					{ type: 'breakfast', name: '早餐' },
 					{ type: 'lunch', name: '午餐' },
@@ -215,7 +239,31 @@
 				if (!target || target <= 0) return '0%'
 				return Math.min(Math.round((parseFloat(val) / target) * 100), 100) + '%'
 			},
-			async refresh() { this.page = 1; this.dietList = []; await this.load() },
+			async refresh() {
+				this.page = 1
+				this.dietList = []
+				await Promise.all([this.load(), this.loadWater()])
+			},
+			async loadWater() {
+				if (!checkLoggedIn()) { this.waterTotal = 0; return }
+				try {
+					const res = await getDailyWater(this.todayKey)
+					if (res?.data) {
+						this.waterTotal = res.data.total_ml || 0
+						this.waterGoal = res.data.goal_ml || 2000
+					}
+				} catch (e) {}
+			},
+			async logWater(ml) {
+				if (!checkLoggedIn()) { requireLogin(); return }
+				try {
+					const res = await addWaterRecord({ amount_ml: ml, record_date: this.todayKey })
+					if (res?.data) {
+						this.waterTotal = res.data.total_ml || (this.waterTotal + ml)
+					}
+					uni.showToast({ title: `+${ml}ml 已打卡`, icon: 'success' })
+				} catch (e) {}
+			},
 			async loadMore() {
 				if (this.loading || this.dietList.length >= this.total) return
 				this.page++; await this.load()
@@ -426,6 +474,83 @@
 		.plan-hint-text { font-size: $font-caption1; color: $color-label-quaternary; }
 		.plan-hint-link { font-size: $font-caption1; color: $color-primary; font-weight: 600; }
 	}
+}
+
+// ========== Water Card ==========
+.water-card {
+	@include card;
+	padding: $spacing-lg $spacing-xl;
+	margin-bottom: $spacing-md;
+}
+
+.water-top {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: $spacing-sm;
+	margin-bottom: $spacing-md;
+}
+
+.water-left {
+	display: flex;
+	align-items: center;
+	gap: $spacing-md;
+}
+
+.water-icon-badge {
+	width: 56rpx;
+	height: 56rpx;
+	border-radius: $radius-sm;
+	background: $color-teal;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+}
+
+.water-title {
+	display: block;
+	font-size: $font-subhead;
+	font-weight: 600;
+	color: $color-label;
+}
+
+.water-val {
+	display: block;
+	font-size: $font-caption1;
+	color: $color-label-tertiary;
+	margin-top: 2rpx;
+}
+
+.water-btns {
+	display: flex;
+	align-items: center;
+	gap: $spacing-xs;
+}
+
+.water-pill {
+	font-size: $font-caption1;
+	font-weight: 600;
+	color: var(--accent-text);
+	background: var(--accent-tint);
+	padding: 10rpx 18rpx;
+	border-radius: $radius-full;
+	font-variant-numeric: tabular-nums;
+	@include press-effect;
+}
+
+.water-track {
+	height: 10rpx;
+	background: $color-fill;
+	border-radius: 5rpx;
+	overflow: hidden;
+}
+
+.water-fill {
+	height: 100%;
+	background: $color-teal;
+	border-radius: 5rpx;
+	transition: width 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 // ========== Meal Cards ==========

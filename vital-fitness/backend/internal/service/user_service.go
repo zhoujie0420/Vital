@@ -116,6 +116,37 @@ func (s *UserService) Login(req *model.PasswordLoginRequest) (*model.User, error
 	return user, nil
 }
 
+// BindAccount 为已登录用户绑定/修改 Web 端登录用户名和密码
+func (s *UserService) BindAccount(userID uint, req *model.BindAccountRequest) (*model.UserProfile, error) {
+	username := strings.TrimSpace(req.Username)
+	if err := ValidateRegisterInput(username, req.Password); err != nil {
+		return nil, err
+	}
+
+	user, err := s.userDAO.FindByID(userID)
+	if err != nil {
+		return nil, errors.New("用户不存在")
+	}
+
+	if existing, err := s.userDAO.FindByUsername(username); err == nil && existing.ID != user.ID {
+		return nil, ErrUsernameExists
+	}
+
+	hashed, err := HashPassword(req.Password)
+	if err != nil {
+		return nil, errors.New("密码加密失败")
+	}
+
+	if err := s.userDAO.UpdateFields(userID, map[string]interface{}{
+		"username": username,
+		"password": hashed,
+	}); err != nil {
+		return nil, errors.New("绑定账号失败")
+	}
+
+	return s.GetProfile(userID)
+}
+
 func (s *UserService) GetProfile(userID uint) (*model.UserProfile, error) {
 	user, err := s.userDAO.FindByID(userID)
 	if err != nil {
@@ -123,15 +154,17 @@ func (s *UserService) GetProfile(userID uint) (*model.UserProfile, error) {
 	}
 
 	return &model.UserProfile{
-		ID:        user.ID,
-		Username:  user.Username,
-		Email:     user.Email,
-		Phone:     user.Phone,
-		Avatar:    user.Avatar,
-		Nickname:  user.Nickname,
-		Gender:    user.Gender,
-		Height:    user.Height,
-		Weight:    user.Weight,
-		CreatedAt: user.CreatedAt,
+		ID:           user.ID,
+		Username:     user.Username,
+		Email:        user.Email,
+		Phone:        user.Phone,
+		Avatar:       user.Avatar,
+		Nickname:     user.Nickname,
+		Gender:       user.Gender,
+		Height:       user.Height,
+		Weight:       user.Weight,
+		TargetWeight: user.TargetWeight,
+		HasPassword:  user.Password != "",
+		CreatedAt:    user.CreatedAt,
 	}, nil
 }

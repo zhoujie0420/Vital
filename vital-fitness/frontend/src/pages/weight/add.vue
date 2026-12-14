@@ -13,6 +13,9 @@
 					<text class="weight-unit">kg</text>
 				</view>
 				<text class="weight-hint">点击输入体重</text>
+				<view v-if="previewBMI" class="bmi-preview">
+					<text class="bmi-badge" :class="bmiLevel.cls">预计 BMI {{ previewBMI }} · {{ bmiLevel.label }}</text>
+				</view>
 				<input
 					ref="weightInput"
 					type="digit"
@@ -23,6 +26,37 @@
 					@blur="inputFocused = false"
 					placeholder=""
 				/>
+			</view>
+		</view>
+
+		<!-- 记录日期 & 身高 -->
+		<view class="card meta-card">
+			<picker mode="date" :value="recordDate" :end="todayKey" @change="onDateChange">
+				<view class="meta-row">
+					<view class="meta-left">
+						<AppleIcon name="calendar" color="#0062CE" :size="30" />
+						<text class="meta-label">记录日期</text>
+					</view>
+					<view class="meta-right">
+						<text class="meta-val">{{ recordDate === todayKey ? '今天 (' + recordDate + ')' : recordDate }}</text>
+						<text class="meta-chevron">›</text>
+					</view>
+				</view>
+			</picker>
+			<view class="meta-divider"></view>
+			<view class="meta-row">
+				<view class="meta-left">
+					<AppleIcon name="scale" color="#00A8C8" :size="30" />
+					<text class="meta-label">身高 (cm)</text>
+				</view>
+				<view class="meta-right">
+					<input
+						type="digit"
+						v-model="height"
+						class="height-input"
+						placeholder="用于自动算 BMI"
+					/>
+				</view>
 			</view>
 		</view>
 
@@ -47,13 +81,27 @@
 
 <script>
 	import { createWeight } from '../../api/weight'
+	import { getProfile } from '../../api/user'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
+	import AppleIcon from '../../components/AppleIcon.vue'
+
+	function formatLocalDate(d = new Date()) {
+		const y = d.getFullYear()
+		const m = String(d.getMonth() + 1).padStart(2, '0')
+		const day = String(d.getDate()).padStart(2, '0')
+		return `${y}-${m}-${day}`
+	}
 
 	export default {
+		components: { AppleIcon },
 		data() {
+			const today = formatLocalDate()
 			return {
 				saving: false,
 				weight: '',
+				height: '',
+				todayKey: today,
+				recordDate: today,
 				inputFocused: false,
 				quickWeights: [45, 50, 55, 60, 65, 70, 75, 80, 85, 90]
 			}
@@ -62,12 +110,43 @@
 			topPadding() {
 				const app = getApp()
 				return (app.globalData?.customBarHeight || 88) + 8
+			},
+			previewBMI() {
+				const w = parseFloat(this.weight)
+				const h = parseFloat(this.height)
+				if (!w || w <= 0 || !h || h <= 0) return ''
+				const hm = h / 100
+				return (w / (hm * hm)).toFixed(1)
+			},
+			bmiLevel() {
+				const bmi = parseFloat(this.previewBMI)
+				if (!bmi) return { label: '', cls: '' }
+				if (bmi < 18.5) return { label: '偏瘦', cls: 'bmi-low' }
+				if (bmi < 24) return { label: '正常', cls: 'bmi-ok' }
+				if (bmi < 28) return { label: '超重', cls: 'bmi-warn' }
+				return { label: '肥胖', cls: 'bmi-high' }
 			}
+		},
+		onShow() {
+			this.loadProfileHeight()
 		},
 		methods: {
 			goBack() { uni.navigateBack() },
 			focusInput() {
 				this.inputFocused = true
+			},
+			onDateChange(e) {
+				this.recordDate = e.detail.value
+			},
+			async loadProfileHeight() {
+				if (!checkLoggedIn()) return
+				try {
+					const res = await getProfile()
+					const profile = res?.data
+					if (profile?.height > 0 && !this.height) {
+						this.height = String(profile.height)
+					}
+				} catch (e) {}
 			},
 			async save() {
 				const w = parseFloat(this.weight)
@@ -78,13 +157,18 @@
 				if (!checkLoggedIn()) { requireLogin(); return }
 				this.saving = true
 				try {
-					await createWeight({
-						record_date: new Date().toISOString(),
-						weight: w,
-						height: 0
-					})
+					const h = parseFloat(this.height)
+					const recordISO = this.recordDate === this.todayKey
+						? new Date().toISOString()
+						: new Date(this.recordDate + 'T12:00:00').toISOString()
+					const payload = {
+						record_date: recordISO,
+						weight: w
+					}
+					if (h > 0) payload.height = h
+					await createWeight(payload)
 					uni.showToast({ title: '保存成功', icon: 'success' })
-					setTimeout(() => uni.navigateBack(), 1000)
+					setTimeout(() => uni.navigateBack(), 900)
 				} catch (e) {} finally { this.saving = false }
 			}
 		}
@@ -158,6 +242,26 @@
 	margin-top: $spacing-xs;
 }
 
+.bmi-preview {
+	margin-top: $spacing-md;
+}
+
+.bmi-badge {
+	display: inline-block;
+	padding: 8rpx 20rpx;
+	border-radius: $radius-full;
+	font-size: $font-caption1;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	background: $color-fill;
+	color: $color-label-secondary;
+
+	&.bmi-ok { background: rgba(52, 199, 89, 0.14); color: $color-green; }
+	&.bmi-low { background: rgba(0, 168, 200, 0.14); color: $color-teal; }
+	&.bmi-warn { background: rgba(255, 149, 0, 0.14); color: $color-orange; }
+	&.bmi-high { background: rgba(255, 59, 48, 0.14); color: $color-red; }
+}
+
 .hidden-input {
 	position: absolute;
 	left: 0;
@@ -165,6 +269,60 @@
 	width: 100%;
 	height: 100%;
 	opacity: 0;
+}
+
+// --- Meta Card ---
+.meta-card {
+	padding: $spacing-sm $spacing-xl;
+}
+
+.meta-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	min-height: 88rpx;
+}
+
+.meta-left {
+	display: flex;
+	align-items: center;
+	gap: $spacing-sm;
+}
+
+.meta-label {
+	font-size: $font-subhead;
+	color: $color-label;
+	font-weight: 500;
+}
+
+.meta-right {
+	display: flex;
+	align-items: center;
+	gap: 8rpx;
+}
+
+.meta-val {
+	font-size: $font-subhead;
+	color: $color-label-secondary;
+	font-variant-numeric: tabular-nums;
+}
+
+.meta-chevron {
+	font-size: 32rpx;
+	color: $color-label-quaternary;
+}
+
+.height-input {
+	width: 220rpx;
+	text-align: right;
+	font-size: $font-subhead;
+	color: $color-label;
+	font-variant-numeric: tabular-nums;
+}
+
+.meta-divider {
+	height: 0.5rpx;
+	background: $color-separator;
 }
 
 // --- Quick Grid ---

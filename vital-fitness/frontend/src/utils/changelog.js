@@ -6,9 +6,21 @@
  * type 取值：feature(新增) / improvement(优化) / fix(修复) / security(安全)
  */
 
-export const CURRENT_VERSION = '2.0.1'
+export const CURRENT_VERSION = '2.1.0'
 
 export const CHANGELOG = [
+  {
+    version: '2.1.0',
+    date: '2026-12-14',
+    title: '实时训练会话模式、饮水打卡与日常体验补齐',
+    changes: [
+      { type: 'feature', text: '训练记录升级为实时训练会话模式：全程计时器（暂停/继续）、推拉腿快捷分化模板、多动作同页记录与完成自动启动组间休息倒计时（-15s/+15s/跳过）' },
+      { type: 'feature', text: '训练结束自动生成训练战报（总时长、总容量、动作与组数、自动检测新 PR），支持一键复制分享' },
+      { type: 'feature', text: '支持设置页绑定 Web 登录账号，打通微信小程序与 Web 端数据同步' },
+      { type: 'feature', text: '饮食页新增今日饮水打卡（+250ml/+500ml）、饮食添加支持「复制最近同餐」、饮食详情展示具体食物清单并同步饮食规划动态目标' },
+      { type: 'improvement', text: '训练、饮食、体重记录全面支持按日期补录；体重记录自动结合个人身高计算 BMI、同步资料体重，并新增目标体重追踪与记录删除' }
+    ]
+  },
   {
     version: '2.0.1',
     date: '2026-12-14',

@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS users (
     birthday DATE,
     height DECIMAL(5,2) COMMENT '身高(cm)',
     weight DECIMAL(5,2) COMMENT '体重(kg)',
+    target_weight DECIMAL(5,2) DEFAULT 0 COMMENT '目标体重(kg)',
 
     INDEX idx_username (username),
     INDEX idx_email (email),
@@ -60,6 +61,9 @@ CREATE TABLE IF NOT EXISTS workouts (
     reps INT NOT NULL DEFAULT 1,
     set_details TEXT COMMENT '每组明细(JSON格式)',
     rest_time INT COMMENT '休息时间(秒)',
+    duration_seconds INT DEFAULT 0 COMMENT '本次训练总时长(秒)',
+    session_id VARCHAR(64) DEFAULT '' COMMENT '同一次实时训练会话ID',
+    session_title VARCHAR(100) DEFAULT '' COMMENT '训练会话名称',
 
     feeling TINYINT DEFAULT 3 COMMENT '训练感受(1-5分)',
     notes TEXT,
@@ -68,6 +72,7 @@ CREATE TABLE IF NOT EXISTS workouts (
     INDEX idx_user_id (user_id),
     INDEX idx_exercise_id (exercise_id),
     INDEX idx_workout_date (workout_date),
+    INDEX idx_session_id (session_id),
     INDEX idx_deleted_at (deleted_at),
 
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
@@ -187,6 +192,24 @@ CREATE TABLE IF NOT EXISTS diet_plans (
     INDEX idx_diet_plan_user_id (user_id),
     INDEX idx_diet_plan_is_active (is_active),
     INDEX idx_diet_plan_deleted_at (deleted_at),
+
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 每日饮水打卡表
+CREATE TABLE IF NOT EXISTS water_records (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted_at TIMESTAMP NULL,
+
+    user_id BIGINT UNSIGNED NOT NULL,
+    record_date VARCHAR(10) NOT NULL COMMENT 'YYYY-MM-DD',
+    amount_ml INT NOT NULL COMMENT '饮水量(ml)',
+
+    INDEX idx_water_user_id (user_id),
+    INDEX idx_water_record_date (record_date),
+    INDEX idx_water_deleted_at (deleted_at),
 
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -9,7 +9,10 @@
 		<view class="workout-list">
 			<view v-for="(w, i) in workouts" :key="w.id" class="workout-card">
 				<view class="card-top">
-					<text class="card-name">{{ w.exercise.name }}</text>
+					<view class="card-title-group">
+						<text class="card-name">{{ w.exercise.name }}</text>
+						<text v-if="w.duration_seconds > 0" class="card-duration">{{ Math.max(1, Math.round(w.duration_seconds / 60)) }} 分钟</text>
+					</view>
 					<view class="card-badge">
 						<text>{{ w.exercise.category }}</text>
 					</view>
@@ -233,10 +236,20 @@
 		align-items: center;
 		margin-bottom: $spacing-md;
 
+		.card-title-group {
+			display: flex;
+			align-items: baseline;
+			gap: $spacing-sm;
+		}
 		.card-name {
 			font-size: $font-headline;
 			font-weight: 600;
 			color: $color-label;
+		}
+		.card-duration {
+			font-size: $font-caption1;
+			color: var(--label-2);
+			font-weight: 500;
 		}
 		.card-badge {
 			padding: 6rpx $spacing-md;
