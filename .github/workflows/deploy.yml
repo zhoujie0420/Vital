@@ -48,9 +48,56 @@ jobs:
           npm ci --legacy-peer-deps
           npm test
 
-  # 2. GitHub Actions 构建前后端镜像、推送 GHCR，并直接流式分发到服务器加载上线
-  build-and-deploy:
-    name: 构建镜像并部署到服务器
+  # 2. 服务器增量构建上线（复用 Docker 层缓存，仅重新编译变更源码，约 30-60 秒完成）
+  deploy:
+    name: 部署到服务器
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: SSH 拉取最新代码并增量构建上线
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          password: ${{ secrets.SERVER_PASSWORD }}
+          command_timeout: 10m
+          script: |
+            set -e
+            cd /opt/vital-fitness
+            git pull origin main
+            cd vital-fitness
+
+            if ! docker info >/dev/null 2>&1; then
+              echo ">>> Docker daemon 未运行，尝试启动..."
+              (systemctl start docker || service docker start || sudo systemctl start docker || sudo service docker start)
+              sleep 3
+            fi
+
+            if [ -n "${{ secrets.JWT_SECRET }}" ]; then export JWT_SECRET="${{ secrets.JWT_SECRET }}"; fi
+            if [ -n "${{ secrets.WX_APP_ID }}" ]; then export WX_APP_ID="${{ secrets.WX_APP_ID }}"; fi
+            if [ -z "${WX_APP_ID}" ] && [ -n "${{ secrets.WECHAT_APP_ID }}" ]; then export WX_APP_ID="${{ secrets.WECHAT_APP_ID }}"; fi
+            if [ -n "${{ secrets.WX_APP_SECRET }}" ]; then export WX_APP_SECRET="${{ secrets.WX_APP_SECRET }}"; fi
+            if [ -z "${WX_APP_SECRET}" ] && [ -n "${{ secrets.WECHAT_APP_SECRET }}" ]; then export WX_APP_SECRET="${{ secrets.WECHAT_APP_SECRET }}"; fi
+            if [ -n "${{ secrets.DASHSCOPE_API_KEY }}" ]; then export DASHSCOPE_API_KEY="${{ secrets.DASHSCOPE_API_KEY }}"; fi
+            if [ -n "${{ secrets.DB_PASSWORD }}" ]; then export DB_PASSWORD="${{ secrets.DB_PASSWORD }}"; fi
+            if [ -n "${{ secrets.MYSQL_ROOT_PASSWORD }}" ]; then export MYSQL_ROOT_PASSWORD="${{ secrets.MYSQL_ROOT_PASSWORD }}"; fi
+
+            if [ -z "${JWT_SECRET}" ] && ! grep -q '^JWT_SECRET=' .env 2>/dev/null; then
+              echo "JWT_SECRET=$(openssl rand -hex 32)" >> .env
+            fi
+
+            docker compose up -d mysql
+            docker compose build api web
+            docker compose up -d --force-recreate --remove-orphans api web
+            docker image prune -f
+            sleep 5
+            docker compose ps
+            curl -sf http://127.0.0.1:8080/health && echo ""
+            curl -sfI http://127.0.0.1:80 | head -n 5
+
+  # 3. 并行将最新镜像归档推送到 GHCR（供多机扩容或灾备随时拉取，不阻塞线上发布）
+  publish-ghcr:
+    name: 推送归档镜像到 GHCR
     needs: test
     runs-on: ubuntu-latest
     permissions:
@@ -95,53 +142,3 @@ jobs:
             ${{ env.WEB_IMAGE }}:${{ github.sha }}
           cache-from: type=gha,scope=web
           cache-to: type=gha,mode=max,scope=web
-
-      - name: 打包轻量镜像压缩包并通过 SSH 直接载入服务器
-        env:
-          SSHPASS: ${{ secrets.SERVER_PASSWORD }}
-          SERVER_HOST: ${{ secrets.SERVER_HOST }}
-          SERVER_USER: ${{ secrets.SERVER_USER }}
-        run: |
-          set -e
-          sudo apt-get update -qq && sudo apt-get install -y -qq sshpass
-          docker pull "${API_IMAGE}:latest"
-          docker pull "${WEB_IMAGE}:latest"
-          docker save "${API_IMAGE}:latest" "${WEB_IMAGE}:latest" | gzip -1 > /tmp/vital-images.tar.gz
-          ls -lh /tmp/vital-images.tar.gz
-          sshpass -e ssh -o StrictHostKeyChecking=no -o ConnectTimeout=30 "${SERVER_USER}@${SERVER_HOST}" \
-            'if ! docker info >/dev/null 2>&1; then (systemctl start docker || service docker start || sudo systemctl start docker || sudo service docker start); sleep 3; fi; gunzip | docker load' \
-            < /tmp/vital-images.tar.gz
-
-      - name: 服务器一键重启并健康检查
-        uses: appleboy/ssh-action@v1
-        with:
-          host: ${{ secrets.SERVER_HOST }}
-          username: ${{ secrets.SERVER_USER }}
-          password: ${{ secrets.SERVER_PASSWORD }}
-          command_timeout: 5m
-          script: |
-            set -e
-            cd /opt/vital-fitness
-            git pull origin main
-            cd vital-fitness
-
-            if [ -n "${{ secrets.JWT_SECRET }}" ]; then export JWT_SECRET="${{ secrets.JWT_SECRET }}"; fi
-            if [ -n "${{ secrets.WX_APP_ID }}" ]; then export WX_APP_ID="${{ secrets.WX_APP_ID }}"; fi
-            if [ -z "${WX_APP_ID}" ] && [ -n "${{ secrets.WECHAT_APP_ID }}" ]; then export WX_APP_ID="${{ secrets.WECHAT_APP_ID }}"; fi
-            if [ -n "${{ secrets.WX_APP_SECRET }}" ]; then export WX_APP_SECRET="${{ secrets.WX_APP_SECRET }}"; fi
-            if [ -z "${WX_APP_SECRET}" ] && [ -n "${{ secrets.WECHAT_APP_SECRET }}" ]; then export WX_APP_SECRET="${{ secrets.WECHAT_APP_SECRET }}"; fi
-            if [ -n "${{ secrets.DASHSCOPE_API_KEY }}" ]; then export DASHSCOPE_API_KEY="${{ secrets.DASHSCOPE_API_KEY }}"; fi
-            if [ -n "${{ secrets.DB_PASSWORD }}" ]; then export DB_PASSWORD="${{ secrets.DB_PASSWORD }}"; fi
-            if [ -n "${{ secrets.MYSQL_ROOT_PASSWORD }}" ]; then export MYSQL_ROOT_PASSWORD="${{ secrets.MYSQL_ROOT_PASSWORD }}"; fi
-
-            if [ -z "${JWT_SECRET}" ] && ! grep -q '^JWT_SECRET=' .env 2>/dev/null; then
-              echo "JWT_SECRET=$(openssl rand -hex 32)" >> .env
-            fi
-
-            docker compose up -d mysql
-            docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --force-recreate --remove-orphans api web
-            docker image prune -f
-            sleep 5
-            docker compose ps
-            curl -sf http://127.0.0.1:8080/health && echo ""
-            curl -sfI http://127.0.0.1:80 | head -n 5
