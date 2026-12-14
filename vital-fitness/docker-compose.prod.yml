@@ -1,0 +1,8 @@
+# 生产环境覆盖配置：直接使用 GitHub Actions 构建并推送到 GHCR 的预构建镜像
+# 使用方式：docker compose -f docker-compose.yml -f docker-compose.prod.yml pull api web && docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d api web
+services:
+  api:
+    image: ghcr.io/zhoujie0420/vital-api:${IMAGE_TAG:-latest}
+
+  web:
+    image: ghcr.io/zhoujie0420/vital-web:${IMAGE_TAG:-latest}

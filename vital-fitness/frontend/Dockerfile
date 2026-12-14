@@ -5,8 +5,10 @@ WORKDIR /app
 
 ENV NODE_OPTIONS=--max_old_space_size=4096
 
+ARG NPM_REGISTRY=https://registry.npmmirror.com
+
 COPY package.json package-lock.json ./
-RUN npm ci --registry=https://registry.npmmirror.com --legacy-peer-deps
+RUN npm ci --registry=${NPM_REGISTRY} --legacy-peer-deps
 
 COPY . .
 RUN npm run build:h5

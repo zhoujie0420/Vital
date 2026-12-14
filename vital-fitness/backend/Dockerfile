@@ -7,8 +7,9 @@ WORKDIR /app
 # 复制go mod和sum文件
 COPY go.mod go.sum ./
 
-# 使用国内Go模块代理
-ENV GOPROXY=https://goproxy.cn,direct
+# 支持按构建环境覆盖 Go 模块代理（GitHub Actions 用官方源，国内服务器默认用 goproxy.cn）
+ARG GOPROXY=https://goproxy.cn,https://proxy.golang.org,direct
+ENV GOPROXY=${GOPROXY}
 
 # 下载依赖
 RUN go mod download
