@@ -93,7 +93,7 @@ jobs:
             sleep 5
             docker compose ps
             curl -sf http://127.0.0.1:8080/health && echo ""
-            curl -sfI http://127.0.0.1:80 | head -n 5
+            curl -sfI http://127.0.0.1:8088 | head -n 5
 
   # 3. 并行将最新镜像归档推送到 GHCR（供多机扩容或灾备随时拉取，不阻塞线上发布）
   publish-ghcr:
