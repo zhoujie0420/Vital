@@ -454,7 +454,7 @@
 .macro-input-wrap {
 	display: flex; align-items: center; background: $color-fill; border-radius: $radius-md; padding: $spacing-md;
 	border: 1.5rpx solid transparent; transition: all 0.2s ease;
-	&:focus-within { background: rgba(16, 185, 129, 0.04); border-color: rgba(16, 185, 129, 0.3); }
+	&:focus-within { background: var(--bg-cell); border-color: var(--accent); }
 	.macro-input { flex: 1; font-size: $font-headline; font-weight: 700; color: $color-label; text-align: center; font-variant-numeric: tabular-nums; }
 	.macro-suffix { font-size: $font-caption1; color: $color-label-quaternary; margin-left: 4rpx; }
 }

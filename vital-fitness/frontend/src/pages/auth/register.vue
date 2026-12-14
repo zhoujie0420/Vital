@@ -3,50 +3,48 @@
 		<!-- #ifdef MP-WEIXIN -->
 		<view class="mp-content">
 			<text class="hint">请使用微信登录</text>
-			<view class="link-btn" @tap="toLogin">
-				<text class="link-text">去登录</text>
+			<view class="primary-btn" @tap="toLogin">
+				<text class="btn-text">去登录</text>
 			</view>
 		</view>
 		<!-- #endif -->
 
 		<!-- #ifndef MP-WEIXIN -->
-		<view class="bg-layer">
-			<view class="bg-orb orb-1"></view>
-			<view class="bg-orb orb-2"></view>
-		</view>
-
 		<view class="content">
 			<view class="header">
-				<text class="back-link" @tap="toLogin">‹ 返回登录</text>
+				<view class="back-btn" @tap="toLogin">
+					<AppleIcon name="chevron-left" color="#0062CE" :size="32" />
+					<text class="back-text">返回登录</text>
+				</view>
 				<text class="title">创建账号</text>
 				<text class="subtitle">开启你的训练、饮食与体重追踪</text>
 			</view>
 
-			<view class="form-card">
-				<view class="input-group">
-					<text class="input-label">用户名 *</text>
-					<input v-model="form.username" class="form-input" placeholder="3-30 位字母/数字/下划线"
-						placeholder-class="input-placeholder" />
+			<view class="grouped-form">
+				<view class="field-row">
+					<text class="field-label">用户名</text>
+					<input v-model="form.username" class="field-input" placeholder="3-30 位字母/数字/下划线"
+						placeholder-class="field-placeholder" />
 				</view>
-				<view class="input-group">
-					<text class="input-label">昵称（可选）</text>
-					<input v-model="form.nickname" class="form-input" placeholder="展示在首页的称呼"
-						placeholder-class="input-placeholder" />
+				<view class="field-row">
+					<text class="field-label">昵称</text>
+					<input v-model="form.nickname" class="field-input" placeholder="选填，首页展示名称"
+						placeholder-class="field-placeholder" />
 				</view>
-				<view class="input-group">
-					<text class="input-label">密码 *</text>
-					<input v-model="form.password" password class="form-input" placeholder="至少 6 位密码"
-						placeholder-class="input-placeholder" />
+				<view class="field-row">
+					<text class="field-label">密码</text>
+					<input v-model="form.password" password class="field-input" placeholder="至少 6 位密码"
+						placeholder-class="field-placeholder" />
 				</view>
-				<view class="input-group">
-					<text class="input-label">确认密码 *</text>
-					<input v-model="form.confirmPassword" password class="form-input" placeholder="请再次输入密码"
-						placeholder-class="input-placeholder" @confirm="handleRegister" />
+				<view class="field-row last">
+					<text class="field-label">确认密码</text>
+					<input v-model="form.confirmPassword" password class="field-input" placeholder="再次输入密码"
+						placeholder-class="field-placeholder" @confirm="handleRegister" />
 				</view>
 			</view>
 
-			<view class="submit-btn" :class="{ loading: loading }" @tap="handleRegister">
-				<text class="btn-text">{{ loading ? '注册中...' : '注册并登录' }}</text>
+			<view class="primary-btn" :class="{ loading: loading }" @tap="handleRegister">
+				<text class="btn-text">{{ loading ? '创建中...' : '创建并登录' }}</text>
 			</view>
 
 			<view class="footer-link">
@@ -62,6 +60,7 @@
 	import { useUserStore } from '../../store'
 	import { useDietPlanStore } from '../../store/dietPlan'
 	import { register } from '../../api/user'
+	import AppleIcon from '../../components/AppleIcon.vue'
 
 	const userStore = useUserStore()
 	const dietPlanStore = useDietPlanStore()
@@ -112,7 +111,6 @@
 				uni.switchTab({ url: '/pages/index/index' })
 			}, 600)
 		} catch (e) {
-			// request.js 已提示错误
 		} finally {
 			loading.value = false
 		}
@@ -124,14 +122,11 @@
 
 .page {
 	min-height: 100vh;
-	background: #111110;
-	position: relative;
-	overflow: hidden;
+	background: var(--bg-grouped);
 }
 
 .mp-content {
 	min-height: 100vh;
-	background: $color-bg;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
@@ -141,126 +136,105 @@
 	.hint {
 		display: block;
 		font-size: $font-body;
-		color: $color-label-quaternary;
+		color: var(--label-2);
 		margin-bottom: $spacing-xl;
-	}
-	.link-btn {
-		@include primary-button;
-		padding: $spacing-md $spacing-3xl;
-	}
-	.link-text {
-		color: #fff;
-		font-size: $font-callout;
-		font-weight: 600;
-	}
-}
-
-.bg-layer {
-	position: absolute;
-	top: 0; left: 0; right: 0; bottom: 0;
-
-	.bg-orb {
-		position: absolute;
-		border-radius: 50%;
-		filter: blur(120rpx);
-	}
-	.orb-1 {
-		width: 480rpx; height: 480rpx;
-		background: rgba(16, 185, 129, 0.18);
-		top: -120rpx; right: -100rpx;
-	}
-	.orb-2 {
-		width: 440rpx; height: 440rpx;
-		background: rgba(20, 184, 166, 0.12);
-		bottom: 40rpx; left: -140rpx;
 	}
 }
 
 .content {
-	position: relative;
-	z-index: 1;
 	min-height: 100vh;
 	display: flex;
 	flex-direction: column;
 	justify-content: center;
-	padding: 60rpx 48rpx;
+	padding: $spacing-2xl $spacing-lg;
 	max-width: 720rpx;
 	margin: 0 auto;
 }
 
 .header {
-	margin-bottom: 48rpx;
+	margin-bottom: $spacing-2xl;
 
-	.back-link {
-		display: inline-block;
-		font-size: $font-subhead;
-		color: $color-primary;
-		margin-bottom: $spacing-lg;
+	.back-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 4rpx;
+		min-height: 88rpx;
+		margin-bottom: $spacing-sm;
+		cursor: pointer;
+	}
+	.back-text {
+		font-size: $font-callout;
+		color: var(--accent-text);
+		font-weight: 500;
 	}
 	.title {
 		display: block;
-		font-size: 48rpx;
+		font-size: $font-largeTitle;
 		font-weight: 700;
-		color: #FAFAF9;
+		color: var(--label);
+		letter-spacing: -1.2rpx;
 		margin-bottom: $spacing-xs;
 	}
 	.subtitle {
 		display: block;
 		font-size: $font-subhead;
-		color: rgba(250, 250, 249, 0.4);
+		color: var(--label-2);
 	}
 }
 
-.form-card {
-	background: rgba(250, 250, 249, 0.05);
-	border: 0.5rpx solid rgba(250, 250, 249, 0.10);
-	border-radius: $radius-xl;
-	padding: $spacing-xl;
-	margin-bottom: $spacing-lg;
+.grouped-form {
+	@include card;
+	padding: 0;
+	overflow: hidden;
+	margin-bottom: $spacing-xl;
 
-	.input-group {
-		margin-bottom: $spacing-md;
-		&:last-child { margin-bottom: 0; }
-	}
-	.input-label {
-		display: block;
-		font-size: $font-caption1;
-		color: rgba(250, 250, 249, 0.55);
-		margin-bottom: $spacing-xs;
-		font-weight: 500;
-	}
-	.form-input {
-		width: 100%;
-		height: 82rpx;
+	.field-row {
+		display: flex;
+		align-items: center;
+		min-height: 104rpx;
 		padding: 0 $spacing-lg;
-		border-radius: $radius-md;
-		background: rgba(250, 250, 249, 0.07);
-		border: 1rpx solid rgba(250, 250, 249, 0.08);
-		color: #FAFAF9;
+		position: relative;
+
+		&::after {
+			content: '';
+			position: absolute;
+			bottom: 0;
+			left: $spacing-lg;
+			right: 0;
+			height: 0.5px;
+			background: var(--separator);
+		}
+		&.last::after { display: none; }
+	}
+
+	.field-label {
+		width: 152rpx;
 		font-size: $font-body;
-		box-sizing: border-box;
+		color: var(--label);
+		font-weight: 500;
+		flex-shrink: 0;
+	}
+
+	.field-input {
+		flex: 1;
+		height: 88rpx;
+		font-size: $font-body;
+		color: var(--label);
 	}
 }
 
-.input-placeholder {
-	color: rgba(250, 250, 249, 0.25);
+.field-placeholder {
+	color: var(--placeholder);
 }
 
-.submit-btn {
-	background: $color-primary;
-	border-radius: $radius-lg;
-	padding: $spacing-xl 0;
-	text-align: center;
-	box-shadow: 0 8rpx 32rpx rgba(16, 185, 129, 0.32);
-	transition: all 0.2s ease;
-
-	&:active { transform: scale(0.97); opacity: 0.9; }
-	&.loading { opacity: 0.5; pointer-events: none; }
+.primary-btn {
+	@include primary-button;
+	cursor: pointer;
 
 	.btn-text {
-		font-size: $font-callout;
+		color: #ffffff;
+		font-size: $font-headline;
 		font-weight: 600;
-		color: #FAFAF9;
 	}
 }
 
@@ -269,7 +243,10 @@
 	text-align: center;
 	.link {
 		font-size: $font-subhead;
-		color: rgba(250, 250, 249, 0.55);
+		color: var(--accent-text);
+		font-weight: 500;
+		padding: $spacing-sm;
+		cursor: pointer;
 	}
 }
 </style>

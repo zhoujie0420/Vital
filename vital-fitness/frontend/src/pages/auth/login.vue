@@ -1,56 +1,49 @@
 <template>
 	<view class="page">
-		<view class="bg-layer">
-			<view class="bg-orb orb-1"></view>
-			<view class="bg-orb orb-2"></view>
-		</view>
-
 		<view class="content">
-			<view class="logo-section">
-				<view class="logo-mark">
-					<text class="logo-letter">V</text>
+			<view class="brand-header">
+				<view class="app-mark">
+					<AppleIcon name="heart" color="#ffffff" :size="56" />
 				</view>
 				<text class="app-title">Vital Fitness</text>
-				<text class="app-subtitle">记录每一个进步的瞬间</text>
+				<text class="app-subtitle">记录你的每一次训练、饮食与身体变化</text>
 			</view>
 
 			<!-- #ifdef MP-WEIXIN -->
-			<view class="login-section">
-				<view class="login-btn" :class="{ loading: loading }" @tap="handleWxLogin">
+			<view class="auth-section">
+				<view class="primary-btn" :class="{ loading: loading }" @tap="handleWxLogin">
 					<text class="btn-text">{{ loading ? '登录中...' : '微信一键登录' }}</text>
 				</view>
-				<text class="login-hint">使用微信账号安全登录</text>
-				<view class="browse-btn" @tap="browseFirst">
-					<text class="browse-text">先体验再登录</text>
+				<text class="auth-footnote">使用微信账号安全登录并同步云端数据</text>
+				<view class="secondary-link" @tap="browseFirst">
+					<text class="link-text">先体验再登录</text>
 				</view>
 			</view>
 			<!-- #endif -->
 
 			<!-- #ifndef MP-WEIXIN -->
-			<view class="login-section">
-				<view class="form-card">
-					<view class="input-group">
-						<text class="input-label">用户名 / 邮箱</text>
-						<input v-model="form.username" class="form-input" placeholder="请输入用户名或邮箱"
-							placeholder-class="input-placeholder" />
+			<view class="auth-section">
+				<view class="grouped-form">
+					<view class="field-row">
+						<text class="field-label">账号</text>
+						<input v-model="form.username" class="field-input" placeholder="用户名或邮箱"
+							placeholder-class="field-placeholder" />
 					</view>
-					<view class="input-group">
-						<text class="input-label">密码</text>
-						<input v-model="form.password" password class="form-input" placeholder="请输入密码"
-							placeholder-class="input-placeholder" @confirm="handlePasswordLogin" />
+					<view class="field-row last">
+						<text class="field-label">密码</text>
+						<input v-model="form.password" password class="field-input" placeholder="输入密码"
+							placeholder-class="field-placeholder" @confirm="handlePasswordLogin" />
 					</view>
 				</view>
 
-				<view class="login-btn primary-login" :class="{ loading: loading }" @tap="handlePasswordLogin">
+				<view class="primary-btn" :class="{ loading: loading }" @tap="handlePasswordLogin">
 					<text class="btn-text">{{ loading ? '登录中...' : '登录' }}</text>
 				</view>
 
-				<view class="auth-links">
-					<text class="auth-link" @tap="goToRegister">没有账号？立即注册</text>
-				</view>
-
-				<view class="browse-btn" @tap="browseFirst">
-					<text class="browse-text">先体验再登录</text>
+				<view class="action-links">
+					<text class="link-primary" @tap="goToRegister">创建新账号</text>
+					<text class="link-sep">·</text>
+					<text class="link-muted" @tap="browseFirst">先体验再登录</text>
 				</view>
 			</view>
 			<!-- #endif -->
@@ -63,6 +56,7 @@
 	import { useUserStore } from '../../store'
 	import { useDietPlanStore } from '../../store/dietPlan'
 	import { wxLogin, login } from '../../api/user'
+	import AppleIcon from '../../components/AppleIcon.vue'
 
 	const loading = ref(false)
 	const userStore = useUserStore()
@@ -96,7 +90,6 @@
 			uni.showToast({ title: '登录成功', icon: 'success' })
 			navigateAfterLogin()
 		} catch (err) {
-			// request.js 已提示具体错误
 		} finally {
 			loading.value = false
 		}
@@ -144,183 +137,147 @@
 
 .page {
 	min-height: 100vh;
-	background: #111110;
-	position: relative;
-	overflow: hidden;
-}
-
-.bg-layer {
-	position: absolute;
-	top: 0; left: 0; right: 0; bottom: 0;
-
-	.bg-orb {
-		position: absolute;
-		border-radius: 50%;
-		filter: blur(120rpx);
-	}
-	.orb-1 {
-		width: 520rpx; height: 520rpx;
-		background: rgba(16, 185, 129, 0.20);
-		top: -100rpx; right: -120rpx;
-	}
-	.orb-2 {
-		width: 480rpx; height: 480rpx;
-		background: rgba(20, 184, 166, 0.12);
-		bottom: 80rpx; left: -160rpx;
-	}
+	background: var(--bg-grouped);
 }
 
 .content {
-	position: relative;
-	z-index: 1;
 	min-height: 100vh;
 	display: flex;
 	flex-direction: column;
 	justify-content: center;
-	padding: 60rpx 48rpx;
+	padding: $spacing-2xl $spacing-lg;
 	max-width: 720rpx;
 	margin: 0 auto;
 }
 
-.logo-section {
+.brand-header {
 	text-align: center;
-	margin-bottom: 88rpx;
+	margin-bottom: $spacing-3xl;
 
-	.logo-mark {
-		width: 140rpx;
-		height: 140rpx;
-		border-radius: $radius-2xl;
-		background: $color-primary;
+	.app-mark {
+		width: 128rpx;
+		height: 128rpx;
+		border-radius: 32rpx;
+		background: var(--accent-fill);
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		margin: 0 auto 36rpx;
-		box-shadow: 0 8rpx 40rpx rgba(16, 185, 129, 0.3);
-
-		.logo-letter {
-			font-size: 64rpx;
-			font-weight: 700;
-			color: #fff;
-			letter-spacing: -2rpx;
-		}
+		margin: 0 auto $spacing-lg;
 	}
 
 	.app-title {
 		display: block;
-		font-size: 52rpx;
+		font-size: $font-title1;
 		font-weight: 700;
-		color: #FAFAF9;
-		letter-spacing: -1.5rpx;
-		margin-bottom: $spacing-sm;
+		color: var(--label);
+		letter-spacing: -1rpx;
+		margin-bottom: $spacing-xs;
 	}
+
 	.app-subtitle {
 		display: block;
 		font-size: $font-subhead;
-		color: rgba(250, 250, 249, 0.35);
-		font-weight: 400;
-		letter-spacing: 0.5rpx;
+		color: var(--label-2);
 	}
 }
 
-.form-card {
-	background: rgba(250, 250, 249, 0.05);
-	border: 0.5rpx solid rgba(250, 250, 249, 0.10);
-	border-radius: $radius-xl;
-	padding: $spacing-xl;
-	margin-bottom: $spacing-lg;
+.grouped-form {
+	@include card;
+	padding: 0;
+	overflow: hidden;
+	margin-bottom: $spacing-xl;
 
-	.input-group {
-		margin-bottom: $spacing-lg;
-		&:last-child { margin-bottom: 0; }
-	}
-	.input-label {
-		display: block;
-		font-size: $font-caption1;
-		color: rgba(250, 250, 249, 0.55);
-		margin-bottom: $spacing-xs;
-		font-weight: 500;
-	}
-	.form-input {
-		width: 100%;
-		height: 84rpx;
+	.field-row {
+		display: flex;
+		align-items: center;
+		min-height: 104rpx;
 		padding: 0 $spacing-lg;
-		border-radius: $radius-md;
-		background: rgba(250, 250, 249, 0.07);
-		border: 1rpx solid rgba(250, 250, 249, 0.08);
-		color: #FAFAF9;
+		position: relative;
+
+		&::after {
+			content: '';
+			position: absolute;
+			bottom: 0;
+			left: $spacing-lg;
+			right: 0;
+			height: 0.5px;
+			background: var(--separator);
+		}
+		&.last::after { display: none; }
+	}
+
+	.field-label {
+		width: 120rpx;
 		font-size: $font-body;
-		box-sizing: border-box;
+		color: var(--label);
+		font-weight: 500;
+		flex-shrink: 0;
+	}
+
+	.field-input {
+		flex: 1;
+		height: 88rpx;
+		font-size: $font-body;
+		color: var(--label);
 	}
 }
 
-.input-placeholder {
-	color: rgba(250, 250, 249, 0.25);
+.field-placeholder {
+	color: var(--placeholder);
 }
 
-.login-section {
-	.login-btn {
-		background: rgba(250, 250, 249, 0.08);
-		border: 0.5rpx solid rgba(250, 250, 249, 0.10);
-		backdrop-filter: saturate(180%) blur(40px);
-		-webkit-backdrop-filter: saturate(180%) blur(40px);
-		border-radius: $radius-lg;
-		padding: $spacing-xl 0;
-		text-align: center;
-		transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+.primary-btn {
+	@include primary-button;
+	cursor: pointer;
 
-		&.primary-login {
-			background: $color-primary;
-			border-color: transparent;
-			box-shadow: 0 8rpx 32rpx rgba(16, 185, 129, 0.32);
-		}
-
-		&:active {
-			transform: scale(0.97);
-			opacity: 0.9;
-		}
-		&.loading { opacity: 0.5; pointer-events: none; }
-
-		.btn-text {
-			font-size: $font-callout;
-			font-weight: 600;
-			color: #FAFAF9;
-		}
+	.btn-text {
+		color: #ffffff;
+		font-size: $font-headline;
+		font-weight: 600;
 	}
+}
 
-	.auth-links {
-		margin-top: $spacing-lg;
-		text-align: center;
-		.auth-link {
-			font-size: $font-subhead;
-			color: $color-primary;
-			font-weight: 500;
-		}
+.auth-footnote {
+	display: block;
+	text-align: center;
+	font-size: $font-footnote;
+	color: var(--label-2);
+	margin-top: $spacing-md;
+}
+
+.action-links {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: $spacing-md;
+	margin-top: $spacing-xl;
+
+	.link-primary {
+		font-size: $font-subhead;
+		color: var(--accent-text);
+		font-weight: 600;
+		padding: $spacing-sm $spacing-xs;
+		cursor: pointer;
 	}
-
-	.login-hint {
-		display: block;
-		text-align: center;
-		font-size: $font-caption1;
-		color: rgba(250, 250, 249, 0.2);
-		margin-top: $spacing-lg;
+	.link-sep {
+		color: var(--label-3);
 	}
+	.link-muted {
+		font-size: $font-subhead;
+		color: var(--label-2);
+		padding: $spacing-sm $spacing-xs;
+		cursor: pointer;
+	}
+}
 
-	.browse-btn {
-		margin-top: $spacing-xl;
-		text-align: center;
-		padding: $spacing-md 0;
-
-		&:active { opacity: 0.6; }
-
-		.browse-text {
-			font-size: $font-subhead;
-			color: rgba(250, 250, 249, 0.55);
-			font-weight: 500;
-			letter-spacing: 0.5rpx;
-			text-decoration: underline;
-			text-decoration-color: rgba(250, 250, 249, 0.2);
-			text-underline-offset: 6rpx;
-		}
+.secondary-link {
+	margin-top: $spacing-xl;
+	text-align: center;
+	padding: $spacing-sm;
+	.link-text {
+		font-size: $font-subhead;
+		color: var(--accent-text);
+		font-weight: 500;
 	}
 }
 </style>

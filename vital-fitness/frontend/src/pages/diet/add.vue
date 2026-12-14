@@ -21,7 +21,7 @@
 		<view class="card">
 			<text class="card-label">选择食物</text>
 			<view class="search-bar">
-				<text class="search-icon">S</text>
+				<AppleIcon name="search" color="#8E8E93" :size="28" class="search-icon" />
 				<input class="search-input" v-model="keyword" placeholder="搜索食物名称" @input="searchFoods" />
 			</view>
 
@@ -51,8 +51,8 @@
 					<text>+ 自定义食物</text>
 				</view>
 				<view class="ai-recognition-btn" @tap="startRecognition">
-					<text class="ai-btn-icon">📷</text>
-					<text class="ai-btn-text">拍照识别</text>
+					<AppleIcon name="sparkles" color="#ffffff" :size="28" />
+					<text class="ai-btn-text">AI 拍照识别</text>
 				</view>
 			</view>
 		</view>
@@ -119,6 +119,7 @@
 						<view class="recognition-item-info">
 							<text class="recognition-food-name">{{ food.name }}</text>
 							<view class="confidence-indicator" v-if="food.confidence < 0.6">
+								<AppleIcon name="alert" color="#B25000" :size="22" />
 								<text class="confidence-warning">结果仅供参考</text>
 							</view>
 						</view>
@@ -246,8 +247,10 @@
 	import { getFoods, createFood, createDietRecord, recognizeFood } from '../../api/diet'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
 	import { convertToSelectedFood } from '../../utils/foodRecognitionCalc'
+	import AppleIcon from '../../components/AppleIcon.vue'
 
 	export default {
+		components: { AppleIcon },
 		data() {
 			return {
 				saving: false, showCustom: false, showPortion: false,
@@ -534,7 +537,7 @@
 		font-weight: 500;
 		transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 
-		&.active { background: $color-label; color: #fff; }
+		&.active { background: var(--accent-fill); color: #ffffff; }
 		&:active { transform: scale(0.94); }
 	}
 }
@@ -718,9 +721,8 @@
 		transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 
 		&.active {
-			background: $color-primary;
-			color: #fff;
-			box-shadow: 0 4rpx 12rpx rgba(16, 185, 129, 0.2);
+			background: var(--accent-fill);
+			color: #ffffff;
 		}
 		&:active { transform: scale(0.94); }
 	}
@@ -752,8 +754,8 @@
 	transition: all 0.2s ease;
 
 	&:focus-within {
-		background: rgba(16, 185, 129, 0.04);
-		border-color: rgba(16, 185, 129, 0.3);
+		background: var(--bg-cell);
+		border-color: var(--accent);
 	}
 
 	.portion-input {
@@ -891,20 +893,19 @@
 
 // --- AI Recognition Button ---
 .ai-recognition-btn {
-	display: flex;
+	display: inline-flex;
 	align-items: center;
 	gap: $spacing-xs;
-	padding: $spacing-sm $spacing-lg;
-	background: $color-primary-light;
+	min-height: 76rpx;
+	padding: 0 $spacing-lg;
+	background: var(--accent-fill);
 	border-radius: $radius-full;
+	cursor: pointer;
 	@include press-effect;
 
-	.ai-btn-icon {
-		font-size: 28rpx;
-	}
 	.ai-btn-text {
 		font-size: $font-subhead;
-		color: $color-primary;
+		color: #ffffff;
 		font-weight: 600;
 	}
 }
@@ -1098,7 +1099,7 @@
 			max-width: 240rpx;
 
 			&:focus-within {
-				border-color: rgba(16, 185, 129, 0.3);
+				border-color: var(--accent);
 			}
 
 			.recognition-grams-input {

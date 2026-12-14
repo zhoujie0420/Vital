@@ -1,141 +1,153 @@
 <template>
 	<view class="page" :style="{ paddingTop: topPadding + 'px' }">
-		<!-- Header -->
+		<!-- Apple Health Large Title Header -->
 		<view class="header">
 			<view class="greeting">
-				<text class="greeting-sub">{{ greetingTime }}</text>
-				<text class="greeting-name">{{ isLoggedIn ? (userStore.userInfo?.nickname || '健身达人') : '欢迎体验' }}</text>
+				<text class="greeting-date">{{ todayStr }} · {{ greetingTime }}</text>
+				<text class="greeting-title">摘要</text>
 			</view>
-			<view class="header-avatar" @tap="goTo('/pages/user/index')">
-				<text class="avatar-letter">{{ isLoggedIn ? (userStore.userInfo?.nickname || '你')[0] : '访' }}</text>
-			</view>
-		</view>
-
-		<!-- 活动环卡片 — 可点击跳转 -->
-		<view class="activity-card">
-			<view class="activity-header">
-				<text class="activity-label">今日活动</text>
-				<text class="activity-date">{{ todayStr }}</text>
-			</view>
-			<view class="activity-rings">
-				<view class="ring-group">
-					<view class="ring-item" @tap="goTo('/pages/workout/add')">
-						<view class="ring ring-move">
-							<view class="ring-inner">
-								<text class="ring-value">{{ dashboard.today_workouts || 0 }}</text>
-								<text class="ring-unit">次</text>
-							</view>
-						</view>
-						<text class="ring-label">训练</text>
-					</view>
-					<view class="ring-item" @tap="goTo('/pages/diet/add')">
-						<view class="ring ring-exercise">
-							<view class="ring-inner">
-								<text class="ring-value">{{ dashboard.today_calories || 0 }}</text>
-								<text class="ring-unit">千卡</text>
-							</view>
-						</view>
-						<text class="ring-label">热量</text>
-					</view>
-					<view class="ring-item" @tap="goTo('/pages/weight/add')">
-						<view class="ring ring-stand">
-							<view class="ring-inner">
-								<text class="ring-value">{{ dashboard.latest_weight || '--' }}</text>
-								<text class="ring-unit">kg</text>
-							</view>
-						</view>
-						<text class="ring-label">体重</text>
-					</view>
-				</view>
+			<view class="header-avatar" @tap="goTo('/pages/user/index')" aria-label="个人中心">
+				<text v-if="isLoggedIn" class="avatar-letter">{{ (userStore.userInfo?.nickname || '你')[0] }}</text>
+				<AppleIcon v-else name="user" color="#ffffff" :size="36" />
 			</view>
 		</view>
 
-		<!-- 饮食规划模块 -->
+		<!-- Signature Element: Apple Fitness Activity Trio SVG Rings -->
+		<ActivityRings
+			:date-label="todayStr"
+			:today-workouts="Number(dashboard.today_workouts || 0)"
+			:workout-goal="1"
+			:today-calories="Math.round(Number(dashboard.today_calories || 0))"
+			:calorie-goal="Math.round(todayTargets.calories || 2000)"
+			:latest-weight="dashboard.latest_weight || ''"
+			@tap-workout="goTo('/pages/workout/add')"
+			@tap-diet="goTo('/pages/diet/add')"
+			@tap-weight="goTo('/pages/weight/add')"
+		/>
+
+		<!-- 今日饮食规划 -->
 		<view class="section" v-if="dietPlanStore.activePlan">
 			<view class="section-header">
-				<text class="section-title">今日饮食</text>
-				<text class="section-link" @tap="goTo('/pages/diet/plan')">方案设置 ›</text>
+				<text class="section-title">今日营养</text>
+				<text class="section-link" @tap="goTo('/pages/diet/plan')">方案设置</text>
 			</view>
 			<view class="diet-plan-card">
-				<view class="dp-remaining">
-					<text class="dp-remaining-val" :class="{ 'dp-over': remainingCal < 0 }">{{ Math.abs(remainingCal) }}</text>
-					<text class="dp-remaining-label">{{ remainingCal >= 0 ? '剩余千卡' : '超出千卡' }}</text>
+				<view class="dp-top">
+					<view class="dp-remaining">
+						<text class="dp-remaining-val tabular-nums" :class="{ 'dp-over': remainingCal < 0 }">{{ Math.abs(remainingCal) }}</text>
+						<text class="dp-remaining-unit">千卡</text>
+					</view>
+					<view class="dp-status-pill" :class="{ over: remainingCal < 0 }">
+						<text>{{ remainingCal >= 0 ? '今日剩余额度' : '已超出目标' }}</text>
+					</view>
 				</view>
+
 				<view class="dp-macros">
 					<view class="dp-macro">
-						<view class="dp-macro-track"><view class="dp-macro-fill fill-teal" :style="{ width: macroPct(todayConsumed.protein, todayTargets.protein) }"></view></view>
-						<text class="dp-macro-text">蛋白 {{ todayConsumed.protein }}/{{ todayTargets.protein }}g</text>
+						<view class="dp-macro-head">
+							<text class="dp-macro-name">蛋白质</text>
+							<text class="dp-macro-val tabular-nums">{{ todayConsumed.protein }} / {{ todayTargets.protein }} g</text>
+						</view>
+						<view class="dp-macro-track">
+							<view class="dp-macro-fill fill-teal" :style="{ width: macroPct(todayConsumed.protein, todayTargets.protein) }"></view>
+						</view>
 					</view>
 					<view class="dp-macro">
-						<view class="dp-macro-track"><view class="dp-macro-fill fill-orange" :style="{ width: macroPct(todayConsumed.carbs, todayTargets.carbs) }"></view></view>
-						<text class="dp-macro-text">碳水 {{ todayConsumed.carbs }}/{{ todayTargets.carbs }}g</text>
+						<view class="dp-macro-head">
+							<text class="dp-macro-name">碳水化合物</text>
+							<text class="dp-macro-val tabular-nums">{{ todayConsumed.carbs }} / {{ todayTargets.carbs }} g</text>
+						</view>
+						<view class="dp-macro-track">
+							<view class="dp-macro-fill fill-orange" :style="{ width: macroPct(todayConsumed.carbs, todayTargets.carbs) }"></view>
+						</view>
 					</view>
 					<view class="dp-macro">
-						<view class="dp-macro-track"><view class="dp-macro-fill fill-yellow" :style="{ width: macroPct(todayConsumed.fat, todayTargets.fat) }"></view></view>
-						<text class="dp-macro-text">脂肪 {{ todayConsumed.fat }}/{{ todayTargets.fat }}g</text>
+						<view class="dp-macro-head">
+							<text class="dp-macro-name">脂肪</text>
+							<text class="dp-macro-val tabular-nums">{{ todayConsumed.fat }} / {{ todayTargets.fat }} g</text>
+						</view>
+						<view class="dp-macro-track">
+							<view class="dp-macro-fill fill-yellow" :style="{ width: macroPct(todayConsumed.fat, todayTargets.fat) }"></view>
+						</view>
 					</view>
 				</view>
+
 				<view class="dp-meals">
-					<view class="dp-meal" @tap="goTo('/pages/diet/add?meal=breakfast')"><text>早餐</text></view>
-					<view class="dp-meal" @tap="goTo('/pages/diet/add?meal=lunch')"><text>午餐</text></view>
-					<view class="dp-meal" @tap="goTo('/pages/diet/add?meal=dinner')"><text>晚餐</text></view>
-					<view class="dp-meal" @tap="goTo('/pages/diet/add?meal=snack')"><text>加餐</text></view>
+					<view class="dp-meal" @tap="goTo('/pages/diet/add?meal=breakfast')"><text>记早餐</text></view>
+					<view class="dp-meal" @tap="goTo('/pages/diet/add?meal=lunch')"><text>记午餐</text></view>
+					<view class="dp-meal" @tap="goTo('/pages/diet/add?meal=dinner')"><text>记晚餐</text></view>
+					<view class="dp-meal" @tap="goTo('/pages/diet/add?meal=snack')"><text>记加餐</text></view>
 				</view>
 			</view>
 		</view>
 
-		<view class="section" v-else-if="!dietPlanStore.activePlan">
+		<view class="section" v-else>
 			<view class="diet-plan-empty" @tap="goTo('/pages/diet/plan')">
-				<text class="dpe-text">设置饮食规划，追踪每日营养目标</text>
-				<text class="dpe-link">去设置 ›</text>
+				<view class="dpe-icon-badge">
+					<AppleIcon name="target" color="#ffffff" :size="36" />
+				</view>
+				<view class="dpe-body">
+					<text class="dpe-title">设置饮食规划</text>
+					<text class="dpe-desc">选择均衡、碳循环或自定义目标，自动追踪每日营养</text>
+				</view>
+				<AppleIcon name="chevron-right" color="#8E8E93" :size="32" />
 			</view>
 		</view>
 
-		<!-- 健康概览 -->
+		<!-- Apple Health Inset Grouped Categories -->
 		<view class="section">
-			<text class="section-title">健康概览</text>
-			<view class="overview-list">
-				<view class="overview-card" @tap="goTo('/pages/workout/list')">
-					<view class="overview-left">
-						<view class="overview-icon-bg bg-red">
-							<text class="overview-icon-text">W</text>
+			<text class="section-title">健康分类</text>
+			<view class="grouped-list">
+				<view class="grouped-row" @tap="goTo('/pages/workout/list')">
+					<view class="row-left">
+						<view class="row-icon icon-move">
+							<AppleIcon name="dumbbell" color="#ffffff" :size="34" />
 						</view>
-						<view class="overview-info">
-							<text class="overview-title">训练记录</text>
-							<text class="overview-sub">累计 {{ dashboard.workout_count || 0 }} 次训练</text>
+						<view class="row-info">
+							<text class="row-title">训练记录</text>
+							<text class="row-sub tabular-nums">累计 {{ dashboard.workout_count || 0 }} 次训练</text>
 						</view>
 					</view>
-					<view class="overview-right">
-						<text class="sf-chevron">›</text>
-					</view>
+					<AppleIcon name="chevron-right" color="#8E8E93" :size="32" />
 				</view>
-				<view class="overview-card" @tap="goTo('/pages/diet/list')">
-					<view class="overview-left">
-						<view class="overview-icon-bg bg-green">
-							<text class="overview-icon-text">D</text>
+
+				<view class="grouped-row" @tap="goTo('/pages/diet/list')">
+					<view class="row-left">
+						<view class="row-icon icon-diet">
+							<AppleIcon name="utensils" color="#ffffff" :size="34" />
 						</view>
-						<view class="overview-info">
-							<text class="overview-title">饮食记录</text>
-							<text class="overview-sub">营养摄入追踪</text>
+						<view class="row-info">
+							<text class="row-title">饮食记录</text>
+							<text class="row-sub">拍照 AI 识别与营养追踪</text>
 						</view>
 					</view>
-					<view class="overview-right">
-						<text class="sf-chevron">›</text>
-					</view>
+					<AppleIcon name="chevron-right" color="#8E8E93" :size="32" />
 				</view>
-				<view class="overview-card" @tap="goTo('/pages/weight/list')">
-					<view class="overview-left">
-						<view class="overview-icon-bg bg-orange">
-							<text class="overview-icon-text">B</text>
+
+				<view class="grouped-row" @tap="goTo('/pages/weight/list')">
+					<view class="row-left">
+						<view class="row-icon icon-body">
+							<AppleIcon name="scale" color="#ffffff" :size="34" />
 						</view>
-						<view class="overview-info">
-							<text class="overview-title">体重趋势</text>
-							<text class="overview-sub">身体变化追踪</text>
+						<view class="row-info">
+							<text class="row-title">体重与身体测量</text>
+							<text class="row-sub">{{ dashboard.latest_weight ? `最近 ${dashboard.latest_weight} kg` : '记录体重与 BMI 变化' }}</text>
 						</view>
 					</view>
-					<view class="overview-right">
-						<text class="sf-chevron">›</text>
+					<AppleIcon name="chevron-right" color="#8E8E93" :size="32" />
+				</view>
+
+				<view class="grouped-row last" @tap="goTo('/pages/statistics/index')">
+					<view class="row-left">
+						<view class="row-icon icon-stats">
+							<AppleIcon name="chart" color="#ffffff" :size="34" />
+						</view>
+						<view class="row-info">
+							<text class="row-title">趋势统计</text>
+							<text class="row-sub">按周、月、年查看健康趋势</text>
+						</view>
 					</view>
+					<AppleIcon name="chevron-right" color="#8E8E93" :size="32" />
 				</view>
 			</view>
 		</view>
@@ -149,8 +161,10 @@
 	import { useDietPlanStore } from '../../store/dietPlan'
 	import { getDashboard } from '../../api/stats'
 	import { getDietRecords } from '../../api/diet'
-	import { getTodayTargets, calculateRemaining } from '../../utils/dietPlanCalc'
+	import { getTodayTargets } from '../../utils/dietPlanCalc'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
+	import AppleIcon from '../../components/AppleIcon.vue'
+	import ActivityRings from '../../components/ActivityRings.vue'
 
 	const userStore = useUserStore()
 	const dietPlanStore = useDietPlanStore()
@@ -197,12 +211,12 @@
 
 	const todayStr = computed(() => {
 		const d = new Date()
-		return `${d.getMonth() + 1}月${d.getDate()}日`
+		const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+		return `${d.getMonth() + 1}月${d.getDate()}日 ${weekdays[d.getDay()]}`
 	})
 
 	const goTo = (url) => {
 		const tabbarPages = ['/pages/index/index', '/pages/workout/list', '/pages/diet/list', '/pages/statistics/index', '/pages/user/index']
-		// Tabbar 页面和认证页面无需鉴权，其它内部页面需要登录
 		const publicPages = [...tabbarPages, '/pages/auth/login', '/pages/auth/register']
 		const urlPath = url.split('?')[0]
 		if (!publicPages.includes(urlPath) && !checkLoggedIn()) {
@@ -250,372 +264,165 @@
 
 .page {
 	min-height: 100vh;
-	background: $color-bg;
-	padding-bottom: 40rpx;
+	background: var(--bg-grouped);
+	padding-bottom: 160rpx;
 }
 
-// --- Header ---
 .header {
 	display: flex;
 	justify-content: space-between;
-	align-items: center;
-	padding: $spacing-sm $spacing-xl $spacing-lg;
+	align-items: flex-end;
+	padding: $spacing-sm $spacing-lg $spacing-lg;
 
 	.greeting {
-		.greeting-sub {
+		.greeting-date {
 			display: block;
 			font-size: $font-footnote;
-			color: $color-label-quaternary;
-			font-weight: 500;
-			letter-spacing: 0.5rpx;
+			color: var(--label-2);
+			font-weight: 600;
+			margin-bottom: 4rpx;
 		}
-		.greeting-name {
+		.greeting-title {
 			display: block;
-			font-size: $font-title1;
-			font-weight: 700;
-			color: $color-label;
-			letter-spacing: -1.5rpx;
-			margin-top: 4rpx;
+			@include page-title;
 		}
 	}
 
 	.header-avatar {
-		width: 80rpx;
-		height: 80rpx;
+		width: 88rpx; // 44 pt hit target
+		height: 88rpx;
 		border-radius: 50%;
-		background: $color-primary;
+		background: var(--accent-fill);
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		box-shadow: 0 4rpx 16rpx rgba(16, 185, 129, 0.25);
+		cursor: pointer;
 		@include press-effect;
 
 		.avatar-letter {
-			color: #fff;
+			color: #ffffff;
 			font-size: $font-headline;
 			font-weight: 600;
 		}
 	}
 }
 
-// --- Activity Card ---
-.activity-card {
-	margin: $spacing-sm $spacing-xl $spacing-xl;
-	border-radius: $radius-2xl;
-	padding: $spacing-xl $spacing-xl $spacing-2xl;
-	background: $color-label;
-	box-shadow: 0 8rpx 32rpx rgba(24, 24, 27, 0.15);
-
-	.activity-header {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		margin-bottom: $spacing-xl;
-
-		.activity-label {
-			font-size: $font-headline;
-			font-weight: 700;
-			color: #fff;
-			letter-spacing: -0.5rpx;
-		}
-		.activity-date {
-			font-size: $font-caption1;
-			color: rgba(255, 255, 255, 0.4);
-			font-weight: 500;
-		}
-	}
-
-	.ring-group {
-		display: flex;
-		justify-content: space-around;
-		align-items: center;
-	}
-
-	.ring-item {
-		text-align: center;
-		@include stagger-fade(3);
-		@include press-effect;
-
-		.ring-label {
-			display: block;
-			font-size: $font-caption1;
-			color: rgba(255, 255, 255, 0.45);
-			font-weight: 500;
-			margin-top: $spacing-sm;
-			letter-spacing: 0.5rpx;
-		}
-	}
-
-	.ring {
-		width: 148rpx;
-		height: 148rpx;
-		border-radius: 50%;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		position: relative;
-
-		&::before {
-			content: '';
-			position: absolute;
-			inset: 0;
-			border-radius: 50%;
-			border: 6rpx solid rgba(255, 255, 255, 0.06);
-		}
-
-		&::after {
-			content: '';
-			position: absolute;
-			inset: 0;
-			border-radius: 50%;
-			border: 6rpx solid transparent;
-		}
-
-		.ring-inner {
-			text-align: center;
-		}
-
-		.ring-value {
-			display: block;
-			font-size: 42rpx;
-			font-weight: 700;
-			color: #fff;
-			letter-spacing: -1rpx;
-			line-height: 1.1;
-			font-variant-numeric: tabular-nums;
-		}
-		.ring-unit {
-			display: block;
-			font-size: $font-caption2;
-			color: rgba(255, 255, 255, 0.4);
-			font-weight: 500;
-			margin-top: 2rpx;
-		}
-	}
-
-	.ring-move {
-		&::after { border-color: $color-red; border-bottom-color: transparent; }
-	}
-	.ring-exercise {
-		&::after { border-color: $color-green; border-bottom-color: transparent; }
-	}
-	.ring-stand {
-		&::after { border-color: $color-teal; border-bottom-color: transparent; }
-	}
-}
-
-// --- Quick Actions ---
 .section {
-	padding: 0 $spacing-xl;
+	padding: 0 $spacing-lg;
 	margin-bottom: $spacing-xl;
 
 	.section-title {
 		display: block;
-		font-size: $font-title3;
+		font-size: $font-title2;
 		font-weight: 700;
-		color: $color-label;
+		color: var(--label);
 		margin-bottom: $spacing-md;
-		letter-spacing: -0.5rpx;
+		letter-spacing: -0.6rpx;
 	}
 }
 
-.quick-grid {
-	display: flex;
-	gap: $spacing-sm;
-
-	.quick-card {
-		flex: 1;
-		@include card;
-		padding: $spacing-xl $spacing-sm $spacing-lg;
-		text-align: center;
-		@include press-effect;
-		@include stagger-fade(3);
-
-		.quick-icon-bg {
-			width: 88rpx;
-			height: 88rpx;
-			border-radius: $radius-xl;
-			display: flex;
-			align-items: center;
-			justify-content: center;
-			margin: 0 auto $spacing-sm;
-		}
-
-		.quick-icon {
-			font-size: 40rpx;
-			font-style: normal;
-		}
-
-		.quick-label {
-			display: block;
-			font-size: $font-subhead;
-			color: $color-label;
-			font-weight: 600;
-			margin-bottom: 4rpx;
-		}
-		.quick-hint {
-			display: block;
-			font-size: $font-caption2;
-			color: $color-label-quaternary;
-			font-weight: 400;
-		}
-	}
-}
-
-.bg-red {
-	background: $color-red-light;
-	.quick-icon, .overview-icon-text { color: $color-red; }
-}
-.bg-green {
-	background: $color-green-light;
-	.quick-icon, .overview-icon-text { color: $color-green; }
-}
-.bg-orange {
-	background: $color-accent-light;
-	.quick-icon, .overview-icon-text { color: $color-accent; }
-}
-
-// --- Overview List ---
-.overview-list {
-	@include card;
-	padding: 0;
-	overflow: hidden;
-
-	.overview-card {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		padding: $spacing-lg $spacing-xl;
-		position: relative;
-		@include press-effect;
-
-		&::after {
-			content: '';
-			position: absolute;
-			bottom: 0;
-			left: 108rpx;
-			right: $spacing-xl;
-			height: 0.5rpx;
-			background: $color-separator;
-		}
-
-		&:last-child::after { display: none; }
-
-		.overview-left {
-			display: flex;
-			align-items: center;
-			gap: $spacing-md;
-
-			.overview-icon-bg {
-				width: 68rpx;
-				height: 68rpx;
-				border-radius: $radius-md;
-				display: flex;
-				align-items: center;
-				justify-content: center;
-				flex-shrink: 0;
-			}
-			.overview-icon-text {
-				font-size: $font-headline;
-				font-weight: 700;
-			}
-
-			.overview-info {
-				.overview-title {
-					display: block;
-					font-size: $font-body;
-					font-weight: 500;
-					color: $color-label;
-				}
-				.overview-sub {
-					display: block;
-					font-size: $font-caption1;
-					color: $color-label-quaternary;
-					margin-top: 4rpx;
-				}
-			}
-		}
-
-		.overview-right {
-			.sf-chevron {
-				font-size: 36rpx;
-				color: $color-separator-opaque;
-				font-weight: 300;
-			}
-		}
-	}
-}
-
-// --- Diet Plan Module ---
 .section-header {
 	display: flex;
 	justify-content: space-between;
 	align-items: baseline;
 	margin-bottom: $spacing-md;
 
+	.section-title { margin-bottom: 0; }
 	.section-link {
-		font-size: $font-caption1;
-		color: $color-primary;
+		font-size: $font-subhead;
+		color: var(--accent-text);
 		font-weight: 500;
+		padding: $spacing-xs 0;
+		cursor: pointer;
 	}
 }
 
+// --- Diet Plan Card ---
 .diet-plan-card {
 	@include card;
-	padding: $spacing-xl;
+	padding: $spacing-lg;
+
+	.dp-top {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		margin-bottom: $spacing-lg;
+	}
 
 	.dp-remaining {
-		text-align: center;
-		margin-bottom: $spacing-lg;
+		display: flex;
+		align-items: baseline;
+		gap: $spacing-xs;
 
 		.dp-remaining-val {
-			display: block;
 			font-size: 64rpx;
 			font-weight: 700;
-			color: $color-primary;
-			letter-spacing: -2rpx;
-			font-variant-numeric: tabular-nums;
-			line-height: 1.1;
+			color: var(--label);
+			letter-spacing: -1.6rpx;
+			line-height: 1.05;
 		}
-		.dp-over { color: $color-red; }
-		.dp-remaining-label {
-			display: block;
+		.dp-over { color: var(--red); }
+		.dp-remaining-unit {
+			font-size: $font-footnote;
+			color: var(--label-2);
+			font-weight: 500;
+		}
+	}
+
+	.dp-status-pill {
+		padding: 6rpx $spacing-md;
+		border-radius: $radius-full;
+		background: var(--green-tint);
+		text {
 			font-size: $font-caption1;
-			color: $color-label-quaternary;
-			margin-top: $spacing-xs;
+			color: var(--green);
+			font-weight: 600;
+		}
+		&.over {
+			background: var(--red-tint);
+			text { color: var(--red); }
 		}
 	}
 
 	.dp-macros {
 		display: flex;
 		flex-direction: column;
-		gap: $spacing-sm;
+		gap: $spacing-md;
 		margin-bottom: $spacing-lg;
 	}
 
 	.dp-macro {
+		.dp-macro-head {
+			display: flex;
+			justify-content: space-between;
+			align-items: center;
+			margin-bottom: 8rpx;
+		}
+		.dp-macro-name {
+			font-size: $font-footnote;
+			color: var(--label);
+			font-weight: 500;
+		}
+		.dp-macro-val {
+			font-size: $font-footnote;
+			color: var(--label-2);
+			font-weight: 500;
+		}
 		.dp-macro-track {
 			height: 12rpx;
-			background: $color-fill;
-			border-radius: 6rpx;
+			background: var(--fill-2);
+			border-radius: $radius-full;
 			overflow: hidden;
-			margin-bottom: 4rpx;
 		}
 		.dp-macro-fill {
 			height: 100%;
-			border-radius: 6rpx;
-			min-width: 4rpx;
-			transition: width 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+			border-radius: $radius-full;
+			min-width: 6rpx;
+			transition: width 0.35s $ease-apple;
 		}
-		.fill-teal { background: $color-teal; }
-		.fill-orange { background: $color-orange; }
-		.fill-yellow { background: $color-yellow; }
-		.dp-macro-text {
-			font-size: $font-caption2;
-			color: $color-label-tertiary;
-			font-weight: 500;
-			font-variant-numeric: tabular-nums;
-		}
+		.fill-teal { background: var(--ring-body); }
+		.fill-orange { background: #FF9500; }
+		.fill-yellow { background: #FFCC00; }
 	}
 
 	.dp-meals {
@@ -624,16 +431,19 @@
 
 		.dp-meal {
 			flex: 1;
-			text-align: center;
-			padding: $spacing-md 0;
-			background: $color-fill;
-			border-radius: $radius-md;
+			min-height: 76rpx;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			background: var(--fill-2);
+			border-radius: $radius-sm;
+			cursor: pointer;
 			@include press-effect;
 
 			text {
-				font-size: $font-caption1;
-				color: $color-label-tertiary;
-				font-weight: 500;
+				font-size: $font-footnote;
+				color: var(--accent-text);
+				font-weight: 600;
 			}
 		}
 	}
@@ -641,20 +451,99 @@
 
 .diet-plan-empty {
 	@include card;
-	padding: $spacing-xl;
-	text-align: center;
+	display: flex;
+	align-items: center;
+	gap: $spacing-md;
+	cursor: pointer;
 	@include press-effect;
 
-	.dpe-text {
-		display: block;
-		font-size: $font-subhead;
-		color: $color-label-quaternary;
-		margin-bottom: $spacing-sm;
+	.dpe-icon-badge {
+		width: 72rpx;
+		height: 72rpx;
+		border-radius: 18rpx;
+		background: #34C759;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
 	}
-	.dpe-link {
-		font-size: $font-subhead;
-		color: $color-primary;
-		font-weight: 600;
+	.dpe-body {
+		flex: 1;
+		.dpe-title {
+			display: block;
+			font-size: $font-headline;
+			font-weight: 600;
+			color: var(--label);
+		}
+		.dpe-desc {
+			display: block;
+			font-size: $font-footnote;
+			color: var(--label-2);
+			margin-top: 4rpx;
+		}
+	}
+}
+
+// --- Apple Inset Grouped List ---
+.grouped-list {
+	@include card;
+	padding: 0;
+	overflow: hidden;
+
+	.grouped-row {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		min-height: 112rpx;
+		padding: $spacing-md $spacing-lg;
+		position: relative;
+		cursor: pointer;
+		@include press-effect;
+
+		&::after {
+			content: '';
+			position: absolute;
+			bottom: 0;
+			left: 116rpx;
+			right: 0;
+			height: 0.5px;
+			background: var(--separator);
+		}
+		&.last::after { display: none; }
+
+		.row-left {
+			display: flex;
+			align-items: center;
+			gap: $spacing-md;
+		}
+		.row-icon {
+			width: 64rpx;
+			height: 64rpx;
+			border-radius: 16rpx;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+		}
+		.icon-move { background: #FA114F; }
+		.icon-diet { background: #34C759; }
+		.icon-body { background: #00A8C8; }
+		.icon-stats { background: #007AFF; }
+
+		.row-info {
+			.row-title {
+				display: block;
+				font-size: $font-body;
+				font-weight: 500;
+				color: var(--label);
+			}
+			.row-sub {
+				display: block;
+				font-size: $font-footnote;
+				color: var(--label-2);
+				margin-top: 2rpx;
+			}
+		}
 	}
 }
 </style>

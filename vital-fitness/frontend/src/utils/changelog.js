@@ -6,9 +6,20 @@
  * type 取值：feature(新增) / improvement(优化) / fix(修复) / security(安全)
  */
 
-export const CURRENT_VERSION = '1.2.0'
+export const CURRENT_VERSION = '2.0.0'
 
 export const CHANGELOG = [
+  {
+    version: '2.0.0',
+    date: '2026-12-14',
+    title: 'Apple HIG 视觉与交互全面重塑',
+    changes: [
+      { type: 'feature', text: '全面升级 Apple 语义色系统，原生支持浅色/深色模式自动跟随与 WCAG 4.5:1+ 对比度' },
+      { type: 'feature', text: 'Web 端采用双层材质架构：移动端悬浮 Liquid Glass 底部导航栏，桌面宽屏（≥900px）自适应 macOS 风格左侧边栏' },
+      { type: 'feature', text: '首页重做为 Apple Health「摘要」视图，内置真实 SVG 三环健身进度组件与 Inset Grouped 健康分类' },
+      { type: 'improvement', text: '全面替换为统一线宽几何矢量图标，重构 Apple 风格登录/注册页，尊重减少动态效果与减少透明度无障碍设置' }
+    ]
+  },
   {
     version: '1.2.0',
     date: '2026-12-13',

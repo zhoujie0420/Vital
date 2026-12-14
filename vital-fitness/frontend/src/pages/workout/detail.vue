@@ -45,7 +45,7 @@
 
 		<view v-if="workouts.length === 0" class="empty">
 			<view class="empty-icon">
-				<text class="empty-icon-letter">W</text>
+				<AppleIcon name="dumbbell" color="#8E8E93" :size="48" />
 			</view>
 			<text class="empty-title">当天暂无训练记录</text>
 			<text class="empty-desc">点击右上角添加训练</text>
@@ -102,8 +102,10 @@
 
 <script>
 	import { getWorkouts, updateWorkout, deleteWorkout } from '../../api/workout'
+	import AppleIcon from '../../components/AppleIcon.vue'
 
 	export default {
+		components: { AppleIcon },
 		data() {
 			return {
 				date: '',
@@ -397,8 +399,8 @@
 	transition: all 0.2s ease;
 
 	&:focus-within {
-		background: rgba(16, 185, 129, 0.04);
-		border-color: rgba(16, 185, 129, 0.3);
+		background: var(--bg-cell);
+		border-color: var(--accent);
 	}
 
 	.edit-input {

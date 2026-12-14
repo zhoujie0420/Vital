@@ -22,13 +22,13 @@
 	"globalStyle": {
 		"navigationBarTextStyle": "black",
 		"navigationBarTitleText": "Vital Fitness",
-		"navigationBarBackgroundColor": "#FAFAF9",
-		"backgroundColor": "#FAFAF9"
+		"navigationBarBackgroundColor": "#F2F2F7",
+		"backgroundColor": "#F2F2F7"
 	},
 	"tabBar": {
-		"color": "#A1A1AA",
-		"selectedColor": "#10B981",
-		"backgroundColor": "#FAFAF9",
+		"color": "#6E6E73",
+		"selectedColor": "#0062CE",
+		"backgroundColor": "#F2F2F7",
 		"borderStyle": "white",
 		"list": [
 			{

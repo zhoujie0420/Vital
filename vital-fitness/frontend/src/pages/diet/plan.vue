@@ -125,19 +125,20 @@
 // --- Active bar (compact) ---
 .active-bar {
 	@include card;
-	padding: $spacing-md $spacing-xl;
+	padding: $spacing-md $spacing-lg;
 	margin-bottom: $spacing-lg;
 	display: flex;
 	justify-content: space-between;
 	align-items: center;
-	background: $color-label;
+	background: var(--accent-fill);
+	border-color: transparent;
 	@include press-effect;
 
 	.ab-left { display: flex; align-items: center; gap: $spacing-sm; }
-	.ab-dot { width: 12rpx; height: 12rpx; border-radius: 50%; background: $color-primary; }
-	.ab-name { font-size: $font-body; font-weight: 600; color: #fff; }
-	.ab-cal { font-size: $font-caption1; color: rgba(255,255,255,0.5); font-variant-numeric: tabular-nums; }
-	.ab-chevron { font-size: 36rpx; color: rgba(255,255,255,0.3); font-weight: 300; }
+	.ab-dot { width: 14rpx; height: 14rpx; border-radius: 50%; background: #ffffff; }
+	.ab-name { font-size: $font-body; font-weight: 600; color: #ffffff; }
+	.ab-cal { font-size: $font-footnote; color: rgba(255,255,255,0.88); font-variant-numeric: tabular-nums; }
+	.ab-chevron { font-size: 36rpx; color: rgba(255,255,255,0.75); font-weight: 300; }
 }
 
 .no-plan-bar {

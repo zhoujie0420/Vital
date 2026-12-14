@@ -2,7 +2,10 @@
 	<view class="page" :style="{ paddingTop: topPadding + 'px' }">
 		<view class="page-header">
 			<text class="page-title">饮食记录</text>
-			<text class="header-action" @tap="goToPlan">📋 方案</text>
+			<view class="header-action-pill" @tap="goToPlan">
+				<AppleIcon name="target" color="#0062CE" :size="28" />
+				<text class="header-action">饮食方案</text>
+			</view>
 		</view>
 
 		<!-- 今日概览 — 有方案时显示饼图 -->
@@ -112,7 +115,7 @@
 		</view>
 
 		<view v-if="dietList.length === 0 && !loading" class="empty">
-			<view class="empty-icon"><text class="empty-icon-letter">D</text></view>
+			<view class="empty-icon"><AppleIcon name="utensils" color="#8E8E93" :size="48" /></view>
 			<text class="empty-title">暂无饮食记录</text>
 			<text class="empty-desc">点击每餐旁的 + 开始记录</text>
 		</view>
@@ -124,8 +127,10 @@
 	import { useDietPlanStore } from '../../store/dietPlan'
 	import { getTodayTargets } from '../../utils/dietPlanCalc'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
+	import AppleIcon from '../../components/AppleIcon.vue'
 
 	export default {
+		components: { AppleIcon },
 		data() {
 			return {
 				dietList: [], page: 1, pageSize: 50, total: 0, loading: false,
@@ -171,10 +176,10 @@
 				const c = parseFloat(this.todayCarbs) * 4 || 0
 				const f = parseFloat(this.todayFat) * 9 || 0
 				const total = p + c + f
-				if (total === 0) return 'background: #E4E4E7'
+				if (total === 0) return 'background: var(--fill-2)'
 				const pPct = (p / total) * 360
 				const cPct = (c / total) * 360
-				return `background: conic-gradient(#14B8A6 0deg ${pPct}deg, #F97316 ${pPct}deg ${pPct + cPct}deg, #EAB308 ${pPct + cPct}deg 360deg)`
+				return `background: conic-gradient(#00A8C8 0deg ${pPct}deg, #FF9500 ${pPct}deg ${pPct + cPct}deg, #FFCC00 ${pPct + cPct}deg 360deg)`
 			},
 			historyDays() {
 				const map = {}
@@ -244,12 +249,23 @@
 <style lang="scss" scoped>
 @import '../../styles/variables.scss';
 
-.page { padding: 0 $spacing-xl; padding-bottom: 40rpx; min-height: 100vh; background: $color-bg; }
+.page { padding: 0 $spacing-lg; padding-bottom: 160rpx; min-height: 100vh; background: $color-bg; }
 
 .page-header {
-	display: flex; justify-content: space-between; align-items: baseline; margin-bottom: $spacing-lg;
+	display: flex; justify-content: space-between; align-items: center; margin-bottom: $spacing-lg;
 	.page-title { @include page-title; }
-	.header-action { font-size: $font-subhead; color: $color-primary; font-weight: 600; }
+	.header-action-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: $spacing-xs;
+		padding: $spacing-xs $spacing-md;
+		min-height: 72rpx;
+		background: var(--accent-tint);
+		border-radius: $radius-full;
+		cursor: pointer;
+		@include press-effect;
+	}
+	.header-action { font-size: $font-footnote; color: var(--accent-text); font-weight: 600; }
 }
 
 // ========== Today Card ==========

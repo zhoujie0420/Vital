@@ -91,8 +91,8 @@
 	@include card;
 	padding: $spacing-xl;
 	margin-bottom: $spacing-xl;
-	background: linear-gradient(135deg, $color-primary 0%, $color-teal 100%);
-	box-shadow: 0 8rpx 24rpx rgba(16, 185, 129, 0.2);
+	background: var(--accent-fill);
+	border-color: transparent;
 	position: relative;
 	overflow: hidden;
 
@@ -170,8 +170,8 @@
 	z-index: 1;
 
 	&.dot-current {
-		background: $color-primary;
-		box-shadow: 0 0 0 6rpx rgba(16, 185, 129, 0.18);
+		background: var(--accent-fill);
+		box-shadow: 0 0 0 6rpx var(--accent-tint);
 	}
 }
 

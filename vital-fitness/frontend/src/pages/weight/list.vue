@@ -28,7 +28,7 @@
 
 		<view v-if="weightList.length === 0" class="empty">
 			<view class="empty-icon">
-				<text class="empty-icon-letter">B</text>
+				<AppleIcon name="scale" color="#8E8E93" :size="48" />
 			</view>
 			<text class="empty-title">暂无体重记录</text>
 			<text class="empty-desc">定期记录体重，追踪你的变化</text>
@@ -42,8 +42,10 @@
 <script>
 	import { getWeights } from '../../api/weight'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
+	import AppleIcon from '../../components/AppleIcon.vue'
 
 	export default {
+		components: { AppleIcon },
 		data() { return { weightList: [], page: 1, pageSize: 20, total: 0, loading: false } },
 		computed: {
 			topPadding() {

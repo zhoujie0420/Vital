@@ -97,7 +97,10 @@
 		<!-- 组间休息计时器 & 备注 -->
 		<view class="card" v-if="selectedExercise">
 			<view class="rest-header">
-				<text class="card-label rest-label">组间休息计时</text>
+				<view class="rest-title-row">
+					<AppleIcon name="timer" color="#0062CE" :size="30" />
+					<text class="card-label rest-label">组间休息计时</text>
+				</view>
 				<text v-if="restRemaining > 0" class="rest-countdown">{{ formatTime(restRemaining) }}</text>
 			</view>
 			<view class="rest-controls">
@@ -127,6 +130,7 @@
 	import { ref, computed, onMounted, onUnmounted } from 'vue'
 	import { getExercises, createWorkout, getExerciseHistory } from '../../api/workout'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
+	import AppleIcon from '../../components/AppleIcon.vue'
 
 	const topPadding = computed(() => {
 		const app = getApp()
@@ -352,7 +356,7 @@
 		font-weight: 500;
 		transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 
-		&.active { background: $color-label; color: #fff; }
+		&.active { background: var(--accent-fill); color: #ffffff; }
 		&:active { transform: scale(0.94); }
 	}
 }
@@ -476,7 +480,7 @@
 	transition: background 0.2s ease;
 
 	&.done {
-		background: rgba(16, 185, 129, 0.04);
+		background: var(--accent-tint);
 		border-radius: $radius-sm;
 	}
 
@@ -535,8 +539,8 @@
 	}
 
 	&.checked {
-		background: $color-primary;
-		border-color: $color-primary;
+		background: var(--accent-fill);
+		border-color: var(--accent-fill);
 
 		.check-icon { color: #fff; }
 	}
@@ -572,11 +576,16 @@
 	align-items: center;
 	margin-bottom: $spacing-sm;
 
+	.rest-title-row {
+		display: flex;
+		align-items: center;
+		gap: $spacing-xs;
+	}
 	.rest-label { margin-bottom: 0; }
 	.rest-countdown {
 		font-size: $font-headline;
 		font-weight: 700;
-		color: $color-primary;
+		color: var(--accent-text);
 		font-variant-numeric: tabular-nums;
 	}
 }
@@ -598,8 +607,8 @@
 		@include press-effect;
 
 		&.active {
-			background: $color-primary;
-			color: #fff;
+			background: var(--accent-fill);
+			color: #ffffff;
 		}
 		&.rest-stop {
 			background: $color-red-light;

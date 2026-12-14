@@ -53,7 +53,7 @@
 		<!-- 空状态 -->
 		<view v-if="!loading && groupedDays.length === 0" class="empty">
 			<view class="empty-icon">
-				<text class="empty-icon-letter">W</text>
+				<AppleIcon name="dumbbell" color="#8E8E93" :size="48" />
 			</view>
 			<text class="empty-title">{{ isGuest ? '登录后开始记录' : '暂无训练记录' }}</text>
 			<text class="empty-desc">{{ isGuest ? '登录同步训练数据，追踪进步' : '记录每一次训练，见证你的进步' }}</text>
@@ -67,8 +67,10 @@
 <script>
 	import { getWorkouts } from '../../api/workout'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
+	import AppleIcon from '../../components/AppleIcon.vue'
 
 	export default {
+		components: { AppleIcon },
 		data() {
 			return {
 				tabList: [
@@ -168,8 +170,8 @@
 @import '../../styles/variables.scss';
 
 .page {
-	padding: 0 $spacing-xl;
-	padding-bottom: 40rpx;
+	padding: 0 $spacing-lg;
+	padding-bottom: 160rpx;
 	min-height: 100vh;
 	background: $color-bg;
 }
@@ -210,8 +212,8 @@
 			transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 
 			&.active {
-				background: $color-label;
-				color: #fff;
+				background: var(--accent-fill);
+				color: #ffffff;
 			}
 			&:active { transform: scale(0.94); }
 		}

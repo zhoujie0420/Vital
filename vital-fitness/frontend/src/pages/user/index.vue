@@ -10,61 +10,61 @@
 				<text class="avatar-text">{{ (userStore.userInfo?.nickname || '用')[0] }}</text>
 			</view>
 			<view class="profile-info">
-				<text class="profile-name">{{ userStore.userInfo?.nickname || '微信用户' }}</text>
+				<text class="profile-name">{{ userStore.userInfo?.nickname || '用户' }}</text>
 				<text class="profile-sub">查看和编辑个人资料</text>
 			</view>
-			<text class="sf-chevron">›</text>
+			<AppleIcon name="chevron-right" color="#8E8E93" :size="32" />
 		</view>
 
 		<!-- 未登录：引导登录卡片 -->
 		<view v-else class="profile-card guest-card" @tap="goToLogin">
 			<view class="profile-avatar guest-avatar">
-				<text class="avatar-text">访</text>
+				<AppleIcon name="user" color="#ffffff" :size="44" />
 			</view>
 			<view class="profile-info">
-				<text class="profile-name">未登录</text>
-				<text class="profile-sub">登录后可同步记录与数据</text>
+				<text class="profile-name">登录 Vital Fitness</text>
+				<text class="profile-sub">登录后可多端同步训练与饮食数据</text>
 			</view>
-			<view class="login-btn-small"><text>去登录</text></view>
+			<view class="login-btn-small"><text>登录</text></view>
 		</view>
 
-		<!-- 功能菜单 -->
+		<!-- 功能菜单 (iOS Settings Inset Grouped Style) -->
 		<view class="menu-card">
 			<view class="menu-row" @tap="goTo('/pages/user/profile')">
 				<view class="menu-left">
-					<view class="menu-icon bg-primary">
-						<text class="menu-icon-letter">P</text>
+					<view class="menu-icon icon-blue">
+						<AppleIcon name="user" color="#ffffff" :size="32" />
 					</view>
 					<text class="menu-text">个人资料</text>
 				</view>
-				<text class="sf-chevron">›</text>
+				<AppleIcon name="chevron-right" color="#8E8E93" :size="32" />
 			</view>
 			<view class="menu-row" @tap="goTo('/pages/statistics/index')">
 				<view class="menu-left">
-					<view class="menu-icon bg-green">
-						<text class="menu-icon-letter">S</text>
+					<view class="menu-icon icon-green">
+						<AppleIcon name="chart" color="#ffffff" :size="32" />
 					</view>
-					<text class="menu-text">数据统计</text>
+					<text class="menu-text">趋势统计</text>
 				</view>
-				<text class="sf-chevron">›</text>
+				<AppleIcon name="chevron-right" color="#8E8E93" :size="32" />
 			</view>
 			<view class="menu-row" @tap="goTo('/pages/diet/plan')">
 				<view class="menu-left">
-					<view class="menu-icon bg-teal">
-						<text class="menu-icon-letter">D</text>
+					<view class="menu-icon icon-teal">
+						<AppleIcon name="target" color="#ffffff" :size="32" />
 					</view>
 					<text class="menu-text">饮食规划</text>
 				</view>
-				<text class="sf-chevron">›</text>
+				<AppleIcon name="chevron-right" color="#8E8E93" :size="32" />
 			</view>
 			<view class="menu-row last" @tap="goTo('/pages/user/settings')">
 				<view class="menu-left">
-					<view class="menu-icon bg-gray">
-						<text class="menu-icon-letter">G</text>
+					<view class="menu-icon icon-gray">
+						<AppleIcon name="settings" color="#ffffff" :size="32" />
 					</view>
 					<text class="menu-text">设置</text>
 				</view>
-				<text class="sf-chevron">›</text>
+				<AppleIcon name="chevron-right" color="#8E8E93" :size="32" />
 			</view>
 		</view>
 
@@ -79,6 +79,7 @@
 	import { computed } from 'vue'
 	import { useUserStore } from '../../store'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
+	import AppleIcon from '../../components/AppleIcon.vue'
 
 	const userStore = useUserStore()
 
@@ -125,8 +126,8 @@
 @import '../../styles/variables.scss';
 
 .page {
-	padding: 0 $spacing-xl;
-	padding-bottom: 40rpx;
+	padding: 0 $spacing-lg;
+	padding-bottom: 160rpx;
 	min-height: 100vh;
 	background: $color-bg;
 }
@@ -149,12 +150,11 @@
 		width: 108rpx;
 		height: 108rpx;
 		border-radius: 50%;
-		background: $color-primary;
+		background: var(--accent-fill);
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		margin-right: $spacing-lg;
-		box-shadow: 0 4rpx 16rpx rgba(16, 185, 129, 0.25);
 		flex-shrink: 0;
 
 		.avatar-text {
@@ -195,15 +195,20 @@
 
 	.login-btn-small {
 		padding: $spacing-xs $spacing-lg;
-		background: $color-primary;
+		background: var(--accent-fill);
 		border-radius: $radius-full;
 		text {
 			font-size: $font-caption1;
-			color: #fff;
+			color: #ffffff;
 			font-weight: 600;
 		}
 	}
 }
+
+.icon-blue { background: #007AFF; }
+.icon-green { background: #34C759; }
+.icon-teal { background: #00A8C8; }
+.icon-gray { background: #8E8E93; }
 
 // --- Menu Card ---
 .menu-card {

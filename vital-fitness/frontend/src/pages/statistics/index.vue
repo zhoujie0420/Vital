@@ -34,7 +34,7 @@
 			</view>
 			<view v-else class="no-data">
 				<view class="no-data-icon">
-					<text class="no-data-letter">W</text>
+					<AppleIcon name="dumbbell" color="#8E8E93" :size="40" />
 				</view>
 				<text class="no-data-text">暂无训练数据</text>
 			</view>
@@ -62,7 +62,7 @@
 			</view>
 			<view v-else class="no-data">
 				<view class="no-data-icon">
-					<text class="no-data-letter">B</text>
+					<AppleIcon name="scale" color="#8E8E93" :size="40" />
 				</view>
 				<text class="no-data-text">暂无体重数据</text>
 			</view>
@@ -90,7 +90,7 @@
 			</view>
 			<view v-else class="no-data">
 				<view class="no-data-icon">
-					<text class="no-data-letter">D</text>
+					<AppleIcon name="utensils" color="#8E8E93" :size="40" />
 				</view>
 				<text class="no-data-text">暂无饮食数据</text>
 			</view>
@@ -101,8 +101,10 @@
 <script>
 	import { getStats } from '../../api/stats'
 	import { isLoggedIn as checkLoggedIn } from '../../utils/authGuard'
+	import AppleIcon from '../../components/AppleIcon.vue'
 
 	export default {
+		components: { AppleIcon },
 		data() {
 			return {
 				stats: {},
@@ -170,8 +172,8 @@
 @import '../../styles/variables.scss';
 
 .page {
-	padding: 0 $spacing-xl;
-	padding-bottom: 40rpx;
+	padding: 0 $spacing-lg;
+	padding-bottom: 160rpx;
 	min-height: 100vh;
 	background: $color-bg;
 }

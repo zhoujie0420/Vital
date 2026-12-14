@@ -186,9 +186,8 @@
 		transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 
 		&.active {
-			background: $color-primary;
-			color: #fff;
-			box-shadow: 0 4rpx 12rpx rgba(16, 185, 129, 0.2);
+			background: var(--accent-fill);
+			color: #ffffff;
 		}
 		&:active { transform: scale(0.94); }
 	}

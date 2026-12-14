@@ -9,24 +9,24 @@
 		<view class="menu-card">
 			<view class="menu-row" @tap="goToChangelog">
 				<view class="menu-left">
-					<view class="menu-icon bg-purple">
-						<text class="menu-icon-letter">V</text>
+					<view class="menu-icon icon-purple">
+						<AppleIcon name="history" color="#ffffff" :size="32" />
 					</view>
 					<text class="menu-text">版本变动</text>
 				</view>
 				<view class="menu-row-right">
 					<text class="menu-value">v{{ currentVersion }}</text>
-					<text class="sf-chevron">›</text>
+					<AppleIcon name="chevron-right" color="#8E8E93" :size="32" />
 				</view>
 			</view>
 			<view class="menu-row last" @tap="clearCache">
 				<view class="menu-left">
-					<view class="menu-icon bg-orange">
-						<text class="menu-icon-letter">C</text>
+					<view class="menu-icon icon-orange">
+						<AppleIcon name="trash" color="#ffffff" :size="32" />
 					</view>
 					<text class="menu-text">清除缓存</text>
 				</view>
-				<text class="sf-chevron">›</text>
+				<AppleIcon name="chevron-right" color="#8E8E93" :size="32" />
 			</view>
 		</view>
 
@@ -41,6 +41,7 @@
 	import { logout } from '../../api/user'
 	import { useUserStore } from '../../store'
 	import { CURRENT_VERSION } from '../../utils/changelog'
+	import AppleIcon from '../../components/AppleIcon.vue'
 
 	const currentVersion = CURRENT_VERSION
 	const userStore = useUserStore()
@@ -145,14 +146,8 @@
 				font-size: $font-subhead;
 				font-weight: 700;
 			}
-			.bg-purple {
-				background: $color-purple-light;
-				.menu-icon-letter { color: $color-purple; }
-			}
-			.bg-orange {
-				background: $color-orange-light;
-				.menu-icon-letter { color: $color-orange; }
-			}
+			.icon-purple { background: #AF52DE; }
+			.icon-orange { background: #FF9500; }
 
 			.menu-text {
 				font-size: $font-body;
