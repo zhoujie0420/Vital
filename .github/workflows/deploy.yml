@@ -7,7 +7,7 @@ on:
 
 concurrency:
   group: deploy-main
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 env:
   REGISTRY: ghcr.io
@@ -48,9 +48,9 @@ jobs:
           npm ci --legacy-peer-deps
           npm test
 
-  # 2. GitHub Actions 构建前后端镜像并推送至 GHCR（免费、支持层缓存）
-  build-and-push:
-    name: 构建并推送 GHCR 镜像
+  # 2. GitHub Actions 构建前后端镜像、推送 GHCR，并直接流式分发到服务器加载上线
+  build-and-deploy:
+    name: 构建镜像并部署到服务器
     needs: test
     runs-on: ubuntu-latest
     permissions:
@@ -96,36 +96,35 @@ jobs:
           cache-from: type=gha,scope=web
           cache-to: type=gha,mode=max,scope=web
 
-  # 3. 服务器秒级拉取 GHCR 镜像上线（拉取失败时自动回退本地构建）
-  deploy:
-    name: 部署到服务器
-    needs: build-and-push
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: read
-    steps:
-      - name: SSH 拉取镜像并重启服务
+      - name: 打包轻量镜像压缩包并通过 SSH 直接载入服务器
+        env:
+          SSHPASS: ${{ secrets.SERVER_PASSWORD }}
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+        run: |
+          set -e
+          sudo apt-get update -qq && sudo apt-get install -y -qq sshpass
+          docker pull "${API_IMAGE}:latest"
+          docker pull "${WEB_IMAGE}:latest"
+          docker save "${API_IMAGE}:latest" "${WEB_IMAGE}:latest" | gzip -1 > /tmp/vital-images.tar.gz
+          ls -lh /tmp/vital-images.tar.gz
+          sshpass -e ssh -o StrictHostKeyChecking=no -o ConnectTimeout=30 "${SERVER_USER}@${SERVER_HOST}" \
+            'if ! docker info >/dev/null 2>&1; then (systemctl start docker || service docker start || sudo systemctl start docker || sudo service docker start); sleep 3; fi; gunzip | docker load' \
+            < /tmp/vital-images.tar.gz
+
+      - name: 服务器一键重启并健康检查
         uses: appleboy/ssh-action@v1
         with:
           host: ${{ secrets.SERVER_HOST }}
           username: ${{ secrets.SERVER_USER }}
           password: ${{ secrets.SERVER_PASSWORD }}
-          command_timeout: 15m
+          command_timeout: 5m
           script: |
             set -e
             cd /opt/vital-fitness
             git pull origin main
             cd vital-fitness
 
-            # 确保 Docker 服务处于运行状态
-            if ! docker info >/dev/null 2>&1; then
-              echo ">>> Docker daemon 未运行，尝试启动..."
-              (systemctl start docker || service docker start || sudo systemctl start docker || sudo service docker start)
-              sleep 3
-            fi
-
-            # 若 GitHub Secrets 配置了敏感环境变量则注入（兼容 WECHAT_* 与 WX_* 命名），否则回退读取服务器本地 .env
             if [ -n "${{ secrets.JWT_SECRET }}" ]; then export JWT_SECRET="${{ secrets.JWT_SECRET }}"; fi
             if [ -n "${{ secrets.WX_APP_ID }}" ]; then export WX_APP_ID="${{ secrets.WX_APP_ID }}"; fi
             if [ -z "${WX_APP_ID}" ] && [ -n "${{ secrets.WECHAT_APP_ID }}" ]; then export WX_APP_ID="${{ secrets.WECHAT_APP_ID }}"; fi
@@ -135,28 +134,14 @@ jobs:
             if [ -n "${{ secrets.DB_PASSWORD }}" ]; then export DB_PASSWORD="${{ secrets.DB_PASSWORD }}"; fi
             if [ -n "${{ secrets.MYSQL_ROOT_PASSWORD }}" ]; then export MYSQL_ROOT_PASSWORD="${{ secrets.MYSQL_ROOT_PASSWORD }}"; fi
 
-            # 若 Secrets 与本地 .env 均未配置 JWT_SECRET，自动生成持久化随机密钥
             if [ -z "${JWT_SECRET}" ] && ! grep -q '^JWT_SECRET=' .env 2>/dev/null; then
               echo "JWT_SECRET=$(openssl rand -hex 32)" >> .env
             fi
 
             docker compose up -d mysql
-
-            # 优先从 GHCR 秒级拉取预构建镜像；若网络受限则自动回退到本机构建
-            echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin || true
-            if docker compose -f docker-compose.yml -f docker-compose.prod.yml pull api web; then
-              echo ">>> GHCR 预构建镜像拉取成功，执行秒级更新..."
-              docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --force-recreate --remove-orphans api web
-            else
-              echo ">>> GHCR 拉取失败，自动回退到服务器本地构建..."
-              docker compose down api web --remove-orphans || true
-              docker compose build --no-cache api web
-              docker compose up -d api web
-            fi
-            docker logout ghcr.io || true
-
+            docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --force-recreate --remove-orphans api web
             docker image prune -f
-            sleep 6
+            sleep 5
             docker compose ps
             curl -sf http://127.0.0.1:8080/health && echo ""
             curl -sfI http://127.0.0.1:80 | head -n 5
