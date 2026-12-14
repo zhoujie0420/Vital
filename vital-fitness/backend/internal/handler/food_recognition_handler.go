@@ -59,9 +59,9 @@ func (h *FoodRecognitionHandler) handleError(c *gin.Context, err error) {
 	case errors.Is(err, service.ErrDashScopeTimeout):
 		c.JSON(http.StatusGatewayTimeout, gin.H{"code": 504, "message": "识别超时，请稍后重试"})
 	case errors.Is(err, service.ErrDashScopeUnavailable):
-		c.JSON(http.StatusBadGateway, gin.H{"code": 502, "message": "AI 服务暂时不可用，请稍后重试"})
+		c.JSON(http.StatusBadGateway, gin.H{"code": 502, "message": "识别服务暂时不可用，请稍后重试"})
 	case errors.Is(err, service.ErrDashScopeNotConfigured):
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "AI 识别服务未配置"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "图片识别服务未配置"})
 	case errors.Is(err, service.ErrParseFailure):
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "识别结果解析失败"})
 	default:

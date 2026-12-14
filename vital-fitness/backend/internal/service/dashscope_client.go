@@ -15,8 +15,8 @@ import (
 // DashScope API error definitions
 var (
 	ErrDashScopeTimeout       = errors.New("识别超时，请稍后重试")
-	ErrDashScopeUnavailable   = errors.New("AI 服务暂时不可用，请稍后重试")
-	ErrDashScopeNotConfigured = errors.New("AI 识别服务未配置")
+	ErrDashScopeUnavailable   = errors.New("识别服务暂时不可用，请稍后重试")
+	ErrDashScopeNotConfigured = errors.New("图片识别服务未配置")
 )
 
 // DashScopeClient handles communication with the DashScope OpenAI-compatible API.

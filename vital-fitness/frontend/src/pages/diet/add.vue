@@ -50,18 +50,18 @@
 				<view class="custom-link" @tap="showCustom = true">
 					<text>+ 自定义食物</text>
 				</view>
-				<view class="ai-recognition-btn" @tap="startRecognition">
+				<view v-if="enablePhotoRecognition" class="ai-recognition-btn" @tap="startRecognition">
 					<AppleIcon name="sparkles" color="#ffffff" :size="28" />
-					<text class="ai-btn-text">AI 拍照识别</text>
+					<text class="ai-btn-text">拍照识别</text>
 				</view>
 			</view>
 		</view>
 
-		<!-- AI 识别加载遮罩 -->
+		<!-- 图片识别加载遮罩 -->
 		<view class="recognition-overlay" v-if="recognizing">
 			<view class="recognition-loading">
 				<view class="recognition-spinner"></view>
-				<text class="recognition-loading-text">AI 识别中...</text>
+				<text class="recognition-loading-text">图片识别中...</text>
 			</view>
 		</view>
 
@@ -103,7 +103,7 @@
 			</view>
 		</view>
 
-		<!-- AI 识别结果弹窗 -->
+		<!-- 识别结果弹窗 -->
 		<view class="mask" v-if="showRecognition" @tap="showRecognition = false"></view>
 		<view class="recognition-sheet" v-if="showRecognition">
 			<view class="sheet-handle"></view>
@@ -254,6 +254,7 @@
 		data() {
 			return {
 				saving: false, showCustom: false, showPortion: false,
+				enablePhotoRecognition: false,
 				showRecognition: false, recognizing: false, recognizedFoods: [], recognitionError: '',
 				mealType: 'lunch', keyword: '', currentCat: '全部',
 				meals: [
@@ -446,7 +447,7 @@
 					this.recognizedFoods = foods.map(f => ({ ...f, selected: true }))
 					this.showRecognition = true
 				} catch (e) {
-					const msg = (e && e.message) || 'AI 识别失败，请重试'
+					const msg = (e && e.message) || '图片识别失败，请重试'
 					this.recognitionError = msg
 					uni.showToast({ title: msg, icon: 'none' })
 				} finally {

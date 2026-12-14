@@ -118,7 +118,7 @@
 						</view>
 						<view class="row-info">
 							<text class="row-title">饮食记录</text>
-							<text class="row-sub">拍照 AI 识别与营养追踪</text>
+							<text class="row-sub">记录每日餐次与营养摄入</text>
 						</view>
 					</view>
 					<AppleIcon name="chevron-right" color="#8E8E93" :size="32" />

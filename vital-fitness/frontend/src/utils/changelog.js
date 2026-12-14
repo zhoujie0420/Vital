@@ -6,9 +6,17 @@
  * type 取值：feature(新增) / improvement(优化) / fix(修复) / security(安全)
  */
 
-export const CURRENT_VERSION = '2.0.0'
+export const CURRENT_VERSION = '2.0.1'
 
 export const CHANGELOG = [
+  {
+    version: '2.0.1',
+    date: '2026-12-14',
+    title: '体验与合规细节优化',
+    changes: [
+      { type: 'improvement', text: '优化首页与饮食记录页文案展示，精简日常录入入口' }
+    ]
+  },
   {
     version: '2.0.0',
     date: '2026-12-14',
@@ -47,10 +55,10 @@ export const CHANGELOG = [
   {
     version: '1.0.0',
     date: '2026-05-05',
-    title: 'AI 食物识别',
+    title: '饮食录入优化',
     changes: [
-      { type: 'feature', text: '饮食记录支持拍照 AI 识别，自动填充食物与份量' },
-      { type: 'improvement', text: '识别结果支持按项勾选、调整份量后批量添加' },
+      { type: 'feature', text: '饮食记录支持快捷填充食物与份量' },
+      { type: 'improvement', text: '支持按项勾选、调整份量后批量添加' },
       { type: 'improvement', text: '部署流程强制 --no-cache 确保每次部署最新代码' }
     ]
   },
