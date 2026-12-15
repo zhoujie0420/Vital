@@ -104,9 +104,11 @@ vital-fitness/
 - 心情描述记录
 
 ### 数据统计
-- 首页仪表盘（深色活动环卡片：训练/热量/体重）
+- 首页仪表盘（Apple Fitness 三环活动卡片 + 30 天连续训练打卡 Streak 热力点阵）
+- 肌群有效容量与有效组分布（自动排除热身组，周/月/年切换）
+- 单动作重量 / 预估 1RM / 单次容量长期进步折线图（支持 30天/90天/1年/全部）
 - 训练次数柱状图（周/月/年切换）
-- 体重趋势条形图
+- 体重趋势折线图（含最新体重与周期涨跌）
 - 热量摄入柱状图 + 日均热量
 
 ### 饮食规划（开发中）
@@ -210,8 +212,9 @@ docker-compose up -d
 ### 统计
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| GET | /api/v1/dashboard | 首页仪表盘数据 |
-| GET | /api/v1/stats?period=week | 统计图表数据（week/month/year） |
+| GET | /api/v1/dashboard | 首页仪表盘数据（含 30 天 Streak 与活跃点阵） |
+| GET | /api/v1/stats?period=week | 统计图表数据（含肌群容量分布与已练动作，week/month/year） |
+| GET | /api/v1/stats/exercise-progress?exercise_id=1&period=quarter | 单动作重量与预估 1RM 进步曲线（month/quarter/year/all） |
 
 ## 设计系统
 

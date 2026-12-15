@@ -12,7 +12,158 @@
 			</text>
 		</view>
 
-		<!-- 训练统计 -->
+		<!-- 1. 肌群容量与有效组分布 -->
+		<view class="stat-card">
+			<view class="stat-header">
+				<view class="stat-header-left">
+					<view class="stat-dot dot-purple"></view>
+					<text class="stat-label">肌群容量分布</text>
+				</view>
+				<text class="stat-summary" v-if="muscleDistribution.length > 0">
+					{{ formatVol(stats.total_volume) }} · {{ stats.total_sets || 0 }} 组
+				</text>
+			</view>
+
+			<view v-if="muscleDistribution.length > 0">
+				<!-- 分段堆叠比例条 -->
+				<view class="stacked-bar">
+					<view
+						v-for="m in muscleDistribution"
+						:key="m.category"
+						class="stacked-seg"
+						:style="{ width: Math.max(m.percentage, 3) + '%', backgroundColor: muscleColor(m.category) }"
+					></view>
+				</view>
+
+				<!-- 各肌群明细 -->
+				<view class="muscle-list">
+					<view v-for="m in muscleDistribution" :key="m.category" class="muscle-row">
+						<view class="muscle-head">
+							<view class="muscle-name-wrap">
+								<view class="muscle-dot" :style="{ backgroundColor: muscleColor(m.category) }"></view>
+								<text class="muscle-name">{{ m.category }}</text>
+								<text class="muscle-sets tabular-nums">{{ m.sets }} 有效组</text>
+							</view>
+							<view class="muscle-val-wrap">
+								<text class="muscle-vol tabular-nums">{{ formatVol(m.volume) }}</text>
+								<text class="muscle-pct tabular-nums">{{ m.percentage }}%</text>
+							</view>
+						</view>
+						<view class="muscle-track">
+							<view
+								class="muscle-fill"
+								:style="{ width: Math.max(m.percentage, 4) + '%', backgroundColor: muscleColor(m.category) }"
+							></view>
+						</view>
+					</view>
+				</view>
+			</view>
+			<view v-else class="no-data">
+				<view class="no-data-icon">
+					<AppleIcon name="dumbbell" color="#8E8E93" :size="40" />
+				</view>
+				<text class="no-data-text">该周期暂无肌群容量数据</text>
+			</view>
+		</view>
+
+		<!-- 2. 单动作重量 / 预估 1RM 长期进步曲线 -->
+		<view class="stat-card">
+			<view class="stat-header">
+				<view class="stat-header-left">
+					<view class="stat-dot dot-blue"></view>
+					<text class="stat-label">动作进步曲线</text>
+				</view>
+				<view class="mini-range-tabs" v-if="trainedExercises.length > 0">
+					<text
+						v-for="r in progressRanges"
+						:key="r.key"
+						class="mini-range-item"
+						:class="{ active: progressPeriod === r.key }"
+						@tap="selectProgressPeriod(r.key)"
+					>
+						{{ r.label }}
+					</text>
+				</view>
+			</view>
+
+			<view v-if="trainedExercises.length > 0">
+				<!-- 已练动作横向切换 -->
+				<scroll-view class="exercise-chips-scroll" scroll-x :show-scrollbar="false">
+					<view class="exercise-chips">
+						<view
+							v-for="ex in trainedExercises"
+							:key="ex.exercise_id"
+							class="ex-chip"
+							:class="{ active: selectedExerciseId === ex.exercise_id }"
+							@tap="selectExercise(ex.exercise_id)"
+						>
+							<text class="ex-chip-name">{{ ex.name }}</text>
+							<text class="ex-chip-count tabular-nums">{{ ex.sessions }}</text>
+						</view>
+					</view>
+				</scroll-view>
+
+				<!-- 指标切换：预估 1RM / 最高重量 / 单次容量 -->
+				<view class="metric-tabs">
+					<text
+						v-for="mt in progressMetrics"
+						:key="mt.key"
+						class="metric-tab"
+						:class="{ active: progressMetric === mt.key }"
+						@tap="progressMetric = mt.key"
+					>
+						{{ mt.label }}
+					</text>
+				</view>
+
+				<!-- 关键指标卡片 -->
+				<view class="kpi-strip" v-if="progressPoints.length > 0">
+					<view class="kpi-box">
+						<text class="kpi-label">{{ progressMetric === 'volume' ? '最近容量' : (progressMetric === 'weight' ? '最近重量' : '当前 1RM') }}</text>
+						<text class="kpi-val tabular-nums">{{ currentMetricText }}</text>
+					</view>
+					<view class="kpi-box">
+						<text class="kpi-label">{{ progressMetric === 'volume' ? '单次峰值' : (progressMetric === 'weight' ? '历史最重' : '最高 1RM') }}</text>
+						<text class="kpi-val tabular-nums">{{ peakMetricText }}</text>
+					</view>
+					<view class="kpi-box">
+						<text class="kpi-label">区间变化</text>
+						<text class="kpi-val tabular-nums" :class="deltaClass">{{ deltaMetricText }}</text>
+					</view>
+				</view>
+
+				<!-- 折线图 -->
+				<view v-if="progressChartPoints.length > 0" class="line-chart-box">
+					<TrendLineChart
+						:points="progressChartPoints"
+						:color="progressChartColor"
+						:unit="'kg'"
+						:height="270"
+					/>
+				</view>
+				<view v-else class="no-data compact">
+					<text class="no-data-text">{{ progressLoading ? '加载曲线中...' : '该时间段暂无该动作记录' }}</text>
+				</view>
+
+				<!-- 最近节点明细 -->
+				<view v-if="recentProgressRows.length > 0" class="progress-log">
+					<view v-for="pt in recentProgressRows" :key="pt.date" class="progress-log-row">
+						<text class="pl-date tabular-nums">{{ formatDay(pt.date) }}</text>
+						<text class="pl-detail tabular-nums">{{ pt.max_weight }}kg × {{ pt.best_reps }} · {{ pt.sets }}组</text>
+						<text class="pl-rm tabular-nums">1RM {{ pt.estimated_1rm }}kg</text>
+					</view>
+				</view>
+			</view>
+
+			<view v-else class="no-data">
+				<view class="no-data-icon">
+					<AppleIcon name="chart" color="#8E8E93" :size="40" />
+				</view>
+				<text class="no-data-text">完成训练后自动生成动作 1RM 进步曲线</text>
+			</view>
+		</view>
+
+		<!-- 3. 训练次数 -->
 		<view class="stat-card">
 			<view class="stat-header">
 				<view class="stat-header-left">
@@ -40,25 +191,27 @@
 			</view>
 		</view>
 
-		<!-- 体重趋势 -->
+		<!-- 4. 体重趋势（折线图 + 最新体重与区间变化） -->
 		<view class="stat-card">
 			<view class="stat-header">
 				<view class="stat-header-left">
 					<view class="stat-dot dot-green"></view>
 					<text class="stat-label">体重趋势</text>
 				</view>
-				<text class="stat-summary" v-if="stats.weight_trend && stats.weight_trend.length > 0">
-					{{ stats.weight_trend[0].weight }} kg
-				</text>
-			</view>
-			<view v-if="stats.weight_trend && stats.weight_trend.length > 0" class="trend-area">
-				<view v-for="(w, i) in stats.weight_trend" :key="i" class="trend-row">
-					<text class="trend-day">{{ formatDay(w.day) }}</text>
-					<view class="trend-bar-track">
-						<view class="trend-bar-fill" :style="{ width: getBarWidth(w.weight) + '%' }"></view>
-					</view>
-					<text class="trend-val">{{ w.weight }}<text class="trend-unit">kg</text></text>
+				<view class="weight-summary-wrap" v-if="latestWeightVal !== null">
+					<text class="stat-summary tabular-nums">{{ latestWeightVal }} kg</text>
+					<text v-if="weightDeltaText" class="weight-delta tabular-nums" :class="weightDeltaClass">
+						{{ weightDeltaText }}
+					</text>
 				</view>
+			</view>
+			<view v-if="weightChartPoints.length > 0" class="line-chart-box">
+				<TrendLineChart
+					:points="weightChartPoints"
+					color="#34C759"
+					unit="kg"
+					:height="240"
+				/>
 			</view>
 			<view v-else class="no-data">
 				<view class="no-data-icon">
@@ -68,7 +221,7 @@
 			</view>
 		</view>
 
-		<!-- 饮食热量 -->
+		<!-- 5. 饮食热量 -->
 		<view class="stat-card">
 			<view class="stat-header">
 				<view class="stat-header-left">
@@ -80,7 +233,7 @@
 			<view v-if="stats.diet_stats && stats.diet_stats.length > 0" class="chart-area">
 				<view class="bar-chart">
 					<view v-for="(s, i) in stats.diet_stats" :key="i" class="bar-col">
-						<text class="bar-val" v-if="s.calories > 0">{{ s.calories }}</text>
+						<text class="bar-val" v-if="s.calories > 0">{{ Math.round(s.calories) }}</text>
 						<view class="bar-track">
 							<view class="bar-fill fill-orange" :style="{ height: getDietBarHeight(s.calories) }"></view>
 						</view>
@@ -99,12 +252,14 @@
 </template>
 
 <script>
-	import { getStats } from '../../api/stats'
+	import { getStats, getExerciseProgress } from '../../api/stats'
 	import { isLoggedIn as checkLoggedIn } from '../../utils/authGuard'
+	import { formatShortDate, formatVolume, getMuscleColor } from '../../utils/statsChart'
 	import AppleIcon from '../../components/AppleIcon.vue'
+	import TrendLineChart from '../../components/TrendLineChart.vue'
 
 	export default {
-		components: { AppleIcon },
+		components: { AppleIcon, TrendLineChart },
 		data() {
 			return {
 				stats: {},
@@ -113,7 +268,23 @@
 					{ key: 'week', label: '周' },
 					{ key: 'month', label: '月' },
 					{ key: 'year', label: '年' }
-				]
+				],
+				selectedExerciseId: 0,
+				progressPeriod: 'quarter',
+				progressRanges: [
+					{ key: 'month', label: '30天' },
+					{ key: 'quarter', label: '90天' },
+					{ key: 'year', label: '1年' },
+					{ key: 'all', label: '全部' }
+				],
+				progressMetric: '1rm',
+				progressMetrics: [
+					{ key: '1rm', label: '预估 1RM' },
+					{ key: 'weight', label: '最高重量' },
+					{ key: 'volume', label: '单次容量' }
+				],
+				progressData: null,
+				progressLoading: false
 			}
 		},
 		computed: {
@@ -131,6 +302,97 @@
 				const list = (this.stats.diet_stats || []).filter(i => i.calories > 0)
 				if (list.length === 0) return 0
 				return Math.round(list.reduce((s, i) => s + i.calories, 0) / list.length)
+			},
+			muscleDistribution() {
+				return this.stats.muscle_distribution || []
+			},
+			trainedExercises() {
+				return this.stats.trained_exercises || []
+			},
+			progressPoints() {
+				return this.progressData?.points || []
+			},
+			progressChartColor() {
+				if (this.progressMetric === 'weight') return '#FA114F'
+				if (this.progressMetric === 'volume') return '#AF52DE'
+				return '#007AFF'
+			},
+			progressChartPoints() {
+				return this.progressPoints.map(pt => ({
+					label: formatShortDate(pt.date),
+					value: this.progressMetric === 'weight'
+						? pt.max_weight
+						: (this.progressMetric === 'volume' ? pt.volume : pt.estimated_1rm)
+				}))
+			},
+			recentProgressRows() {
+				return [...this.progressPoints].reverse().slice(0, 5)
+			},
+			currentMetricText() {
+				const pts = this.progressPoints
+				if (pts.length === 0) return '--'
+				const last = pts[pts.length - 1]
+				if (this.progressMetric === 'volume') return formatVolume(last.volume)
+				if (this.progressMetric === 'weight') return `${last.max_weight} kg`
+				return `${last.estimated_1rm} kg`
+			},
+			peakMetricText() {
+				const pts = this.progressPoints
+				if (pts.length === 0) return '--'
+				if (this.progressMetric === 'volume') {
+					const maxV = Math.max(...pts.map(p => Number(p.volume || 0)))
+					return formatVolume(maxV)
+				}
+				if (this.progressMetric === 'weight') return `${this.progressData?.best_weight || 0} kg`
+				return `${this.progressData?.best_1rm || 0} kg`
+			},
+			deltaValue() {
+				const pts = this.progressPoints
+				if (pts.length < 2) return 0
+				if (this.progressMetric === 'volume') {
+					return Math.round((pts[pts.length - 1].volume - pts[0].volume) * 10) / 10
+				}
+				if (this.progressMetric === 'weight') return Number(this.progressData?.delta_weight || 0)
+				return Number(this.progressData?.delta_1rm || 0)
+			},
+			deltaMetricText() {
+				if (this.progressPoints.length < 2) return '持平'
+				const d = this.deltaValue
+				if (d === 0) return '0 kg'
+				const sign = d > 0 ? '+' : ''
+				if (this.progressMetric === 'volume') return `${sign}${Math.round(d)} kg`
+				return `${sign}${d} kg`
+			},
+			deltaClass() {
+				if (this.progressPoints.length < 2 || this.deltaValue === 0) return ''
+				return this.deltaValue > 0 ? 'delta-up' : 'delta-down'
+			},
+			weightChartPoints() {
+				return (this.stats.weight_trend || []).map(w => ({
+					label: formatShortDate(w.day),
+					value: Number(w.weight)
+				}))
+			},
+			latestWeightVal() {
+				const list = this.stats.weight_trend || []
+				if (list.length === 0) return null
+				return list[list.length - 1].weight
+			},
+			weightDeltaValue() {
+				const list = this.stats.weight_trend || []
+				if (list.length < 2) return 0
+				return Math.round((Number(list[list.length - 1].weight) - Number(list[0].weight)) * 10) / 10
+			},
+			weightDeltaText() {
+				const list = this.stats.weight_trend || []
+				if (list.length < 2) return ''
+				const d = this.weightDeltaValue
+				if (d === 0) return '持平'
+				return `${d > 0 ? '+' : ''}${d} kg`
+			},
+			weightDeltaClass() {
+				if (this.weightDeltaValue === 0) return ''
+				return this.weightDeltaValue < 0 ? 'delta-up' : 'delta-neutral'
 			}
 		},
 		onShow() { this.load() },
@@ -139,22 +401,58 @@
 		},
 		methods: {
 			async load() {
-				if (!checkLoggedIn()) { this.stats = {}; return }
+				if (!checkLoggedIn()) {
+					this.stats = {}
+					this.progressData = null
+					this.selectedExerciseId = 0
+					return
+				}
 				try {
 					const res = await getStats(this.currentPeriod)
 					this.stats = res.data || {}
+					const exercises = this.stats.trained_exercises || []
+					if (exercises.length > 0) {
+						const exists = exercises.some(e => e.exercise_id === this.selectedExerciseId)
+						if (!exists) {
+							this.selectedExerciseId = exercises[0].exercise_id
+						}
+						await this.loadExerciseProgress()
+					} else {
+						this.selectedExerciseId = 0
+						this.progressData = null
+					}
 				} catch (e) {}
 			},
-			formatDay(d) {
-				if (!d) return ''
-				const date = new Date(d)
-				return (date.getMonth()+1) + '/' + date.getDate()
+			async selectExercise(exerciseId) {
+				if (this.selectedExerciseId === exerciseId) return
+				this.selectedExerciseId = exerciseId
+				await this.loadExerciseProgress()
 			},
-			getBarWidth(weight) {
-				const weights = (this.stats.weight_trend || []).map(w => w.weight)
-				const min = Math.min(...weights) - 2
-				const max = Math.max(...weights) + 2
-				return ((weight - min) / (max - min)) * 100
+			async selectProgressPeriod(period) {
+				if (this.progressPeriod === period) return
+				this.progressPeriod = period
+				await this.loadExerciseProgress()
+			},
+			async loadExerciseProgress() {
+				if (!this.selectedExerciseId || !checkLoggedIn()) return
+				this.progressLoading = true
+				try {
+					const res = await getExerciseProgress(this.selectedExerciseId, this.progressPeriod)
+					this.progressData = res.data || null
+				} catch (e) {
+					this.progressData = null
+				} finally {
+					this.progressLoading = false
+				}
+			},
+			formatDay(d) {
+				return formatShortDate(d)
+			},
+			formatVol(v) {
+				return formatVolume(v)
+			},
+			muscleColor(cat) {
+				return getMuscleColor(cat)
 			},
 			getWorkoutBarHeight(count) {
 				const max = Math.max(...(this.stats.workout_stats || []).map(s => s.count), 1)
@@ -200,6 +498,7 @@
 		justify-content: space-between;
 		align-items: center;
 		margin-bottom: $spacing-lg;
+		gap: $spacing-sm;
 
 		.stat-header-left {
 			display: flex;
@@ -211,10 +510,13 @@
 			width: 14rpx;
 			height: 14rpx;
 			border-radius: 50%;
+			flex-shrink: 0;
 		}
 		.dot-red { background: $color-red; }
 		.dot-green { background: $color-green; }
 		.dot-orange { background: $color-accent; }
+		.dot-blue { background: #007AFF; }
+		.dot-purple { background: #AF52DE; }
 
 		.stat-label {
 			font-size: $font-headline;
@@ -224,16 +526,258 @@
 		}
 		.stat-summary {
 			font-size: $font-caption1;
-			color: $color-label-quaternary;
+			color: $color-label-tertiary;
 			font-weight: 500;
 			font-variant-numeric: tabular-nums;
 		}
 	}
 }
 
+// --- Muscle Distribution ---
+.stacked-bar {
+	display: flex;
+	height: 20rpx;
+	border-radius: 10rpx;
+	overflow: hidden;
+	gap: 4rpx;
+	margin-bottom: $spacing-lg;
+	background: $color-fill;
+
+	.stacked-seg {
+		height: 100%;
+		border-radius: 6rpx;
+	}
+}
+
+.muscle-list {
+	display: flex;
+	flex-direction: column;
+	gap: $spacing-md;
+}
+
+.muscle-row {
+	.muscle-head {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		margin-bottom: 8rpx;
+	}
+	.muscle-name-wrap {
+		display: flex;
+		align-items: center;
+		gap: 10rpx;
+	}
+	.muscle-dot {
+		width: 12rpx;
+		height: 12rpx;
+		border-radius: 50%;
+	}
+	.muscle-name {
+		font-size: $font-subhead;
+		font-weight: 600;
+		color: $color-label;
+	}
+	.muscle-sets {
+		font-size: $font-caption2;
+		color: $color-label-quaternary;
+	}
+	.muscle-val-wrap {
+		display: flex;
+		align-items: baseline;
+		gap: 12rpx;
+	}
+	.muscle-vol {
+		font-size: $font-footnote;
+		font-weight: 600;
+		color: $color-label;
+	}
+	.muscle-pct {
+		font-size: $font-caption2;
+		color: $color-label-tertiary;
+		min-width: 68rpx;
+		text-align: right;
+	}
+	.muscle-track {
+		height: 12rpx;
+		background: $color-fill;
+		border-radius: 6rpx;
+		overflow: hidden;
+	}
+	.muscle-fill {
+		height: 100%;
+		border-radius: 6rpx;
+		transition: width 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+	}
+}
+
+// --- Exercise 1RM Progression ---
+.mini-range-tabs {
+	display: flex;
+	align-items: center;
+	gap: 8rpx;
+	background: $color-fill;
+	padding: 4rpx;
+	border-radius: 14rpx;
+
+	.mini-range-item {
+		font-size: 22rpx;
+		color: $color-label-tertiary;
+		padding: 6rpx 12rpx;
+		border-radius: 10rpx;
+		font-weight: 500;
+
+		&.active {
+			background: $color-bg-elevated;
+			color: $color-label;
+			font-weight: 600;
+			box-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.06);
+		}
+	}
+}
+
+.exercise-chips-scroll {
+	width: 100%;
+	white-space: nowrap;
+	margin-bottom: $spacing-md;
+}
+
+.exercise-chips {
+	display: inline-flex;
+	gap: 12rpx;
+	padding-bottom: 4rpx;
+}
+
+.ex-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 8rpx;
+	padding: 10rpx 20rpx;
+	border-radius: 999rpx;
+	background: $color-fill;
+	transition: background 0.18s $ease-apple;
+
+	.ex-chip-name {
+		font-size: $font-footnote;
+		font-weight: 500;
+		color: $color-label-secondary;
+	}
+	.ex-chip-count {
+		font-size: 20rpx;
+		color: $color-label-quaternary;
+	}
+
+	&.active {
+		background: #007AFF;
+		.ex-chip-name { color: #FFFFFF; font-weight: 600; }
+		.ex-chip-count { color: rgba(255, 255, 255, 0.8); }
+	}
+}
+
+.metric-tabs {
+	display: flex;
+	gap: 12rpx;
+	margin-bottom: $spacing-md;
+
+	.metric-tab {
+		font-size: $font-caption1;
+		color: $color-label-tertiary;
+		padding: 8rpx 18rpx;
+		border-radius: 14rpx;
+		background: $color-fill;
+		font-weight: 500;
+
+		&.active {
+			background: rgba(0, 122, 255, 0.14);
+			color: #007AFF;
+			font-weight: 600;
+		}
+	}
+}
+
+.kpi-strip {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 12rpx;
+	margin-bottom: $spacing-md;
+}
+
+.kpi-box {
+	background: $color-fill;
+	border-radius: 18rpx;
+	padding: 16rpx 14rpx;
+	display: flex;
+	flex-direction: column;
+	gap: 6rpx;
+
+	.kpi-label {
+		font-size: 22rpx;
+		color: $color-label-tertiary;
+	}
+	.kpi-val {
+		font-size: $font-subhead;
+		font-weight: 700;
+		color: $color-label;
+	}
+}
+
+.delta-up { color: $color-green !important; }
+.delta-down { color: $color-red !important; }
+.delta-neutral { color: $color-accent !important; }
+
+.line-chart-box {
+	margin-top: 8rpx;
+}
+
+.progress-log {
+	margin-top: $spacing-md;
+	padding-top: $spacing-md;
+	border-top: 1rpx solid $color-separator;
+	display: flex;
+	flex-direction: column;
+	gap: 12rpx;
+}
+
+.progress-log-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	font-size: $font-caption1;
+
+	.pl-date {
+		color: $color-label-tertiary;
+		width: 84rpx;
+	}
+	.pl-detail {
+		flex: 1;
+		color: $color-label-secondary;
+	}
+	.pl-rm {
+		color: #007AFF;
+		font-weight: 600;
+	}
+}
+
+.weight-summary-wrap {
+	display: flex;
+	align-items: center;
+	gap: 10rpx;
+
+	.weight-delta {
+		font-size: 22rpx;
+		font-weight: 600;
+		padding: 4rpx 10rpx;
+		border-radius: 10rpx;
+		background: $color-fill;
+	}
+}
+
 .no-data {
 	padding: $spacing-2xl 0;
 	text-align: center;
+
+	&.compact {
+		padding: $spacing-lg 0;
+	}
 
 	.no-data-icon {
 		width: 72rpx;
@@ -244,11 +788,6 @@
 		align-items: center;
 		justify-content: center;
 		margin: 0 auto $spacing-sm;
-	}
-	.no-data-letter {
-		font-size: $font-headline;
-		font-weight: 700;
-		color: $color-label-quaternary;
 	}
 	.no-data-text {
 		font-size: $font-subhead;
@@ -309,59 +848,6 @@
 			color: $color-label-quaternary;
 			margin-top: $spacing-sm;
 			font-weight: 500;
-		}
-	}
-}
-
-// --- Trend List ---
-.trend-area {
-	padding-top: $spacing-xs;
-}
-
-.trend-row {
-	display: flex;
-	align-items: center;
-	margin-bottom: $spacing-md;
-
-	&:last-child { margin-bottom: 0; }
-
-	.trend-day {
-		width: 80rpx;
-		font-size: $font-caption1;
-		color: $color-label-quaternary;
-		font-weight: 500;
-		font-variant-numeric: tabular-nums;
-	}
-
-	.trend-bar-track {
-		flex: 1;
-		height: 20rpx;
-		background: $color-fill;
-		border-radius: 10rpx;
-		margin: 0 $spacing-md;
-		overflow: hidden;
-
-		.trend-bar-fill {
-			height: 100%;
-			background: linear-gradient(90deg, $color-green, $color-mint);
-			border-radius: 10rpx;
-			min-width: 8rpx;
-			transition: width 0.5s cubic-bezier(0.16, 1, 0.3, 1);
-		}
-	}
-
-	.trend-val {
-		width: 120rpx;
-		text-align: right;
-		font-size: $font-subhead;
-		font-weight: 600;
-		color: $color-label;
-		font-variant-numeric: tabular-nums;
-
-		.trend-unit {
-			font-size: $font-caption1;
-			color: $color-label-quaternary;
-			font-weight: 400;
 		}
 	}
 }

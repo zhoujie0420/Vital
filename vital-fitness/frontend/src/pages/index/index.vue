@@ -25,6 +25,15 @@
 			@tap-weight="goTo('/pages/weight/add')"
 		/>
 
+		<!-- 30 天连续训练打卡与活跃热力点阵 -->
+		<StreakCard
+			:current-streak="Number(dashboard.current_streak || 0)"
+			:longest-streak="Number(dashboard.longest_streak || 0)"
+			:active-days-30="Number(dashboard.active_days_30 || 0)"
+			:recent-30-days="dashboard.recent_30_days || []"
+			@tap-card="goTo('/pages/workout/list')"
+		/>
+
 		<!-- 今日饮食规划 -->
 		<view class="section" v-if="dietPlanStore.activePlan">
 			<view class="section-header">
@@ -165,6 +174,7 @@
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
 	import AppleIcon from '../../components/AppleIcon.vue'
 	import ActivityRings from '../../components/ActivityRings.vue'
+	import StreakCard from '../../components/StreakCard.vue'
 
 	const userStore = useUserStore()
 	const dietPlanStore = useDietPlanStore()

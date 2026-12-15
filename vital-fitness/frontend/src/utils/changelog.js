@@ -6,9 +6,20 @@
  * type 取值：feature(新增) / improvement(优化) / fix(修复) / security(安全)
  */
 
-export const CURRENT_VERSION = '2.2.0'
+export const CURRENT_VERSION = '2.3.0'
 
 export const CHANGELOG = [
+  {
+    version: '2.3.0',
+    date: '2026-12-15',
+    title: '力量进步曲线、肌群容量分布与 30 天连续打卡',
+    changes: [
+      { type: 'feature', text: '统计页新增「单动作进步曲线」，支持在已练动作间切换并按 30天/90天/1年/全部查看预估 1RM、最高重量与单次容量折线图及区间变化' },
+      { type: 'feature', text: '统计页新增「肌群容量分布」，自动排除热身组后按胸/背/腿/肩/手臂/核心统计有效训练容量、有效组数与堆叠占比' },
+      { type: 'feature', text: '首页摘要新增「30 天连续训练打卡（Streak）」卡片，展示当前连胜天数、历史最长连胜与近 30 天活跃热力点阵' },
+      { type: 'improvement', text: '体重趋势升级为平滑折线图并修复最新体重汇总取值问题，同时补充周期涨跌差值提示' }
+    ]
+  },
   {
     version: '2.2.0',
     date: '2026-12-14',

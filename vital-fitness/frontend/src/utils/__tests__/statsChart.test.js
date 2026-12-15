@@ -1,0 +1,68 @@
+import { describe, it, expect } from 'vitest'
+import {
+  buildLineChartSvg,
+  formatShortDate,
+  formatVolume,
+  getMuscleColor,
+  getStreakLevel,
+  buildFallback30Days
+} from '../statsChart'
+
+describe('statsChart utilities', () => {
+  it('formats YYYY-MM-DD safely without timezone drift', () => {
+    expect(formatShortDate('2026-12-01')).toBe('12/1')
+    expect(formatShortDate('2026-01-09T00:00:00Z')).toBe('1/9')
+    expect(formatShortDate('')).toBe('')
+  })
+
+  it('formats volume values cleanly', () => {
+    expect(formatVolume(0)).toBe('0 kg')
+    expect(formatVolume(860.4)).toBe('860 kg')
+    expect(formatVolume(12450)).toBe('12.5k kg')
+  })
+
+  it('maps muscle categories and streak levels', () => {
+    expect(getMuscleColor('胸')).toBe('#FA114F')
+    expect(getMuscleColor('未知')).toBe('#8E8E93')
+    expect(getStreakLevel(0)).toBe(0)
+    expect(getStreakLevel(1)).toBe(1)
+    expect(getStreakLevel(2)).toBe(2)
+    expect(getStreakLevel(5)).toBe(3)
+  })
+
+  it('builds 30 fallback days in ascending order ending on given date', () => {
+    const days = buildFallback30Days(new Date(2026, 11, 15))
+    expect(days).toHaveLength(30)
+    expect(days[0].date).toBe('2026-11-16')
+    expect(days[29].date).toBe('2026-12-15')
+    expect(days.every(d => d.active === false && d.workouts === 0)).toBe(true)
+  })
+
+  it('renders valid SVG data URI for empty, single, constant, and multi-point series', () => {
+    expect(buildLineChartSvg([])).toBe('')
+
+    const single = buildLineChartSvg([{ label: '12/1', value: 80 }], { unit: 'kg' })
+    expect(single.startsWith('data:image/svg+xml;utf8,')).toBe(true)
+    const singleSvg = decodeURIComponent(single.replace('data:image/svg+xml;utf8,', ''))
+    expect(singleSvg).toContain('80 kg')
+    expect(singleSvg).toContain('<circle')
+
+    const flat = buildLineChartSvg([
+      { label: '12/1', value: 70 },
+      { label: '12/5', value: 70 }
+    ])
+    const flatSvg = decodeURIComponent(flat.replace('data:image/svg+xml;utf8,', ''))
+    expect(flatSvg).not.toContain('NaN')
+    expect(flatSvg).toContain('<path')
+
+    const series = buildLineChartSvg([
+      { label: '11/20', value: 80 },
+      { label: '12/1', value: 93.3 },
+      { label: '12/10', value: 101.3 }
+    ], { color: '#007AFF', unit: 'kg' })
+    const seriesSvg = decodeURIComponent(series.replace('data:image/svg+xml;utf8,', ''))
+    expect(seriesSvg).not.toContain('NaN')
+    expect(seriesSvg).toContain('#007AFF')
+    expect(seriesSvg).toContain('101.3 kg')
+  })
+})

@@ -1,0 +1,60 @@
+package model
+
+// StreakDayItem 30 天连续打卡日历单日项
+type StreakDayItem struct {
+	Date     string `json:"date"`     // YYYY-MM-DD
+	Workouts int    `json:"workouts"` // 当日训练记录数
+	Active   bool   `json:"active"`   // 当日是否有训练
+}
+
+// StreakSummary 连续打卡汇总
+type StreakSummary struct {
+	CurrentStreak int             `json:"current_streak"` // 当前连续训练天数
+	LongestStreak int             `json:"longest_streak"` // 历史最长连续训练天数
+	ActiveDays30  int             `json:"active_days_30"` // 近 30 天活跃训练天数
+	Recent30Days  []StreakDayItem `json:"recent_30_days"` // 近 30 天逐日状态（按日期升序）
+}
+
+// MuscleVolumeStat 肌群容量与有效组分布项
+type MuscleVolumeStat struct {
+	Category   string  `json:"category"`   // 肌群分类（胸/背/腿/肩/手臂/核心/其他）
+	Volume     float64 `json:"volume"`     // 有效总容量(kg)
+	Sets       int     `json:"sets"`       // 有效组数（排除热身组）
+	Sessions   int     `json:"sessions"`   // 记录条数
+	Percentage float64 `json:"percentage"` // 占比(%)
+}
+
+// TrainedExerciseOption 用户练过的动作选项（用于统计页切换动作进步曲线）
+type TrainedExerciseOption struct {
+	ExerciseID   uint    `json:"exercise_id"`
+	Name         string  `json:"name"`
+	Category     string  `json:"category"`
+	Sessions     int     `json:"sessions"`
+	MaxWeight    float64 `json:"max_weight"`
+	Estimated1RM float64 `json:"estimated_1rm"`
+}
+
+// ExerciseProgressPoint 单动作单日进步节点
+type ExerciseProgressPoint struct {
+	Date         string  `json:"date"` // YYYY-MM-DD
+	MaxWeight    float64 `json:"max_weight"`
+	Estimated1RM float64 `json:"estimated_1rm"`
+	Volume       float64 `json:"volume"`
+	Sets         int     `json:"sets"`
+	BestReps     int     `json:"best_reps"`
+}
+
+// ExerciseProgressResponse 单动作重量与预估 1RM 进步曲线响应
+type ExerciseProgressResponse struct {
+	ExerciseID    uint                    `json:"exercise_id"`
+	ExerciseName  string                  `json:"exercise_name"`
+	Category      string                  `json:"category"`
+	Period        string                  `json:"period"`
+	Current1RM    float64                 `json:"current_1rm"`
+	Best1RM       float64                 `json:"best_1rm"`
+	BestWeight    float64                 `json:"best_weight"`
+	Delta1RM      float64                 `json:"delta_1rm"`
+	DeltaWeight   float64                 `json:"delta_weight"`
+	TotalSessions int                     `json:"total_sessions"`
+	Points        []ExerciseProgressPoint `json:"points"`
+}

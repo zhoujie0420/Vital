@@ -72,6 +72,7 @@ func SetupRouter(mode string, wxCfg config.WeChat, dsCfg config.DashScope) *gin.
 			// 统计接口
 			authorized.GET("/dashboard", statsHandler.GetDashboard)
 			authorized.GET("/stats", statsHandler.GetStats)
+			authorized.GET("/stats/exercise-progress", statsHandler.GetExerciseProgress)
 
 			// 健身记录接口
 			workouts := authorized.Group("/workouts")
