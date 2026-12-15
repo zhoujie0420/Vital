@@ -100,20 +100,16 @@ vital-fitness/
 - 支持拍照或相册上传食物图片，调用 DashScope `qwen-vl-plus` 自动识别食物名称、份量与营养成分
 - 低置信度项标记“结果仅供参考”，支持按项勾选与克数调整后批量写入饮食记录
 
-### 体重管理
-- 大号数字输入 + BMI 自动计算
-- 体重趋势列表（涨跌标识）
+### 体重与身体测量
+- 大号数字输入 + BMI 自动计算 + 目标体重趋势参考线
+- 支持体脂率、腰围、胸围、臂围、臀围、大腿围记录与最新快照对比
 - 创建 / 列表 / 删除 + 分页加载 + 下拉刷新
 
-### 心情日记（路由暂停，代码已实现）
-- 心情评分（1-10 分）+ 标签多选
-- 心情描述记录
-
 ### 数据统计
-- 首页仪表盘（深色活动环卡片：训练/热量/体重）
-- 训练次数柱状图
-- 体重趋势条形图
-- 热量摄入柱状图
+- 首页仪表盘（Apple Fitness 三环活动卡片 + 30 天连续训练打卡 Streak 热力点阵）
+- 肌群有效容量与有效组分布（自动排除热身组）
+- 单动作重量 / 预估 1RM / 单次容量长期进步折线图（30天/90天/1年/全部）
+- 体重与身体围度趋势折线图（含目标参考虚线）、训练次数与热量摄入柱状图
 - 支持周/月/年时间段切换
 
 ## 快速开始
@@ -230,17 +226,12 @@ curl -sSL https://raw.githubusercontent.com/zhoujie0420/Vital/main/vital-fitness
 | GET | /api/v1/weights/ | 获取体重列表 |
 | DELETE | /api/v1/weights/:id | 删除体重记录 |
 
-### 心情（路由暂停）
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| POST | /api/v1/moods/ | 创建心情记录 |
-| GET | /api/v1/moods/ | 获取心情列表 |
-
 ### 统计
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| GET | /api/v1/dashboard | 首页仪表盘数据 |
-| GET | /api/v1/stats?period=week | 统计数据（week/month/year） |
+| GET | /api/v1/dashboard | 首页仪表盘数据（含 30 天 Streak 与活跃点阵） |
+| GET | /api/v1/stats?period=week | 统计数据（含肌群容量、目标体重与围度趋势，week/month/year） |
+| GET | /api/v1/stats/exercise-progress?exercise_id=1&period=quarter | 单动作重量与预估 1RM 进步曲线 |
 
 ## 设计系统
 

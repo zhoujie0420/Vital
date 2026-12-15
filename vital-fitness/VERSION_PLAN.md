@@ -1,11 +1,12 @@
 # Vital Fitness 版本规划
 
-## 当前进度（v2.4.0）
+## 当前进度（v2.4.1）
 
 ### ✅ 已完成
 
 **基础设施、安全与 CI/CD**
-- ✅ 数据库设计（10 张表：`users`, `exercises`, `workouts`, `workout_templates`, `weight_records`, `mood_records`, `diet_records`, `diet_plans`, `foods`, `water_records`）
+- ✅ 数据库设计（9 张表：`users`, `exercises`, `workouts`, `workout_templates`, `weight_records`, `diet_records`, `diet_plans`, `foods`, `water_records`；已清理闲置 `mood_records` 模块）
+- ✅ Swagger 2.0 接口文档同步（`backend/docs/swagger.json` + `/swagger/index.html`）及与 Gin 路由一致性自动化单测
 - ✅ Docker Compose 编排（MySQL 仅绑定 `127.0.0.1` + API + Web），敏感配置统一通过 `.env` / GitHub Secrets 注入（提供 `.env.example`）
 - ✅ GitHub Actions 自动测试、服务器增量构建部署 + GHCR 镜像归档
 - ✅ 宿主机 Nginx + Let's Encrypt HTTPS 自动续期（`https://api.bodysynclab.fun/`）
@@ -52,4 +53,4 @@
 
 ### 📋 后续可选迭代（v2.5+）
 
-- ⏳ 心情模块决定重新启用或彻底清理，Swagger 文档同步更新
+- ⏳ 按需探索新方向（如训练计划周课表提醒、个人数据 CSV/JSON 一键导出、体成分趋势报告）

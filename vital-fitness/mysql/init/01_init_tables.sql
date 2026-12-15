@@ -79,28 +79,6 @@ CREATE TABLE IF NOT EXISTS workouts (
     FOREIGN KEY (exercise_id) REFERENCES exercises(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 心情记录表
-CREATE TABLE IF NOT EXISTS mood_records (
-    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    deleted_at TIMESTAMP NULL,
-
-    user_id BIGINT UNSIGNED NOT NULL,
-    record_date DATE NOT NULL,
-    mood_score TINYINT NOT NULL COMMENT '心情分数(1-10)',
-    mood_tags VARCHAR(255),
-    description TEXT,
-
-    INDEX idx_user_id (user_id),
-    INDEX idx_record_date (record_date),
-    INDEX idx_mood_score (mood_score),
-    INDEX idx_deleted_at (deleted_at),
-
-    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-    CONSTRAINT chk_mood_score CHECK (mood_score >= 1 AND mood_score <= 10)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
 -- 体重记录表
 CREATE TABLE IF NOT EXISTS weight_records (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,

@@ -12,19 +12,22 @@ import (
 )
 
 // @title Vital Fitness API
-// @version 1.0
-// @description Vital Fitness身体状态记录系统API
-// @termsOfService https://example.com/terms/
+// @version 2.4.1
+// @description Vital Fitness 身体状态与训练记录系统 API
+// @termsOfService https://api.bodysynclab.fun/
 
-// @contact.name API Support
-// @contact.url https://example.com/support
-// @contact.email support@example.com
+// @contact.name Vital Fitness Support
+// @contact.url https://api.bodysynclab.fun/
+// @contact.email support@bodysynclab.fun
 
 // @license.name MIT
 // @license.url https://opensource.org/licenses/MIT
 
-// @host localhost:8080
+// @host api.bodysynclab.fun
 // @BasePath /api/v1
+// @securityDefinitions.apikey BearerAuth
+// @in header
+// @name Authorization
 
 func main() {
 	// 初始化配置
@@ -47,7 +50,6 @@ func main() {
 		&model.Exercise{},
 		&model.Workout{},
 		&model.WeightRecord{},
-		&model.MoodRecord{},
 		&model.DietRecord{},
 		&model.DietPlan{},
 		&model.Food{},

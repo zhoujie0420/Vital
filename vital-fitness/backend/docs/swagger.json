@@ -1,0 +1,515 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "title": "Vital Fitness API",
+    "description": "Vital Fitness 身体状态与健身训练全栈系统 REST API（支持微信小程序与 Web 端）",
+    "version": "2.4.1",
+    "contact": {
+      "name": "Vital Fitness Support",
+      "url": "https://api.bodysynclab.fun/"
+    },
+    "license": {
+      "name": "MIT",
+      "url": "https://opensource.org/licenses/MIT"
+    }
+  },
+  "basePath": "/api/v1",
+  "schemes": ["https", "http"],
+  "consumes": ["application/json"],
+  "produces": ["application/json"],
+  "securityDefinitions": {
+    "BearerAuth": {
+      "type": "apiKey",
+      "name": "Authorization",
+      "in": "header",
+      "description": "JWT Bearer Token，格式：Bearer <token>"
+    }
+  },
+  "tags": [
+    { "name": "Auth", "description": "注册、登录、微信小程序一键登录与登出" },
+    { "name": "Users", "description": "个人资料与跨端账号绑定" },
+    { "name": "Stats", "description": "首页仪表盘、30 天 Streak、统计与单动作 1RM 进步曲线" },
+    { "name": "Workouts", "description": "实时训练会话、单条训练记录与动作历史 PR" },
+    { "name": "WorkoutTemplates", "description": "云端自定义训练分化模板" },
+    { "name": "Exercises", "description": "标准与自定义训练动作库" },
+    { "name": "Weights", "description": "体重、BMI、体脂率与身体围度追踪" },
+    { "name": "Diets", "description": "每日饮食记录 CRUD" },
+    { "name": "DietPlans", "description": "饮食规划方案云端同步与激活管理" },
+    { "name": "Water", "description": "每日饮水打卡" },
+    { "name": "Foods", "description": "食物库查询、创建与 AI 拍照识别" }
+  ],
+  "paths": {
+    "/auth/register": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Web 端注册账号",
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "required": ["username", "password"],
+              "properties": {
+                "username": { "type": "string" },
+                "email": { "type": "string" },
+                "password": { "type": "string" },
+                "nickname": { "type": "string" }
+              }
+            }
+          }
+        ],
+        "responses": { "200": { "description": "注册成功并返回 JWT Token" } }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Web 端用户名或邮箱登录",
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "required": ["username", "password"],
+              "properties": {
+                "username": { "type": "string" },
+                "password": { "type": "string" }
+              }
+            }
+          }
+        ],
+        "responses": { "200": { "description": "登录成功并返回 JWT Token" } }
+      }
+    },
+    "/auth/wx-login": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "微信小程序 code2session 一键登录",
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "required": ["code"],
+              "properties": {
+                "code": { "type": "string" },
+                "nickname": { "type": "string" },
+                "avatar_url": { "type": "string" }
+              }
+            }
+          }
+        ],
+        "responses": { "200": { "description": "登录成功并返回 JWT Token" } }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "退出登录",
+        "responses": { "200": { "description": "登出成功" } }
+      }
+    },
+    "/users/profile": {
+      "get": {
+        "tags": ["Users"],
+        "summary": "获取当前用户资料",
+        "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "description": "用户资料" } }
+      },
+      "put": {
+        "tags": ["Users"],
+        "summary": "更新用户资料（支持身高、体重、目标体重等白名单字段）",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "nickname": { "type": "string" },
+                "gender": { "type": "integer" },
+                "height": { "type": "number" },
+                "weight": { "type": "number" },
+                "target_weight": { "type": "number" }
+              }
+            }
+          }
+        ],
+        "responses": { "200": { "description": "更新成功" } }
+      }
+    },
+    "/users/bind-account": {
+      "post": {
+        "tags": ["Users"],
+        "summary": "微信用户绑定 Web 端登录账号",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "required": ["username", "password"],
+              "properties": {
+                "username": { "type": "string" },
+                "email": { "type": "string" },
+                "password": { "type": "string" }
+              }
+            }
+          }
+        ],
+        "responses": { "200": { "description": "绑定成功" } }
+      }
+    },
+    "/dashboard": {
+      "get": {
+        "tags": ["Stats"],
+        "summary": "首页仪表盘汇总（含 30 天连续打卡 Streak 与活跃点阵）",
+        "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "description": "仪表盘数据" } }
+      }
+    },
+    "/stats": {
+      "get": {
+        "tags": ["Stats"],
+        "summary": "周期统计数据（训练次数、肌群有效容量分布、体重与目标线、身体围度趋势、饮食热量）",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "type": "string",
+            "enum": ["week", "month", "year"],
+            "default": "week"
+          }
+        ],
+        "responses": { "200": { "description": "周期统计数据" } }
+      }
+    },
+    "/stats/exercise-progress": {
+      "get": {
+        "tags": ["Stats"],
+        "summary": "单动作重量、预估 1RM 与单次容量长期进步曲线",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "exercise_id", "in": "query", "type": "integer", "required": true },
+          {
+            "name": "period",
+            "in": "query",
+            "type": "string",
+            "enum": ["month", "quarter", "year", "all"],
+            "default": "quarter"
+          }
+        ],
+        "responses": { "200": { "description": "按天聚合的动作进步曲线" } }
+      }
+    },
+    "/workouts/": {
+      "get": {
+        "tags": ["Workouts"],
+        "summary": "分页获取训练记录列表",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "category", "in": "query", "type": "string" },
+          { "name": "page", "in": "query", "type": "integer", "default": 1 },
+          { "name": "page_size", "in": "query", "type": "integer", "default": 20 }
+        ],
+        "responses": { "200": { "description": "训练记录列表" } }
+      },
+      "post": {
+        "tags": ["Workouts"],
+        "summary": "创建单条训练记录（支持逐组明细与组类型 normal/warmup/dropset/failure）",
+        "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "description": "创建成功" } }
+      }
+    },
+    "/workouts/session": {
+      "post": {
+        "tags": ["Workouts"],
+        "summary": "提交完整训练会话（多动作串联、训练时长、自动计算有效容量与新 PR）",
+        "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "description": "返回训练战报汇总" } }
+      }
+    },
+    "/workouts/history": {
+      "get": {
+        "tags": ["Workouts"],
+        "summary": "查询指定动作的历史上次组数据与个人最佳 PR",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "exercise_id", "in": "query", "type": "integer", "required": true }
+        ],
+        "responses": { "200": { "description": "动作历史与 PR 摘要" } }
+      }
+    },
+    "/workouts/{id}": {
+      "get": {
+        "tags": ["Workouts"],
+        "summary": "获取单条训练记录详情",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "type": "integer", "required": true }],
+        "responses": { "200": { "description": "训练记录详情" } }
+      },
+      "put": {
+        "tags": ["Workouts"],
+        "summary": "更新训练记录",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "type": "integer", "required": true }],
+        "responses": { "200": { "description": "更新成功" } }
+      },
+      "delete": {
+        "tags": ["Workouts"],
+        "summary": "删除训练记录",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "type": "integer", "required": true }],
+        "responses": { "200": { "description": "删除成功" } }
+      }
+    },
+    "/workout-templates/": {
+      "get": {
+        "tags": ["WorkoutTemplates"],
+        "summary": "获取当前用户的自定义训练模板列表",
+        "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "description": "训练模板列表" } }
+      },
+      "post": {
+        "tags": ["WorkoutTemplates"],
+        "summary": "创建自定义训练模板",
+        "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "description": "模板保存成功" } }
+      }
+    },
+    "/workout-templates/{id}": {
+      "put": {
+        "tags": ["WorkoutTemplates"],
+        "summary": "更新自定义训练模板",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "type": "integer", "required": true }],
+        "responses": { "200": { "description": "模板更新成功" } }
+      },
+      "delete": {
+        "tags": ["WorkoutTemplates"],
+        "summary": "删除自定义训练模板",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "type": "integer", "required": true }],
+        "responses": { "200": { "description": "模板删除成功" } }
+      }
+    },
+    "/exercises/": {
+      "get": {
+        "tags": ["Exercises"],
+        "summary": "获取动作库列表（支持按分类或关键词筛选）",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "category", "in": "query", "type": "string" },
+          { "name": "keyword", "in": "query", "type": "string" }
+        ],
+        "responses": { "200": { "description": "动作列表" } }
+      },
+      "post": {
+        "tags": ["Exercises"],
+        "summary": "创建自定义动作",
+        "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "description": "创建成功" } }
+      }
+    },
+    "/weights/": {
+      "get": {
+        "tags": ["Weights"],
+        "summary": "分页获取体重与身体围度记录列表",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "page", "in": "query", "type": "integer", "default": 1 },
+          { "name": "page_size", "in": "query", "type": "integer", "default": 20 }
+        ],
+        "responses": { "200": { "description": "体重与围度记录列表" } }
+      },
+      "post": {
+        "tags": ["Weights"],
+        "summary": "创建体重与身体围度记录（支持体脂率、腰/胸/臂/臀/大腿围与备注）",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "required": ["record_date", "weight"],
+              "properties": {
+                "record_date": { "type": "string", "format": "date-time" },
+                "weight": { "type": "number" },
+                "height": { "type": "number" },
+                "body_fat": { "type": "number" },
+                "waist": { "type": "number" },
+                "chest": { "type": "number" },
+                "arm": { "type": "number" },
+                "hip": { "type": "number" },
+                "thigh": { "type": "number" },
+                "note": { "type": "string" }
+              }
+            }
+          }
+        ],
+        "responses": { "200": { "description": "创建成功并自动计算 BMI" } }
+      }
+    },
+    "/weights/{id}": {
+      "delete": {
+        "tags": ["Weights"],
+        "summary": "删除体重记录",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "type": "integer", "required": true }],
+        "responses": { "200": { "description": "删除成功" } }
+      }
+    },
+    "/diets/": {
+      "get": {
+        "tags": ["Diets"],
+        "summary": "获取饮食记录列表（支持按日期筛选）",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "date", "in": "query", "type": "string" },
+          { "name": "page", "in": "query", "type": "integer", "default": 1 },
+          { "name": "page_size", "in": "query", "type": "integer", "default": 20 }
+        ],
+        "responses": { "200": { "description": "饮食记录列表" } }
+      },
+      "post": {
+        "tags": ["Diets"],
+        "summary": "创建饮食记录",
+        "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "description": "创建成功" } }
+      }
+    },
+    "/diets/{id}": {
+      "put": {
+        "tags": ["Diets"],
+        "summary": "更新饮食记录",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "type": "integer", "required": true }],
+        "responses": { "200": { "description": "更新成功" } }
+      },
+      "delete": {
+        "tags": ["Diets"],
+        "summary": "删除饮食记录",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "type": "integer", "required": true }],
+        "responses": { "200": { "description": "删除成功" } }
+      }
+    },
+    "/diet-plans/": {
+      "get": {
+        "tags": ["DietPlans"],
+        "summary": "获取用户饮食规划方案列表",
+        "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "description": "饮食规划列表" } }
+      },
+      "post": {
+        "tags": ["DietPlans"],
+        "summary": "创建饮食规划方案",
+        "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "description": "创建成功" } }
+      }
+    },
+    "/diet-plans/{id}": {
+      "put": {
+        "tags": ["DietPlans"],
+        "summary": "更新饮食规划方案",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "type": "integer", "required": true }],
+        "responses": { "200": { "description": "更新成功" } }
+      },
+      "delete": {
+        "tags": ["DietPlans"],
+        "summary": "删除饮食规划方案",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "type": "integer", "required": true }],
+        "responses": { "200": { "description": "删除成功" } }
+      }
+    },
+    "/diet-plans/{id}/activate": {
+      "post": {
+        "tags": ["DietPlans"],
+        "summary": "激活指定饮食规划方案（单一激活约束）",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "type": "integer", "required": true }],
+        "responses": { "200": { "description": "激活成功" } }
+      }
+    },
+    "/diet-plans/{id}/deactivate": {
+      "post": {
+        "tags": ["DietPlans"],
+        "summary": "停用指定饮食规划方案",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "type": "integer", "required": true }],
+        "responses": { "200": { "description": "停用成功" } }
+      }
+    },
+    "/water/today": {
+      "get": {
+        "tags": ["Water"],
+        "summary": "查询当日（或指定日期）饮水打卡汇总与明细",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [{ "name": "date", "in": "query", "type": "string" }],
+        "responses": { "200": { "description": "饮水汇总" } }
+      }
+    },
+    "/water/": {
+      "post": {
+        "tags": ["Water"],
+        "summary": "新增饮水打卡记录",
+        "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "description": "打卡成功" } }
+      }
+    },
+    "/water/{id}": {
+      "delete": {
+        "tags": ["Water"],
+        "summary": "删除单条饮水记录",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "type": "integer", "required": true }],
+        "responses": { "200": { "description": "删除成功" } }
+      }
+    },
+    "/foods/": {
+      "get": {
+        "tags": ["Foods"],
+        "summary": "搜索食物库（支持关键词与分类）",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "keyword", "in": "query", "type": "string" },
+          { "name": "category", "in": "query", "type": "string" }
+        ],
+        "responses": { "200": { "description": "食物列表" } }
+      },
+      "post": {
+        "tags": ["Foods"],
+        "summary": "创建自定义食物",
+        "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "description": "创建成功" } }
+      }
+    },
+    "/foods/recognize": {
+      "post": {
+        "tags": ["Foods"],
+        "summary": "AI 食物拍照识别（DashScope qwen-vl-plus）",
+        "security": [{ "BearerAuth": [] }],
+        "consumes": ["multipart/form-data"],
+        "parameters": [
+          { "name": "image", "in": "formData", "type": "file", "required": true }
+        ],
+        "responses": { "200": { "description": "识别到的食物清单与估算营养素" } }
+      }
+    }
+  }
+}

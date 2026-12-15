@@ -38,7 +38,6 @@ func SetupRouter(mode string, wxCfg config.WeChat, dsCfg config.DashScope) *gin.
 	workoutHandler := handler.NewWorkoutHandler()
 	workoutTemplateHandler := handler.NewWorkoutTemplateHandler()
 	weightHandler := handler.NewWeightHandler()
-	// moodHandler := handler.NewMoodHandler() // 心情模块暂时关闭
 	dietHandler := handler.NewDietHandler()
 	dietPlanHandler := handler.NewDietPlanHandler()
 	waterHandler := handler.NewWaterHandler()
@@ -102,14 +101,7 @@ func SetupRouter(mode string, wxCfg config.WeChat, dsCfg config.DashScope) *gin.
 				exercises.POST("/", workoutHandler.CreateExercise)
 			}
 
-			// 心情记录接口（暂时关闭）
-			// moods := authorized.Group("/moods")
-			// {
-			// 	moods.POST("/", moodHandler.Create)
-			// 	moods.GET("/", moodHandler.GetList)
-			// }
-
-			// 体重记录接口
+			// 体重与身体围度记录接口
 			weights := authorized.Group("/weights")
 			{
 				weights.POST("/", weightHandler.Create)
@@ -159,11 +151,4 @@ func SetupRouter(mode string, wxCfg config.WeChat, dsCfg config.DashScope) *gin.
 	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 
 	return r
-}
-
-// placeholder 占位处理函数，后续版本替换
-func placeholder(name string) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		c.JSON(http.StatusOK, gin.H{"message": name + " - 待实现"})
-	}
 }

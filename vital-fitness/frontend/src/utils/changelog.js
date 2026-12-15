@@ -6,9 +6,18 @@
  * type 取值：feature(新增) / improvement(优化) / fix(修复) / security(安全)
  */
 
-export const CURRENT_VERSION = '2.4.0'
+export const CURRENT_VERSION = '2.4.1'
 
 export const CHANGELOG = [
+  {
+    version: '2.4.1',
+    date: '2026-12-15',
+    title: '闲置模块清理与 Swagger 接口文档同步',
+    changes: [
+      { type: 'improvement', text: '彻底清理已停用的心情模块前后端代码、路由注释与初始化表结构，精简代码库维护负担' },
+      { type: 'improvement', text: '补齐并同步完整 Swagger 2.0 接口文档（覆盖全部 39 个在线接口）并增加路由一致性自动化校验测试' }
+    ]
+  },
   {
     version: '2.4.0',
     date: '2026-12-15',
