@@ -48,23 +48,45 @@ jobs:
           npm ci --legacy-peer-deps
           npm test
 
-  # 2. 服务器增量构建上线（复用 Docker 层缓存，仅重新编译变更源码，约 30-60 秒完成）
+  # 2. 服务器增量构建上线（由 Runner 打包 git bundle 推送至服务器，免除服务器直连 GitHub 超时，复用 Docker 缓存约 45 秒完成）
   deploy:
     name: 部署到服务器
     needs: test
     runs-on: ubuntu-latest
     steps:
-      - name: SSH 拉取最新代码并增量构建上线
+      - name: 检出代码
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 打包 Git Bundle
+        run: |
+          git bundle create vital-main.bundle HEAD
+
+      - name: SCP 推送代码包至服务器
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          password: ${{ secrets.SERVER_PASSWORD }}
+          source: "vital-main.bundle"
+          target: "/tmp"
+          timeout: 60s
+
+      - name: SSH 解包最新代码并增量构建上线
         uses: appleboy/ssh-action@v1
         with:
           host: ${{ secrets.SERVER_HOST }}
           username: ${{ secrets.SERVER_USER }}
           password: ${{ secrets.SERVER_PASSWORD }}
+          timeout: 60s
           command_timeout: 10m
           script: |
             set -e
             cd /opt/vital-fitness
-            git pull origin main
+            git fetch /tmp/vital-main.bundle HEAD:refs/remotes/origin/main
+            git checkout -B main origin/main
+            rm -f /tmp/vital-main.bundle
             cd vital-fitness
 
             if ! docker info >/dev/null 2>&1; then
