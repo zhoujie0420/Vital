@@ -4,10 +4,14 @@ import "testing"
 
 func TestDefaultSeedDataIntegrity(t *testing.T) {
 	validExerciseCats := map[string]bool{
-		"胸部": true, "背部": true, "腿部": true, "肩部": true, "手臂": true, "核心": true,
+		"胸部": true, "背部": true, "腿部": true, "肩部": true, "手臂": true, "核心": true, "有氧": true,
+	}
+	exercises := DefaultExercises()
+	if len(exercises) < 50 {
+		t.Fatalf("expected at least 50 default exercises, got %d", len(exercises))
 	}
 	seenEx := map[string]bool{}
-	for _, ex := range DefaultExercises() {
+	for _, ex := range exercises {
 		if ex.Name == "" {
 			t.Fatalf("exercise has empty name")
 		}

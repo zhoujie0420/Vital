@@ -25,6 +25,7 @@ type SetItem struct {
 	Weight  float64 `json:"weight"`
 	Reps    int     `json:"reps"`
 	SetType string  `json:"set_type,omitempty"` // "", "normal", "warmup", "dropset", "failure"
+	RPE     float64 `json:"rpe,omitempty"`      // 可选自觉用力程度 (6-10)
 }
 
 // Workout 训练记录模型
@@ -39,14 +40,15 @@ type Workout struct {
 	Exercise    Exercise  `gorm:"foreignKey:ExerciseID" json:"exercise"`
 	WorkoutDate time.Time `gorm:"not null;index" json:"workout_date"`
 
-	Weight          float64 `gorm:"type:decimal(10,2)" json:"weight"`         // 重量(kg)，自重动作可为0
-	Sets            int     `gorm:"not null;default:1" json:"sets"`           // 组数
-	Reps            int     `gorm:"not null;default:1" json:"reps"`           // 次数
-	SetDetails      string  `gorm:"type:text" json:"set_details,omitempty"`   // 每组明细JSON: [{"weight":60,"reps":10}]
-	RestTime        int     `json:"rest_time,omitempty"`                      // 休息时间(秒)
-	DurationSeconds int     `json:"duration_seconds,omitempty"`               // 本次训练总时长(秒)
+	Weight          float64 `gorm:"type:decimal(10,2)" json:"weight"`       // 重量(kg)，自重动作可为0
+	Sets            int     `gorm:"not null;default:1" json:"sets"`         // 组数
+	Reps            int     `gorm:"not null;default:1" json:"reps"`         // 次数
+	SetDetails      string  `gorm:"type:text" json:"set_details,omitempty"` // 每组明细JSON: [{"weight":60,"reps":10}]
+	RestTime        int     `json:"rest_time,omitempty"`                    // 休息时间(秒)
+	DurationSeconds int     `json:"duration_seconds,omitempty"`             // 本次训练总时长(秒)
 	SessionID       string  `gorm:"size:64;index" json:"session_id,omitempty"`
 	SessionTitle    string  `gorm:"size:100" json:"session_title,omitempty"`
+	SupersetGroup   string  `gorm:"size:16" json:"superset_group,omitempty"` // 超级组标识（如 A/B/C）
 
 	Feeling  int    `gorm:"default:3" json:"feeling"`            // 训练感受(1-5分)
 	Notes    string `gorm:"type:text" json:"notes,omitempty"`    // 备注
@@ -75,16 +77,18 @@ type CreateWorkoutRequest struct {
 	DurationSeconds int       `json:"duration_seconds,omitempty"`
 	SessionID       string    `json:"session_id,omitempty"`
 	SessionTitle    string    `json:"session_title,omitempty"`
+	SupersetGroup   string    `json:"superset_group,omitempty"`
 	Feeling         int       `json:"feeling,omitempty"`
 	Notes           string    `json:"notes,omitempty"`
 }
 
 // WorkoutSessionItem 一次训练中的单个动作条目
 type WorkoutSessionItem struct {
-	ExerciseID uint      `json:"exercise_id" binding:"required"`
-	SetDetails []SetItem `json:"set_details" binding:"required,min=1"`
-	RestTime   int       `json:"rest_time,omitempty"`
-	Notes      string    `json:"notes,omitempty"`
+	ExerciseID    uint      `json:"exercise_id" binding:"required"`
+	SetDetails    []SetItem `json:"set_details" binding:"required,min=1"`
+	RestTime      int       `json:"rest_time,omitempty"`
+	SupersetGroup string    `json:"superset_group,omitempty"`
+	Notes         string    `json:"notes,omitempty"`
 }
 
 // CreateWorkoutSessionRequest 一次完整训练（多动作串联+时长）提交请求
@@ -133,15 +137,27 @@ type UpdateWorkoutRequest struct {
 	Notes       *string   `json:"notes,omitempty"`
 }
 
+// ExerciseRecentSession 单动作近几次训练摘要（供训练中动作历史抽屉展示）
+type ExerciseRecentSession struct {
+	Date         string    `json:"date"`
+	MaxWeight    float64   `json:"max_weight"`
+	Estimated1RM float64   `json:"estimated_1rm"`
+	Volume       float64   `json:"volume"`
+	Sets         []SetItem `json:"sets"`
+	Notes        string    `json:"notes,omitempty"`
+}
+
 // ExerciseHistoryResponse 某动作的历史最近记录与个人最佳(PR)
 type ExerciseHistoryResponse struct {
-	ExerciseID    uint      `json:"exercise_id"`
-	LastWorkout   *Workout  `json:"last_workout,omitempty"`
-	LastSets      []SetItem `json:"last_sets,omitempty"`
-	MaxWeight     float64   `json:"max_weight"`
-	MaxReps       int       `json:"max_reps"`
-	Estimated1RM  float64   `json:"estimated_1rm"`
-	TotalSessions int64     `json:"total_sessions"`
+	ExerciseID     uint                    `json:"exercise_id"`
+	LastWorkout    *Workout                `json:"last_workout,omitempty"`
+	LastSets       []SetItem               `json:"last_sets,omitempty"`
+	LastNote       string                  `json:"last_note,omitempty"`
+	RecentSessions []ExerciseRecentSession `json:"recent_sessions,omitempty"`
+	MaxWeight      float64                 `json:"max_weight"`
+	MaxReps        int                     `json:"max_reps"`
+	Estimated1RM   float64                 `json:"estimated_1rm"`
+	TotalSessions  int64                   `json:"total_sessions"`
 }
 
 // WorkoutResponse 训练记录响应

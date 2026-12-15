@@ -3,7 +3,7 @@
   "info": {
     "title": "Vital Fitness API",
     "description": "Vital Fitness 身体状态与健身训练全栈系统 REST API（支持微信小程序与 Web 端）",
-    "version": "2.6.0",
+    "version": "2.7.0",
     "contact": {
       "name": "Vital Fitness Support",
       "url": "https://api.bodysynclab.fun/"
@@ -287,7 +287,7 @@
     "/workouts/session": {
       "post": {
         "tags": ["Workouts"],
-        "summary": "提交完整训练会话（多动作串联、训练时长、自动计算有效容量与新 PR）",
+        "summary": "提交完整训练会话（支持多动作、超级组、单动作备忘、RPE 强度、时长、有效容量与新 PR）",
         "security": [{ "BearerAuth": [] }],
         "responses": { "200": { "description": "返回训练战报汇总" } }
       }
@@ -295,7 +295,7 @@
     "/workouts/history": {
       "get": {
         "tags": ["Workouts"],
-        "summary": "查询指定动作的历史上次组数据与个人最佳 PR",
+        "summary": "查询指定动作的历史上次组数据、置顶备忘、近 5 次训练明细与个人最佳 PR",
         "security": [{ "BearerAuth": [] }],
         "parameters": [
           { "name": "exercise_id", "in": "query", "type": "integer", "required": true }

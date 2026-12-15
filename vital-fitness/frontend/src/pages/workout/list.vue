@@ -79,6 +79,34 @@
 			</view>
 		</view>
 
+		<!-- 肌群恢复状态条（辅助决策今日分化） -->
+		<view v-if="workoutList.length > 0" class="recovery-card">
+			<view class="rec-header">
+				<text class="rec-title">肌群恢复状态</text>
+				<text class="rec-sub">点击部位快速筛选日志</text>
+			</view>
+			<view class="rec-grid">
+				<view
+					v-for="m in muscleRecoveryList"
+					:key="m.key"
+					class="rec-item"
+					@tap="filterByMuscle(m.key)"
+				>
+					<view class="rec-item-top">
+						<view class="rec-name-wrap">
+							<view class="rec-dot" :style="{ backgroundColor: m.color }"></view>
+							<text class="rec-name">{{ m.short }}</text>
+						</view>
+						<text class="rec-pct tabular-nums" :class="m.status">{{ m.percent }}%</text>
+					</view>
+					<view class="rec-bar">
+						<view class="rec-fill" :style="{ width: m.percent + '%', backgroundColor: m.status === 'ready' ? '#34C759' : (m.status === 'recovering' ? '#FF9500' : '#FA114F') }"></view>
+					</view>
+					<text class="rec-ago">{{ m.agoText }}</text>
+				</view>
+			</view>
+		</view>
+
 		<!-- 一键开始空白训练主按钮 -->
 		<view class="start-hero-btn" @tap="startBlankWorkout">
 			<AppleIcon name="play" color="#ffffff" :size="30" />
@@ -260,7 +288,8 @@
 		buildCurrentWeek,
 		loadActiveDraft,
 		clearActiveDraft,
-		getDraftElapsedSeconds
+		getDraftElapsedSeconds,
+		computeMuscleRecovery
 	} from '../../utils/workoutSession'
 	import AppleIcon from '../../components/AppleIcon.vue'
 
@@ -271,7 +300,7 @@
 			return {
 				tabList: [
 					{ name: '全部' }, { name: '胸部' }, { name: '背部' },
-					{ name: '腿部' }, { name: '肩部' }, { name: '手臂' }, { name: '核心' }
+					{ name: '腿部' }, { name: '肩部' }, { name: '手臂' }, { name: '核心' }, { name: '有氧' }
 				],
 				currentTab: 0,
 				workoutList: [],
@@ -343,6 +372,9 @@
 				})
 				return count
 			},
+			muscleRecoveryList() {
+				return computeMuscleRecovery(this.workoutList)
+			},
 			groupedDays() {
 				const map = {}
 				this.workoutList.forEach(w => {
@@ -381,6 +413,12 @@
 				if (tpl.description) return tpl.description
 				const names = (tpl.exercises || []).map(e => e.exercise_name).filter(Boolean)
 				return names.length > 0 ? names.slice(0, 4).join(' / ') : '自定义训练动作组合'
+			},
+			filterByMuscle(catKey) {
+				const idx = this.tabList.findIndex(t => t.name === catKey)
+				if (idx >= 0) {
+					this.changeTab(idx)
+				}
 			},
 			syncActiveDraft() {
 				this.stopDraftTicker()
@@ -1216,5 +1254,95 @@
 
 .empty {
 	@include empty-state;
+}
+
+// --- Muscle Recovery Bar ---
+.recovery-card {
+	@include card;
+	padding: $spacing-md $spacing-lg;
+	margin-bottom: $spacing-md;
+}
+
+.rec-header {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	margin-bottom: 14rpx;
+}
+
+.rec-title {
+	font-size: $font-subhead;
+	font-weight: 700;
+	color: $color-label;
+}
+
+.rec-sub {
+	font-size: 20rpx;
+	color: $color-label-quaternary;
+}
+
+.rec-grid {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 12rpx;
+}
+
+.rec-item {
+	background: $color-fill;
+	border-radius: 16rpx;
+	padding: 12rpx 14rpx;
+	@include press-effect;
+}
+
+.rec-item-top {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	margin-bottom: 8rpx;
+}
+
+.rec-name-wrap {
+	display: flex;
+	align-items: center;
+	gap: 6rpx;
+}
+
+.rec-dot {
+	width: 10rpx;
+	height: 10rpx;
+	border-radius: 50%;
+}
+
+.rec-name {
+	font-size: 24rpx;
+	font-weight: 700;
+	color: $color-label;
+}
+
+.rec-pct {
+	font-size: 20rpx;
+	font-weight: 700;
+	&.ready { color: $color-green; }
+	&.recovering { color: #FF9500; }
+	&.fatigued { color: #FA114F; }
+}
+
+.rec-bar {
+	height: 8rpx;
+	border-radius: 999rpx;
+	background: rgba(128, 128, 128, 0.16);
+	overflow: hidden;
+	margin-bottom: 6rpx;
+}
+
+.rec-fill {
+	height: 100%;
+	border-radius: 999rpx;
+}
+
+.rec-ago {
+	display: block;
+	font-size: 18rpx;
+	color: $color-label-tertiary;
 }
 </style>

@@ -46,6 +46,11 @@ func SummarizeSets(sets []model.SetItem) (maxWeight float64, totalSets int, best
 			continue
 		}
 		s.SetType = NormalizeSetType(s.SetType)
+		if s.RPE < 5 || s.RPE > 10 {
+			s.RPE = 0
+		} else {
+			s.RPE = math.Round(s.RPE*2) / 2
+		}
 		valid = append(valid, s)
 	}
 	if len(valid) == 0 {
@@ -111,9 +116,15 @@ func ComputeExerciseHistory(exerciseID uint, workouts []model.Workout) *model.Ex
 	latest := workouts[0]
 	resp.LastWorkout = &latest
 	resp.LastSets = ParseWorkoutSets(latest)
+	resp.RecentSessions = make([]model.ExerciseRecentSession, 0, 5)
 
-	for _, w := range workouts {
-		for _, s := range ParseWorkoutSets(w) {
+	for idx, w := range workouts {
+		if resp.LastNote == "" && strings.TrimSpace(w.Notes) != "" {
+			resp.LastNote = strings.TrimSpace(w.Notes)
+		}
+		sets := ParseWorkoutSets(w)
+		var sessionMaxW, sessionBest1RM float64
+		for _, s := range sets {
 			if s.Weight > resp.MaxWeight {
 				resp.MaxWeight = s.Weight
 			}
@@ -123,6 +134,29 @@ func ComputeExerciseHistory(exerciseID uint, workouts []model.Workout) *model.Ex
 			if rm := Estimate1RM(s.Weight, s.Reps); rm > resp.Estimated1RM {
 				resp.Estimated1RM = rm
 			}
+			if NormalizeSetType(s.SetType) != "warmup" {
+				if s.Weight > sessionMaxW {
+					sessionMaxW = s.Weight
+				}
+				if rm := Estimate1RM(s.Weight, s.Reps); rm > sessionBest1RM {
+					sessionBest1RM = rm
+				}
+			}
+		}
+		if idx < 5 {
+			vol, _ := ComputeSetsVolume(sets)
+			dateStr := ""
+			if !w.WorkoutDate.IsZero() {
+				dateStr = w.WorkoutDate.Format("2006-01-02")
+			}
+			resp.RecentSessions = append(resp.RecentSessions, model.ExerciseRecentSession{
+				Date:         dateStr,
+				MaxWeight:    sessionMaxW,
+				Estimated1RM: sessionBest1RM,
+				Volume:       vol,
+				Sets:         sets,
+				Notes:        strings.TrimSpace(w.Notes),
+			})
 		}
 	}
 	return resp
@@ -221,6 +255,7 @@ func (s *WorkoutService) CreateWorkout(userID uint, req *model.CreateWorkoutRequ
 		DurationSeconds: req.DurationSeconds,
 		SessionID:       req.SessionID,
 		SessionTitle:    strings.TrimSpace(req.SessionTitle),
+		SupersetGroup:   strings.TrimSpace(req.SupersetGroup),
 		Feeling:         req.Feeling,
 		Notes:           req.Notes,
 	}
@@ -266,6 +301,11 @@ func (s *WorkoutService) CreateWorkoutSession(userID uint, req *model.CreateWork
 			notes = strings.TrimSpace(req.Notes)
 		}
 
+		superset := strings.TrimSpace(item.SupersetGroup)
+		if len(superset) > 16 {
+			superset = superset[:16]
+		}
+
 		w := &model.Workout{
 			UserID:          userID,
 			ExerciseID:      item.ExerciseID,
@@ -278,6 +318,7 @@ func (s *WorkoutService) CreateWorkoutSession(userID uint, req *model.CreateWork
 			DurationSeconds: req.DurationSeconds,
 			SessionID:       sessionID,
 			SessionTitle:    title,
+			SupersetGroup:   superset,
 			Notes:           notes,
 		}
 		if err := s.workoutDAO.Create(w); err != nil {

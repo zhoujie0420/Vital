@@ -7,35 +7,72 @@ import (
 	"gorm.io/gorm"
 )
 
-// DefaultExercises 返回系统预置动作列表
+// DefaultExercises 返回系统预置动作列表（涵盖杠铃/哑铃/龙门架/固定器械/自重/有氧）
 func DefaultExercises() []model.Exercise {
 	return []model.Exercise{
-		// 胸部
-		{Name: "杠铃卧推", Category: "胸部", Description: "经典的胸部训练动作，主要锻炼胸大肌"},
-		{Name: "上斜哑铃卧推", Category: "胸部", Description: "重点刺激上胸肌群"},
-		{Name: "哑铃飞鸟", Category: "胸部", Description: "孤立训练胸部的动作，增加胸部宽度"},
-		{Name: "俯卧撑", Category: "胸部", Description: "自重训练动作，方便实用"},
-		// 背部
-		{Name: "引体向上", Category: "背部", Description: "经典的自重背部训练动作，主要锻炼背阔肌"},
-		{Name: "高位下拉", Category: "背部", Description: "器械背部下拉训练，友好进阶引体向上"},
-		{Name: "杠铃划船", Category: "背部", Description: "复合型背部训练动作，增加背部厚度"},
-		{Name: "哑铃划船", Category: "背部", Description: "单侧背部训练，纠正左右不平衡"},
-		// 腿部
-		{Name: "杠铃深蹲", Category: "腿部", Description: "最全面的下肢训练动作"},
-		{Name: "罗马尼亚硬拉", Category: "腿部", Description: "主要刺激腘绳肌与臀大肌"},
-		{Name: "腿举", Category: "腿部", Description: "器械训练动作，安全性较高"},
-		{Name: "腿弯举", Category: "腿部", Description: "专门训练腘绳肌的动作"},
-		{Name: "箭步蹲", Category: "腿部", Description: "单腿下肢力量与稳定性训练"},
-		// 肩部
-		{Name: "杠铃推举", Category: "肩部", Description: "经典的肩部复合训练动作"},
-		{Name: "哑铃侧平举", Category: "肩部", Description: "孤立训练三角肌中束"},
-		// 手臂
-		{Name: "哑铃弯举", Category: "手臂", Description: "经典的肱二头肌训练动作"},
-		{Name: "杠铃弯举", Category: "手臂", Description: "大重量肱二头肌训练"},
-		{Name: "绳索下压", Category: "手臂", Description: "孤立训练肱三头肌"},
-		// 核心
-		{Name: "平板支撑", Category: "核心", Description: "静态核心稳定性训练"},
-		{Name: "卷腹", Category: "核心", Description: "经典腹直肌自重训练"},
+		// 胸部 (10)
+		{Name: "杠铃卧推", Category: "胸部", Description: "杠铃 · 经典的胸部复合训练动作，主要锻炼胸大肌"},
+		{Name: "上斜杠铃卧推", Category: "胸部", Description: "杠铃 · 重点强化锁骨部上胸肌群"},
+		{Name: "哑铃平板卧推", Category: "胸部", Description: "哑铃 · 更自由的活动幅度与胸肌拉伸感"},
+		{Name: "上斜哑铃卧推", Category: "胸部", Description: "哑铃 · 重点刺激上胸肌群"},
+		{Name: "史密斯上斜卧推", Category: "胸部", Description: "史密斯 · 轨迹稳定，适合上胸大重量孤立刺激"},
+		{Name: "哑铃飞鸟", Category: "胸部", Description: "哑铃 · 孤立训练胸部的动作，增加胸部宽度"},
+		{Name: "龙门架夹胸", Category: "胸部", Description: "龙门架 · 持续张力雕刻胸肌中缝与下沿"},
+		{Name: "蝴蝶机夹胸", Category: "胸部", Description: "固定器械 · 安全孤立夹胸收尾动作"},
+		{Name: "双杠臂屈伸", Category: "胸部", Description: "自重/负重 · 重点强化下胸与肱三头肌"},
+		{Name: "俯卧撑", Category: "胸部", Description: "自重 · 经典随时可练的胸推基础动作"},
+		// 背部 (10)
+		{Name: "引体向上", Category: "背部", Description: "自重/负重 · 经典的背部拉类王牌动作，锻炼背阔肌"},
+		{Name: "高位下拉", Category: "背部", Description: "龙门架 · 器械背部下拉训练，友好进阶引体向上"},
+		{Name: "对握高位下拉", Category: "背部", Description: "龙门架 · 强化下背阔肌厚度与伸展"},
+		{Name: "杠铃划船", Category: "背部", Description: "杠铃 · 复合型背部训练动作，增加背部厚度"},
+		{Name: "哑铃划船", Category: "背部", Description: "哑铃 · 单侧背部划船，纠正左右发力不平衡"},
+		{Name: "坐姿绳索划船", Category: "背部", Description: "龙门架 · 稳定刺激中背菱形肌与背阔肌"},
+		{Name: "T杆划船", Category: "背部", Description: "杠铃/器械 · 增加中上背厚度的黄金划船动作"},
+		{Name: "直臂下压", Category: "背部", Description: "龙门架 · 孤立寻找背阔肌发力感"},
+		{Name: "传统硬拉", Category: "背部", Description: "杠铃 · 全身力量与后链复合王牌动作"},
+		{Name: "山羊挺身", Category: "背部", Description: "自重/负重 · 强化竖脊肌与下背稳定"},
+		// 腿部 (10)
+		{Name: "杠铃深蹲", Category: "腿部", Description: "杠铃 · 最全面的下肢综合力量动作"},
+		{Name: "哈克深蹲", Category: "腿部", Description: "固定器械 · 解放下背，深度刺激股四头肌"},
+		{Name: "罗马尼亚硬拉", Category: "腿部", Description: "杠铃 · 主要刺激腘绳肌与臀大肌"},
+		{Name: "腿举", Category: "腿部", Description: "固定器械 · 大重量安全强化下肢推力"},
+		{Name: "坐姿腿屈伸", Category: "腿部", Description: "固定器械 · 孤立雕刻股四头肌线条"},
+		{Name: "腿弯举", Category: "腿部", Description: "固定器械 · 专门训练腘绳肌后侧链"},
+		{Name: "箭步蹲", Category: "腿部", Description: "哑铃/杠铃 · 单腿下肢力量与稳定性训练"},
+		{Name: "保加利亚分腿蹲", Category: "腿部", Description: "哑铃 · 单腿臀腿深度撕裂王牌动作"},
+		{Name: "杠铃臀推", Category: "腿部", Description: "杠铃 · 臀大肌峰值收缩首选动作"},
+		{Name: "站姿提踵", Category: "腿部", Description: "器械/自重 · 强化小腿腓肠肌"},
+		// 肩部 (7)
+		{Name: "杠铃推举", Category: "肩部", Description: "杠铃 · 经典的肩部过顶复合推举"},
+		{Name: "坐姿哑铃推举", Category: "肩部", Description: "哑铃 · 安全高效地打造饱满三角肌前中束"},
+		{Name: "哑铃侧平举", Category: "肩部", Description: "哑铃 · 孤立训练三角肌中束增加肩宽"},
+		{Name: "绳索单臂侧平举", Category: "肩部", Description: "龙门架 · 全程恒定张力刺激三角肌中束"},
+		{Name: "绳索面拉", Category: "肩部", Description: "龙门架 · 强化三角肌后束与肩袖健康"},
+		{Name: "反向蝴蝶机飞鸟", Category: "肩部", Description: "固定器械 · 孤立刺激三角肌后束"},
+		{Name: "哑铃前平举", Category: "肩部", Description: "哑铃 · 强化三角肌前束"},
+		// 手臂 (8)
+		{Name: "哑铃弯举", Category: "手臂", Description: "哑铃 · 经典的肱二头肌训练动作"},
+		{Name: "杠铃弯举", Category: "手臂", Description: "杠铃/曲杆 · 大重量肱二头肌围度训练"},
+		{Name: "锤式弯举", Category: "手臂", Description: "哑铃 · 重点刺激肱肌与前臂肱桡肌"},
+		{Name: "牧师凳弯举", Category: "手臂", Description: "器械/曲杆 · 锁死大臂防止借力孤立二头"},
+		{Name: "绳索下压", Category: "手臂", Description: "龙门架 · 孤立训练肱三头肌外侧头"},
+		{Name: "绳索过头臂屈伸", Category: "手臂", Description: "龙门架 · 充分拉伸刺激肱三头肌长头"},
+		{Name: "仰卧杠铃臂屈伸", Category: "手臂", Description: "曲杆 · 经典碎颅者三头围度动作"},
+		{Name: "窄距杠铃卧推", Category: "手臂", Description: "杠铃 · 大重量复合强化肱三头肌"},
+		// 核心 (5)
+		{Name: "平板支撑", Category: "核心", Description: "自重计时 · 静态核心稳定性训练"},
+		{Name: "卷腹", Category: "核心", Description: "自重 · 经典腹直肌训练"},
+		{Name: "悬垂举腿", Category: "核心", Description: "自重 · 高效刺激下腹与核心控制"},
+		{Name: "绳索跪姿卷腹", Category: "核心", Description: "龙门架 · 可渐进负重的腹直肌厚度动作"},
+		{Name: "俄罗斯转体", Category: "核心", Description: "自重/药球 · 强化腹内外斜肌旋转力量"},
+		// 有氧 (6)
+		{Name: "跑步机慢跑", Category: "有氧", Description: "有氧计时 · 稳态心肺燃脂训练"},
+		{Name: "爬坡快走", Category: "有氧", Description: "有氧计时 · 低冲击高效减脂有氧"},
+		{Name: "动感单车", Category: "有氧", Description: "有氧计时 · 下肢耐力与心肺间歇训练"},
+		{Name: "划船机", Category: "有氧", Description: "有氧计时 · 全身协调高效燃脂"},
+		{Name: "椭圆机", Category: "有氧", Description: "有氧计时 · 护膝全身有氧耐力"},
+		{Name: "跳绳", Category: "有氧", Description: "有氧计时 · 高强度心肺燃脂训练"},
 	}
 }
 

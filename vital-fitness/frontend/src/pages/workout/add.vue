@@ -1,15 +1,16 @@
 <template>
-	<view class="page" :style="{ paddingTop: topPadding + 'px' }">
+	<view class="page" :class="{ 'keypad-open': keypadVisible }" :style="{ paddingTop: topPadding + 'px' }" @tap="closeKeypad">
 		<!-- 顶部实时训练导航栏 -->
 		<view class="nav-bar">
-			<text class="nav-back" @tap="confirmBack">‹ 返回</text>
-			<view class="timer-pill" @tap="togglePause">
+			<text class="nav-back" @tap.stop="confirmBack">‹ 返回</text>
+			<view class="timer-pill" @tap.stop="togglePause">
 				<AppleIcon :name="isPaused ? 'play' : 'pause'" color="#0062CE" :size="24" />
 				<text class="timer-clock tabular-nums">{{ elapsedClock }}</text>
 			</view>
 			<view class="nav-right-group">
-				<text class="unit-pill" @tap="toggleUnit">{{ unit }}</text>
-				<view class="finish-pill" :class="{ disabled: saving }" @tap="finishSession">
+				<text class="unit-pill" :class="{ 'rpe-on': showRpe }" @tap.stop="toggleRpe">RPE</text>
+				<text class="unit-pill" @tap.stop="toggleUnit">{{ unit }}</text>
+				<view class="finish-pill" :class="{ disabled: saving }" @tap.stop="handleFinishTap">
 					<text>{{ saving ? '保存中' : '完成' }}</text>
 				</view>
 			</view>
@@ -74,13 +75,20 @@
 			v-for="(item, eIdx) in sessionItems"
 			:key="item.uid"
 			class="card exercise-card"
+			:style="getSupersetCardStyle(item.supersetGroup)"
 		>
-			<!-- 动作卡片头：名称、有效容量、独立休息时长、调序/替换/删除 -->
+			<!-- 动作卡片头：点击动作名/PR 直达历史档案抽屉 -->
 			<view class="ex-header">
-				<view class="ex-title-wrap">
+				<view class="ex-title-wrap" @tap.stop="openHistoryDrawer(item)">
 					<view class="ex-name-row">
+						<text
+							v-if="item.supersetGroup"
+							class="superset-tag"
+							:style="getSupersetBadgeStyle(item.supersetGroup)"
+						>超级组 {{ item.supersetGroup }}</text>
 						<text class="ex-name">{{ item.exercise.name }}</text>
 						<text class="ex-cat">{{ item.exercise.category || '力量' }}</text>
+						<text class="ex-hist-link">档案 ›</text>
 					</view>
 					<view class="ex-sub-row">
 						<text class="ex-vol tabular-nums">有效容量 {{ getItemDisplayVolume(item) }} {{ unit }}</text>
@@ -91,39 +99,61 @@
 				</view>
 
 				<view class="ex-tools">
-					<view class="rest-badge" @tap="cycleExerciseRest(eIdx)">
+					<view class="rest-badge" @tap.stop="cycleExerciseRest(eIdx)">
 						<AppleIcon name="timer" color="#0062CE" :size="22" />
 						<text class="tabular-nums">{{ item.restTime }}s</text>
 					</view>
 				</view>
 			</view>
 
-			<!-- 快捷动作管理条：上移 / 下移 / 替换 / 删除 -->
+			<!-- 上次动作备忘置顶提醒 -->
+			<view v-if="item.history && item.history.last_note" class="pinned-memo">
+				<text class="pinned-memo-tag">上次备忘</text>
+				<text class="pinned-memo-text">{{ item.history.last_note }}</text>
+			</view>
+
+			<!-- 本次单动作独立备忘输入（可展开） -->
+			<view v-if="item.showNoteInput || item.notes" class="ex-note-bar" @tap.stop>
+				<input
+					v-model="item.notes"
+					class="ex-note-input"
+					placeholder="记一句动作备忘（如 座椅第4档 / 下次加2.5kg），下次自动置顶"
+					@input="persistDraft"
+				/>
+			</view>
+
+			<!-- 快捷动作管理条：备忘 / 超级组 / 配重 / 调序 / 替换 / 删除 -->
 			<view class="ex-toolbar">
-				<view class="tool-btn" :class="{ disabled: eIdx === 0 }" @tap="moveExercise(eIdx, -1)">
-					<AppleIcon name="arrow-up" color="#8E8E93" :size="22" />
-					<text>上移</text>
+				<view class="tool-btn" :class="{ active: item.showNoteInput || !!item.notes }" @tap.stop="toggleItemNote(eIdx)">
+					<text>备忘</text>
 				</view>
-				<view class="tool-btn" :class="{ disabled: eIdx === sessionItems.length - 1 }" @tap="moveExercise(eIdx, 1)">
-					<AppleIcon name="arrow-down" color="#8E8E93" :size="22" />
-					<text>下移</text>
+				<view class="tool-btn" :class="{ superset: !!item.supersetGroup }" @tap.stop="toggleSuperset(eIdx)">
+					<text>{{ item.supersetGroup ? '解绑' + item.supersetGroup : '超级组' }}</text>
 				</view>
-				<view class="tool-btn" @tap="openReplacePicker(eIdx)">
-					<AppleIcon name="swap" color="#0062CE" :size="22" />
+				<view class="tool-btn" @tap.stop="openPlateCalcForItem(eIdx)">
+					<text class="purple">配重</text>
+				</view>
+				<view class="tool-btn" :class="{ disabled: eIdx === 0 }" @tap.stop="moveExercise(eIdx, -1)">
+					<text>↑</text>
+				</view>
+				<view class="tool-btn" :class="{ disabled: eIdx === sessionItems.length - 1 }" @tap.stop="moveExercise(eIdx, 1)">
+					<text>↓</text>
+				</view>
+				<view class="tool-btn" @tap.stop="openReplacePicker(eIdx)">
 					<text class="accent">替换</text>
 				</view>
-				<view class="tool-btn" @tap="removeExerciseItem(eIdx)">
-					<AppleIcon name="trash" color="#FF3B30" :size="22" />
+				<view class="tool-btn" @tap.stop="removeExerciseItem(eIdx)">
 					<text class="danger">移除</text>
 				</view>
 			</view>
 
-			<!-- 训记 5 列表格头：组 | 上次 | 重量 | 次数/时长 | ✓ -->
-			<view class="set-table-head">
+			<!-- 训记 5/6 列表格头：组 | 上次 | 重量 | 次数/时长 | [RPE] | ✓ -->
+			<view class="set-table-head" :class="{ 'with-rpe': showRpe }">
 				<text class="col-set">组</text>
 				<text class="col-prev">上次</text>
 				<text class="col-weight">{{ isTimed(item.exercise) ? '负重(' + unit + ')' : '重量(' + unit + ')' }}</text>
 				<text class="col-reps">{{ isTimed(item.exercise) ? '时长(秒)' : '次数' }}</text>
+				<text v-if="showRpe" class="col-rpe">RPE</text>
 				<text class="col-done">完成</text>
 			</view>
 
@@ -135,87 +165,77 @@
 			>
 				<view
 					class="set-row"
-					:class="{ done: s.done, active: isRowActive(eIdx, sIdx), warmup: s.set_type === 'warmup' }"
+					:class="{ done: s.done, active: isRowActive(eIdx, sIdx), warmup: s.set_type === 'warmup', 'with-rpe': showRpe }"
 				>
 					<!-- 组类型徽章（点击切换 1/W/D/F） -->
 					<view class="col-set">
 						<view
 							class="set-badge"
 							:class="getBadge(item.sets, sIdx).cls"
-							@tap="toggleSetType(eIdx, sIdx)"
+							@tap.stop="toggleSetType(eIdx, sIdx)"
 						>
 							<text class="tabular-nums">{{ getBadge(item.sets, sIdx).text }}</text>
 						</view>
 					</view>
 
 					<!-- 上次对照列（点一下直接抄作业） -->
-					<view class="col-prev" @tap="copyPreviousSet(eIdx, sIdx)">
+					<view class="col-prev" @tap.stop="copyPreviousSet(eIdx, sIdx)">
 						<text class="prev-text tabular-nums" :class="{ clickable: !!getPrevSet(item, sIdx) }">
 							{{ getPrevSetText(item, sIdx) }}
 						</text>
 					</view>
 
-					<!-- 重量输入 -->
+					<!-- 重量格（点击唤起训记专用底部数字键盘） -->
 					<view class="col-weight">
-						<input
-							type="digit"
-							v-model="s.weight"
-							class="set-input tabular-nums"
-							placeholder="0"
-							@focus="activateRow(eIdx, sIdx)"
-							@input="persistDraft"
-						/>
+						<view
+							class="set-cell-btn tabular-nums"
+							:class="{ focused: isFieldActive(eIdx, sIdx, 'weight'), empty: s.weight === '' || s.weight === null || s.weight === undefined }"
+							@tap.stop="openKeypad(eIdx, sIdx, 'weight')"
+						>
+							<text>{{ (s.weight === '' || s.weight === null || s.weight === undefined) ? '0' : s.weight }}</text>
+						</view>
 					</view>
 
-					<!-- 次数/时长输入 + 实时 PR 标记 -->
+					<!-- 次数/时长格 + 实时 PR 标记 -->
 					<view class="col-reps">
 						<view class="reps-wrap">
-							<input
-								type="number"
-								v-model="s.reps"
-								class="set-input tabular-nums"
-								:placeholder="isTimed(item.exercise) ? '60' : '10'"
-								@focus="activateRow(eIdx, sIdx)"
-								@input="persistDraft"
-							/>
+							<view
+								class="set-cell-btn tabular-nums"
+								:class="{ focused: isFieldActive(eIdx, sIdx, 'reps'), empty: !s.reps }"
+								@tap.stop="openKeypad(eIdx, sIdx, 'reps')"
+							>
+								<text>{{ s.reps || (isTimed(item.exercise) ? '60' : '10') }}</text>
+							</view>
 							<text v-if="isRowPR(item, s)" class="live-pr-tag">PR</text>
 						</view>
 					</view>
 
-					<!-- 完成打勾（自动触发本动作专属休息倒计时） -->
-					<view class="col-done">
-						<view class="done-btn" :class="{ checked: s.done }" @tap="toggleSetDone(eIdx, sIdx)">
-							<AppleIcon name="check" :color="s.done ? '#ffffff' : '#8E8E93'" :size="28" />
+					<!-- 可选 RPE 格 -->
+					<view v-if="showRpe" class="col-rpe">
+						<view
+							class="set-cell-btn rpe-btn tabular-nums"
+							:class="{ focused: isFieldActive(eIdx, sIdx, 'rpe'), hasVal: !!s.rpe }"
+							@tap.stop="openKeypad(eIdx, sIdx, 'rpe')"
+						>
+							<text>{{ s.rpe || '—' }}</text>
 						</view>
 					</view>
-				</view>
 
-				<!-- 健身房单手防出汗快捷微调条（聚焦当前组时展开） -->
-				<view v-if="isRowActive(eIdx, sIdx)" class="stepper-bar">
-					<view class="stepper-group">
-						<text class="stepper-tag">重量</text>
-						<text class="step-btn" @tap="adjustWeight(eIdx, sIdx, -5)">-5</text>
-						<text class="step-btn" @tap="adjustWeight(eIdx, sIdx, -2.5)">-2.5</text>
-						<text class="step-btn accent" @tap="adjustWeight(eIdx, sIdx, 2.5)">+2.5</text>
-						<text class="step-btn accent" @tap="adjustWeight(eIdx, sIdx, 5)">+5</text>
-					</view>
-					<view class="stepper-group">
-						<text class="stepper-tag">{{ isTimed(item.exercise) ? '秒数' : '次数' }}</text>
-						<text class="step-btn" @tap="adjustReps(eIdx, sIdx, isTimed(item.exercise) ? -10 : -1)">{{ isTimed(item.exercise) ? '-10' : '-1' }}</text>
-						<text class="step-btn accent" @tap="adjustReps(eIdx, sIdx, isTimed(item.exercise) ? 10 : 1)">{{ isTimed(item.exercise) ? '+10' : '+1' }}</text>
-						<text class="step-btn" @tap="duplicateSet(eIdx, sIdx)">复制</text>
-						<text v-if="item.sets.length > 1" class="step-btn danger" @tap="removeSet(eIdx, sIdx)">删组</text>
-						<text class="step-btn muted" @tap="clearActiveRow">收起</text>
+					<!-- 完成打勾（自动触发超级组跳转或本动作专属休息倒计时） -->
+					<view class="col-done">
+						<view class="done-btn" :class="{ checked: s.done }" @tap.stop="toggleSetDone(eIdx, sIdx)">
+							<AppleIcon name="check" :color="s.done ? '#ffffff' : '#8E8E93'" :size="28" />
+						</view>
 					</view>
 				</view>
 			</view>
 
 			<!-- 卡片底栏：+ 添加正式组 / + 热身组 -->
 			<view class="card-set-footer">
-				<view class="add-set-btn" @tap="addSet(eIdx, 'normal')">
+				<view class="add-set-btn" @tap.stop="addSet(eIdx, 'normal')">
 					<text>+ 添加一组</text>
 				</view>
-				<view class="add-warmup-btn" @tap="addSet(eIdx, 'warmup')">
+				<view class="add-warmup-btn" @tap.stop="addSet(eIdx, 'warmup')">
 					<text>+ 热身组</text>
 				</view>
 			</view>
@@ -252,7 +272,7 @@
 		</view>
 
 		<!-- 悬浮 Liquid Glass 组间休息倒计时 -->
-		<view v-if="restLeft > 0" class="rest-floating">
+		<view v-if="restLeft > 0" class="rest-floating" :class="{ raised: keypadVisible }" @tap.stop>
 			<view class="rest-left">
 				<AppleIcon name="timer" color="#0062CE" :size="32" />
 				<view>
@@ -267,18 +287,56 @@
 			</view>
 		</view>
 
-		<!-- 动作选择弹窗（支持新增 & 替换动作） -->
+		<!-- 训记风底部专属数字键盘 -->
+		<WorkoutKeypad
+			:visible="keypadVisible"
+			:field="activeField"
+			:value="activeCellValue"
+			:unit="unit"
+			:is-timed="activeItemIsTimed"
+			:can-copy-prev="activeCanCopyPrev"
+			:can-delete-set="activeCanDeleteSet"
+			:replace-on-next-input="replaceOnNextInput"
+			@update:value="onKeypadValueChange"
+			@input-started="replaceOnNextInput = false"
+			@step="onKeypadStep"
+			@next-field="onKeypadNextField"
+			@done-set="onKeypadDoneSet"
+			@copy-prev="onKeypadCopyPrev"
+			@duplicate-set="onKeypadDuplicateSet"
+			@delete-set="onKeypadDeleteSet"
+			@open-plate="openPlateCalcFromKeypad"
+			@close="closeKeypad"
+		/>
+
+		<!-- 动作选择弹窗（支持多选批量添加、最近练过与替换动作） -->
 		<view v-if="showExercisePicker" class="modal-mask" @tap="showExercisePicker = false">
 			<view class="picker-sheet" @tap.stop>
 				<view class="sheet-handle"></view>
 				<view class="sheet-head">
-					<text class="sheet-title">{{ replaceTargetIdx >= 0 ? '替换训练动作' : '选择训练动作' }}</text>
+					<text class="sheet-title">{{ replaceTargetIdx >= 0 ? '替换训练动作' : '选择训练动作（可多选）' }}</text>
 					<text class="sheet-close" @tap="showExercisePicker = false">关闭</text>
 				</view>
 
 				<view class="picker-search">
 					<AppleIcon name="search" color="#8E8E93" :size="28" />
-					<input v-model="exSearch" class="picker-search-input" placeholder="搜索动作名称（如 卧推 / 深蹲）" />
+					<input v-model="exSearch" class="picker-search-input" placeholder="搜索动作或器械（如 卧推 / 哑铃 / 龙门架）" />
+				</view>
+
+				<!-- 最近练过快捷芯片 -->
+				<view v-if="recentExercisesList.length > 0 && !exSearch" class="recent-ex-wrap">
+					<text class="recent-ex-label">最近练过</text>
+					<scroll-view scroll-x class="recent-ex-scroll" :show-scrollbar="false">
+						<view class="recent-ex-row">
+							<text
+								v-for="rex in recentExercisesList"
+								:key="'recent-' + rex.id"
+								class="recent-ex-chip"
+								:class="{ selected: isPickerSelected(rex.id) }"
+								@tap="onPickerExerciseTap(rex)"
+							>{{ rex.name }}</text>
+						</view>
+					</scroll-view>
 				</view>
 
 				<scroll-view scroll-x class="cat-scroll" :show-scrollbar="false">
@@ -298,13 +356,19 @@
 						v-for="ex in filteredExercises"
 						:key="ex.id"
 						class="picker-item"
-						@tap="selectExerciseFromPicker(ex)"
+						:class="{ selected: isPickerSelected(ex.id) }"
+						@tap="onPickerExerciseTap(ex)"
 					>
-						<view>
+						<view class="pi-main">
 							<text class="pi-name">{{ ex.name }}</text>
-							<text class="pi-cat">{{ ex.category }}</text>
+							<text class="pi-cat">{{ ex.category }}{{ ex.description ? ' · ' + ex.description.slice(0, 18) : '' }}</text>
 						</view>
-						<text class="pi-add">{{ replaceTargetIdx >= 0 ? '选择' : '+ 添加' }}</text>
+						<view v-if="replaceTargetIdx >= 0">
+							<text class="pi-add">选择</text>
+						</view>
+						<view v-else class="pi-check" :class="{ checked: isPickerSelected(ex.id) }">
+							<text class="tabular-nums">{{ getPickerSelectedOrder(ex.id) || '+' }}</text>
+						</view>
 					</view>
 
 					<view class="custom-ex-box">
@@ -315,6 +379,34 @@
 						</view>
 					</view>
 				</scroll-view>
+
+				<!-- 多选确认底栏 -->
+				<view v-if="replaceTargetIdx < 0 && pickerSelectedIds.length > 0" class="picker-confirm-bar">
+					<view class="picker-confirm-btn" @tap="confirmMultiSelectExercises">
+						<text>确认添加（已选 {{ pickerSelectedIds.length }} 个动作）</text>
+					</view>
+				</view>
+			</view>
+		</view>
+
+		<!-- 完成前未勾选组智能确认弹窗 -->
+		<view v-if="showFinishConfirm" class="modal-mask" @tap="showFinishConfirm = false">
+			<view class="tpl-modal" @tap.stop>
+				<text class="tpl-modal-title">有 {{ finishUncheckedCount }} 组尚未打勾</text>
+				<text class="tpl-modal-desc">
+					{{ finishDoneCount > 0 ? `当前已打勾 ${finishDoneCount} 组，另有 ${finishUncheckedCount} 组已填数据但未打勾。请选择保存方式：` : `当前有 ${finishUncheckedCount} 组已填写数据但尚未打勾，是否全部标为完成并保存？` }}
+				</text>
+				<view class="finish-opt-stack">
+					<view class="finish-opt-btn primary" @tap="submitFinishWithMode('all')">
+						<text>全部标为完成并保存（{{ finishDoneCount + finishUncheckedCount }} 组）</text>
+					</view>
+					<view v-if="finishDoneCount > 0" class="finish-opt-btn secondary" @tap="submitFinishWithMode('done_only')">
+						<text>仅保存已打勾的 {{ finishDoneCount }} 组</text>
+					</view>
+					<view class="finish-opt-btn cancel" @tap="showFinishConfirm = false">
+						<text>继续训练</text>
+					</view>
+				</view>
 			</view>
 		</view>
 
@@ -380,7 +472,11 @@
 						<AppleIcon name="copy" color="#0062CE" :size="26" />
 						<text>复制战报</text>
 					</view>
-					<view class="sum-btn secondary" @tap="saveCompletedAsTemplate">
+					<view v-if="canUpdateSourceTemplate" class="sum-btn update-tpl" @tap="syncUpdateSourceTemplate">
+						<AppleIcon name="bookmark" color="#ffffff" :size="26" />
+						<text>{{ updatingSourceTpl ? '同步中...' : '同步更新原模板' }}</text>
+					</view>
+					<view v-else class="sum-btn secondary" @tap="saveCompletedAsTemplate">
 						<AppleIcon name="bookmark" color="#0062CE" :size="26" />
 						<text>存为模板</text>
 					</view>
@@ -397,6 +493,25 @@
 			:summary="sessionSummary"
 			@close="showPosterModal = false"
 		/>
+
+		<!-- 杠铃片配重与 1RM 速算弹窗 -->
+		<PlateCalculatorModal
+			:visible="showPlateModal"
+			:initial-weight="plateTargetWeight"
+			:initial-reps="plateTargetReps"
+			:unit="unit"
+			@close="showPlateModal = false"
+			@apply="onPlateApplied"
+		/>
+
+		<!-- 训练中动作历史档案抽屉 -->
+		<ExerciseHistoryDrawer
+			:visible="showHistoryDrawer"
+			:exercise="historyDrawerItem?.exercise || null"
+			:history="historyDrawerItem?.history || null"
+			:unit="unit"
+			@close="showHistoryDrawer = false"
+		/>
 	</view>
 </template>
 
@@ -407,7 +522,8 @@
 		getExerciseHistory,
 		createWorkoutSession,
 		getWorkoutTemplates,
-		createWorkoutTemplate
+		createWorkoutTemplate,
+		updateWorkoutTemplate
 	} from '../../api/workout'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
 	import {
@@ -427,10 +543,17 @@
 		clearActiveDraft,
 		getDraftElapsedSeconds,
 		isTimedExercise,
-		isSetBeatingPR
+		isSetBeatingPR,
+		getSupersetStyle,
+		hasTemplateChanged,
+		loadRecentExerciseIds,
+		recordRecentExerciseIds
 	} from '../../utils/workoutSession'
 	import AppleIcon from '../../components/AppleIcon.vue'
 	import WorkoutPosterModal from '../../components/WorkoutPosterModal.vue'
+	import WorkoutKeypad from '../../components/WorkoutKeypad.vue'
+	import PlateCalculatorModal from '../../components/PlateCalculatorModal.vue'
+	import ExerciseHistoryDrawer from '../../components/ExerciseHistoryDrawer.vue'
 
 	function getTodayStr() {
 		const d = new Date()
@@ -438,19 +561,24 @@
 	}
 
 	const REST_OPTIONS = [45, 60, 90, 120, 180]
+	const RPE_PREF_KEY = 'vital_workout_show_rpe_v1'
 
 	export default {
-		components: { AppleIcon, WorkoutPosterModal },
+		components: { AppleIcon, WorkoutPosterModal, WorkoutKeypad, PlateCalculatorModal, ExerciseHistoryDrawer },
 		data() {
 			const today = getTodayStr()
+			let savedRpe = false
+			try { savedRpe = uni.getStorageSync(RPE_PREF_KEY) === '1' } catch (e) {}
 			return {
 				todayStr: today,
 				workoutDate: today,
 				sessionTitle: '自由训练',
 				notes: '',
 				unit: 'kg',
+				showRpe: savedRpe,
 				routines: WORKOUT_ROUTINES.filter(r => r.id !== 'free'),
 				allExercises: [],
+				recentExerciseIds: loadRecentExerciseIds(),
 				sessionItems: [],
 				// 实时计时器（支持切出后后台自动累加）
 				accumulatedSeconds: 0,
@@ -462,27 +590,45 @@
 				restLeft: 0,
 				restExerciseName: '',
 				restTimer: null,
-				// 当前聚焦组（展开单手快捷微调条）
+				// 训记专用底部数字键盘状态
 				activeRow: null,
-				// 动作选择器
+				activeField: 'weight', // 'weight' | 'reps' | 'rpe'
+				replaceOnNextInput: false,
+				// 杠铃片配重计算器
+				showPlateModal: false,
+				plateTargetRef: null, // { eIdx, sIdx }
+				plateTargetWeight: 60,
+				plateTargetReps: 8,
+				// 动作历史档案抽屉
+				showHistoryDrawer: false,
+				historyDrawerItem: null,
+				// 动作选择器（多选批量添加）
 				showExercisePicker: false,
 				replaceTargetIdx: -1,
+				pickerSelectedIds: [],
 				categories: ['全部', '胸部', '背部', '腿部', '肩部', '手臂', '核心', '有氧'],
 				pickerCat: '全部',
 				exSearch: '',
 				customExName: '',
-				// 保存模板弹窗
+				// 保存模板 & 原模板变更回写
 				showSaveTplModal: false,
 				tplNameInput: '',
 				savingTpl: false,
 				templateDraftExercises: [],
+				sourceTemplateId: 0,
+				sourceTemplateOriginal: null,
+				templateChanged: false,
+				updatingSourceTpl: false,
+				templateSynced: false,
+				// 完成前未勾选确认弹窗
+				showFinishConfirm: false,
+				finishDoneCount: 0,
+				finishUncheckedCount: 0,
 				// 提交 & 战报弹窗
 				saving: false,
 				showSummaryModal: false,
 				sessionSummary: null,
 				showPosterModal: false,
-				// 启动参数
-				sourceTemplateId: 0,
 				pendingOpts: {}
 			}
 		},
@@ -506,9 +652,42 @@
 				const kw = (this.exSearch || '').trim().toLowerCase()
 				return this.allExercises.filter(ex => {
 					const catOk = this.pickerCat === '全部' || ex.category === this.pickerCat
-					const kwOk = !kw || (ex.name || '').toLowerCase().includes(kw) || (ex.category || '').toLowerCase().includes(kw)
+					const kwOk = !kw ||
+						(ex.name || '').toLowerCase().includes(kw) ||
+						(ex.category || '').toLowerCase().includes(kw) ||
+						(ex.description || '').toLowerCase().includes(kw)
 					return catOk && kwOk
 				})
+			},
+			recentExercisesList() {
+				if (!this.recentExerciseIds.length || !this.allExercises.length) return []
+				const map = new Map(this.allExercises.map(e => [e.id, e]))
+				return this.recentExerciseIds.map(id => map.get(id)).filter(Boolean).slice(0, 8)
+			},
+			keypadVisible() {
+				return !!(this.activeRow && this.sessionItems[this.activeRow.eIdx]?.sets?.[this.activeRow.sIdx])
+			},
+			activeCellValue() {
+				if (!this.keypadVisible) return ''
+				const s = this.sessionItems[this.activeRow.eIdx].sets[this.activeRow.sIdx]
+				if (this.activeField === 'weight') return s.weight ?? ''
+				if (this.activeField === 'rpe') return s.rpe ?? ''
+				return s.reps ?? ''
+			},
+			activeItemIsTimed() {
+				if (!this.keypadVisible) return false
+				return this.isTimed(this.sessionItems[this.activeRow.eIdx].exercise)
+			},
+			activeCanCopyPrev() {
+				if (!this.keypadVisible) return false
+				return !!this.getPrevSet(this.sessionItems[this.activeRow.eIdx], this.activeRow.sIdx)
+			},
+			activeCanDeleteSet() {
+				if (!this.keypadVisible) return false
+				return (this.sessionItems[this.activeRow.eIdx]?.sets?.length || 0) > 1
+			},
+			canUpdateSourceTemplate() {
+				return this.sourceTemplateId > 0 && this.templateChanged && !this.templateSynced
 			}
 		},
 		async onLoad(opts) {
@@ -619,6 +798,7 @@
 						const tpl = (res?.data || []).find(t => String(t.id) === String(opts.templateId))
 						if (tpl) {
 							this.sourceTemplateId = tpl.id
+							this.sourceTemplateOriginal = tpl
 							this.sessionTitle = tpl.name
 							for (const te of tpl.exercises || []) {
 								const matched = this.allExercises.find(e => e.id === te.exercise_id) || {
@@ -714,6 +894,87 @@
 				this.persistDraft()
 				uni.showToast({ title: `已切换为 ${newUnit}`, icon: 'none' })
 			},
+			toggleRpe() {
+				this.showRpe = !this.showRpe
+				try { uni.setStorageSync(RPE_PREF_KEY, this.showRpe ? '1' : '0') } catch (e) {}
+				if (!this.showRpe && this.activeField === 'rpe') {
+					this.activeField = 'reps'
+				}
+				uni.showToast({ title: this.showRpe ? '已开启 RPE 强度记录' : '已隐藏 RPE 列', icon: 'none' })
+			},
+			getSupersetCardStyle(group) {
+				const st = getSupersetStyle(group)
+				if (!st) return {}
+				return { borderLeft: `8rpx solid ${st.border}` }
+			},
+			getSupersetBadgeStyle(group) {
+				const st = getSupersetStyle(group)
+				if (!st) return {}
+				return { background: st.bg, color: st.color }
+			},
+			toggleItemNote(eIdx) {
+				const item = this.sessionItems[eIdx]
+				if (!item) return
+				item.showNoteInput = !item.showNoteInput
+			},
+			toggleSuperset(eIdx) {
+				const item = this.sessionItems[eIdx]
+				if (!item) return
+				if (item.supersetGroup) {
+					const oldGroup = item.supersetGroup
+					item.supersetGroup = ''
+					// 若该组仅剩 1 个动作则一并解绑
+					const remaining = this.sessionItems.filter(it => it.supersetGroup === oldGroup)
+					if (remaining.length === 1) remaining[0].supersetGroup = ''
+					this.persistDraft()
+					uni.showToast({ title: '已解除超级组', icon: 'none' })
+					return
+				}
+				if (this.sessionItems.length < 2) {
+					uni.showToast({ title: '至少需要 2 个动作才能组成超级组', icon: 'none' })
+					return
+				}
+				const partner = this.sessionItems[eIdx + 1] || this.sessionItems[eIdx - 1]
+				if (partner && partner.supersetGroup) {
+					item.supersetGroup = partner.supersetGroup
+				} else {
+					const used = new Set(this.sessionItems.map(it => it.supersetGroup).filter(Boolean))
+					const nextLabel = ['A', 'B', 'C', 'D'].find(l => !used.has(l)) || 'A'
+					item.supersetGroup = nextLabel
+					if (partner) partner.supersetGroup = nextLabel
+				}
+				this.persistDraft()
+				uni.showToast({ title: `已编入超级组 ${item.supersetGroup}`, icon: 'none' })
+			},
+			openHistoryDrawer(item) {
+				this.closeKeypad()
+				this.historyDrawerItem = item
+				this.showHistoryDrawer = true
+			},
+			openPlateCalcForItem(eIdx) {
+				const item = this.sessionItems[eIdx]
+				if (!item || !item.sets?.length) return
+				const sIdx = this.activeRow?.eIdx === eIdx ? this.activeRow.sIdx : Math.max(0, item.sets.findIndex(s => !s.done))
+				const safeIdx = sIdx >= 0 ? sIdx : 0
+				const s = item.sets[safeIdx]
+				this.plateTargetRef = { eIdx, sIdx: safeIdx }
+				this.plateTargetWeight = parseFloat(s.weight) || (this.unit === 'lbs' ? 135 : 60)
+				this.plateTargetReps = parseInt(s.reps, 10) || 8
+				this.closeKeypad()
+				this.showPlateModal = true
+			},
+			openPlateCalcFromKeypad() {
+				if (!this.keypadVisible) return
+				this.openPlateCalcForItem(this.activeRow.eIdx)
+			},
+			onPlateApplied(weightStr) {
+				if (!this.plateTargetRef) return
+				const s = this.sessionItems[this.plateTargetRef.eIdx]?.sets?.[this.plateTargetRef.sIdx]
+				if (s) {
+					s.weight = String(weightStr)
+					this.persistDraft()
+				}
+			},
 			// --- 模板与动作增删改排 ---
 			async applyRoutine(routine) {
 				this.sessionTitle = routine.title
@@ -731,11 +992,15 @@
 					uid,
 					exercise,
 					restTime,
+					supersetGroup: '',
+					notes: '',
+					showNoteInput: false,
 					history: null,
 					sets: Array.from({ length: defaultSets }, () => ({
 						weight: '',
-						reps: '10',
+						reps: this.isTimed(exercise) ? '60' : '10',
 						set_type: 'normal',
+						rpe: '',
 						done: false
 					}))
 				}
@@ -755,6 +1020,7 @@
 								weight: kgToDisplay(ls.weight, this.unit),
 								reps: String(ls.reps || 10),
 								set_type: ls.set_type || 'normal',
+								rpe: ls.rpe > 0 ? String(ls.rpe) : '',
 								done: false
 							}))
 						}
@@ -762,12 +1028,51 @@
 				} catch (e) {}
 			},
 			openAddPicker() {
+				this.closeKeypad()
 				this.replaceTargetIdx = -1
+				this.pickerSelectedIds = []
+				this.recentExerciseIds = loadRecentExerciseIds()
 				this.showExercisePicker = true
 			},
 			openReplacePicker(eIdx) {
+				this.closeKeypad()
 				this.replaceTargetIdx = eIdx
+				this.pickerSelectedIds = []
 				this.showExercisePicker = true
+			},
+			isPickerSelected(exId) {
+				return this.pickerSelectedIds.includes(exId)
+			},
+			getPickerSelectedOrder(exId) {
+				const idx = this.pickerSelectedIds.indexOf(exId)
+				return idx >= 0 ? idx + 1 : ''
+			},
+			async onPickerExerciseTap(ex) {
+				if (this.replaceTargetIdx >= 0) {
+					await this.selectExerciseFromPicker(ex)
+					return
+				}
+				const idx = this.pickerSelectedIds.indexOf(ex.id)
+				if (idx >= 0) {
+					this.pickerSelectedIds.splice(idx, 1)
+				} else {
+					this.pickerSelectedIds.push(ex.id)
+				}
+			},
+			async confirmMultiSelectExercises() {
+				if (this.pickerSelectedIds.length === 0) return
+				const ids = [...this.pickerSelectedIds]
+				this.pickerSelectedIds = []
+				this.showExercisePicker = false
+				const map = new Map(this.allExercises.map(e => [e.id, e]))
+				for (const id of ids) {
+					const ex = map.get(id)
+					if (ex) {
+						await this.appendExerciseItem(ex, 3, 90)
+					}
+				}
+				recordRecentExerciseIds(ids)
+				this.recentExerciseIds = loadRecentExerciseIds()
 			},
 			async selectExerciseFromPicker(ex) {
 				this.showExercisePicker = false
@@ -777,10 +1082,12 @@
 					target.history = null
 					await this.hydrateExerciseHistory(target)
 					this.replaceTargetIdx = -1
+					recordRecentExerciseIds([ex.id])
 					this.persistDraft()
 					return
 				}
 				await this.appendExerciseItem(ex, 3, 90)
+				recordRecentExerciseIds([ex.id])
 			},
 			async createAndSelectExercise() {
 				const name = (this.customExName || '').trim()
@@ -823,15 +1130,79 @@
 				this.persistDraft()
 				uni.showToast({ title: `${item.exercise.name} 组间休息 ${item.restTime}s`, icon: 'none' })
 			},
-			// --- 训记风单组操作 ---
-			activateRow(eIdx, sIdx) {
+			// --- 训记风底部专属键盘 & 单组操作 ---
+			openKeypad(eIdx, sIdx, field = 'weight') {
+				const sameCell = this.activeRow && this.activeRow.eIdx === eIdx && this.activeRow.sIdx === sIdx && this.activeField === field
 				this.activeRow = { eIdx, sIdx }
+				this.activeField = field
+				this.replaceOnNextInput = !sameCell && field !== 'rpe'
 			},
-			clearActiveRow() {
+			closeKeypad() {
 				this.activeRow = null
+				this.replaceOnNextInput = false
 			},
 			isRowActive(eIdx, sIdx) {
 				return this.activeRow && this.activeRow.eIdx === eIdx && this.activeRow.sIdx === sIdx
+			},
+			isFieldActive(eIdx, sIdx, field) {
+				return this.isRowActive(eIdx, sIdx) && this.activeField === field
+			},
+			onKeypadValueChange(val) {
+				if (!this.keypadVisible) return
+				const s = this.sessionItems[this.activeRow.eIdx].sets[this.activeRow.sIdx]
+				if (this.activeField === 'weight') s.weight = val
+				else if (this.activeField === 'rpe') s.rpe = val
+				else s.reps = val
+				this.persistDraft()
+			},
+			onKeypadStep(delta) {
+				if (!this.keypadVisible) return
+				this.replaceOnNextInput = false
+				if (this.activeField === 'weight') {
+					this.adjustWeight(this.activeRow.eIdx, this.activeRow.sIdx, delta)
+				} else if (this.activeField === 'reps') {
+					this.adjustReps(this.activeRow.eIdx, this.activeRow.sIdx, delta)
+				}
+			},
+			onKeypadNextField() {
+				if (!this.keypadVisible) return
+				const { eIdx, sIdx } = this.activeRow
+				if (this.activeField === 'weight') {
+					this.openKeypad(eIdx, sIdx, 'reps')
+					return
+				}
+				if (this.activeField === 'reps' && this.showRpe) {
+					this.openKeypad(eIdx, sIdx, 'rpe')
+					return
+				}
+				const item = this.sessionItems[eIdx]
+				if (item && sIdx + 1 < item.sets.length) {
+					this.openKeypad(eIdx, sIdx + 1, 'weight')
+				} else {
+					this.closeKeypad()
+				}
+			},
+			onKeypadDoneSet() {
+				if (!this.keypadVisible) return
+				const { eIdx, sIdx } = this.activeRow
+				const s = this.sessionItems[eIdx]?.sets?.[sIdx]
+				if (s && !s.done) {
+					this.toggleSetDone(eIdx, sIdx)
+				} else {
+					this.closeKeypad()
+				}
+			},
+			onKeypadCopyPrev() {
+				if (!this.keypadVisible) return
+				this.copyPreviousSet(this.activeRow.eIdx, this.activeRow.sIdx)
+			},
+			onKeypadDuplicateSet() {
+				if (!this.keypadVisible) return
+				this.duplicateSet(this.activeRow.eIdx, this.activeRow.sIdx)
+			},
+			onKeypadDeleteSet() {
+				if (!this.keypadVisible) return
+				this.removeSet(this.activeRow.eIdx, this.activeRow.sIdx)
 			},
 			toggleSetType(eIdx, sIdx) {
 				const s = this.sessionItems[eIdx]?.sets?.[sIdx]
@@ -932,7 +1303,34 @@
 						} catch (e) {}
 						uni.showToast({ title: '新 PR 达成！', icon: 'success' })
 					}
+
+					// 超级组智能串联：同一超级组内还有同轮次未完成的动作，则先引导继续，不打断节奏
+					if (item.supersetGroup) {
+						const groupItems = this.sessionItems
+							.map((it, idx) => ({ it, idx }))
+							.filter(x => x.it.supersetGroup === item.supersetGroup)
+						const pendingPartner = groupItems.find(x =>
+							x.idx !== eIdx &&
+							x.it.sets[sIdx] &&
+							!x.it.sets[sIdx].done
+						)
+						if (pendingPartner) {
+							this.openKeypad(pendingPartner.idx, sIdx, 'reps')
+							uni.showToast({
+								title: `超级组 ${item.supersetGroup} → 继续「${pendingPartner.it.exercise.name}」`,
+								icon: 'none'
+							})
+							return
+						}
+					}
+
 					this.startRestTimer(item.restTime || 90, item.exercise.name)
+					// 若本动作还有下一组，自动收起或切到下一组
+					if (sIdx + 1 < item.sets.length) {
+						this.closeKeypad()
+					} else {
+						this.closeKeypad()
+					}
 				}
 			},
 			// --- 组间休息倒计时（结束时强震动提醒） ---
@@ -1013,8 +1411,48 @@
 					this.savingTpl = false
 				}
 			},
-			// --- 提交整场训练会话 ---
-			async finishSession() {
+			// --- 完成前未勾选组智能检测 & 整场提交 ---
+			handleFinishTap() {
+				if (this.saving) return
+				if (!checkLoggedIn()) { requireLogin(); return }
+				this.closeKeypad()
+				if (this.sessionItems.length === 0) {
+					uni.showToast({ title: '请先添加至少一个动作', icon: 'none' })
+					return
+				}
+
+				let doneValid = 0
+				let uncheckedValid = 0
+				for (const item of this.sessionItems) {
+					for (const s of item.sets || []) {
+						const r = parseInt(s.reps, 10)
+						const wDisplay = s.weight === '' || s.weight === null || s.weight === undefined ? 0 : parseFloat(s.weight)
+						if (!Number.isNaN(wDisplay) && wDisplay >= 0 && r > 0) {
+							if (s.done) doneValid++
+							else uncheckedValid++
+						}
+					}
+				}
+
+				if (doneValid + uncheckedValid === 0) {
+					uni.showToast({ title: '请至少填写一组有效的重量和次数', icon: 'none' })
+					return
+				}
+
+				if (uncheckedValid > 0) {
+					this.finishDoneCount = doneValid
+					this.finishUncheckedCount = uncheckedValid
+					this.showFinishConfirm = true
+					return
+				}
+
+				this.finishSession('done_only')
+			},
+			submitFinishWithMode(mode) {
+				this.showFinishConfirm = false
+				this.finishSession(mode)
+			},
+			async finishSession(mode = 'all') {
 				if (this.saving) return
 				if (!checkLoggedIn()) { requireLogin(); return }
 				if (this.sessionItems.length === 0) {
@@ -1024,25 +1462,32 @@
 
 				const payloadItems = []
 				for (const item of this.sessionItems) {
-					// 如果该动作有已勾选完成的组，优先提交已完成的组；若用户未勾选则提交全部有效组
-					const hasDone = item.sets.some(s => s.done)
-					const sourceSets = hasDone ? item.sets.filter(s => s.done) : item.sets
+					const sourceSets = mode === 'done_only'
+						? item.sets.filter(s => s.done)
+						: item.sets
 					const validSets = []
 					for (const s of sourceSets) {
 						const r = parseInt(s.reps, 10)
-						const wDisplay = s.weight === '' || s.weight === null ? 0 : parseFloat(s.weight)
+						const wDisplay = s.weight === '' || s.weight === null || s.weight === undefined ? 0 : parseFloat(s.weight)
+						const rpeVal = s.rpe ? parseFloat(s.rpe) : 0
 						if (!Number.isNaN(wDisplay) && wDisplay >= 0 && r > 0) {
-							validSets.push({
+							const entry = {
 								weight: displayToKg(wDisplay, this.unit),
 								reps: r,
 								set_type: s.set_type === 'normal' ? '' : s.set_type
-							})
+							}
+							if (rpeVal >= 5 && rpeVal <= 10) {
+								entry.rpe = rpeVal
+							}
+							validSets.push(entry)
 						}
 					}
 					if (validSets.length > 0) {
 						payloadItems.push({
 							exercise_id: item.exercise.id,
 							rest_time: item.restTime || 90,
+							superset_group: item.supersetGroup || '',
+							notes: (item.notes || '').trim(),
 							set_details: validSets
 						})
 					}
@@ -1052,6 +1497,9 @@
 					uni.showToast({ title: '请至少填写一组有效的重量和次数', icon: 'none' })
 					return
 				}
+
+				this.templateChanged = this.sourceTemplateId > 0 && hasTemplateChanged(this.sourceTemplateOriginal, this.sessionItems)
+				this.templateSynced = false
 
 				this.saving = true
 				try {
@@ -1066,6 +1514,7 @@
 						notes: (this.notes || '').trim(),
 						items: payloadItems
 					})
+					recordRecentExerciseIds(payloadItems.map(it => it.exercise_id))
 					clearActiveDraft()
 					this.stopClock()
 					this.stopRestTimer()
@@ -1073,6 +1522,29 @@
 					this.showSummaryModal = true
 				} catch (e) {} finally {
 					this.saving = false
+				}
+			},
+			async syncUpdateSourceTemplate() {
+				if (!this.sourceTemplateId || this.updatingSourceTpl) return
+				const exercises = this.sessionItems.map(item => ({
+					exercise_id: item.exercise.id,
+					exercise_name: item.exercise.name,
+					category: item.exercise.category || '',
+					default_sets: Math.max(1, item.sets.length),
+					rest_time: item.restTime || 90
+				}))
+				if (exercises.length === 0) return
+				this.updatingSourceTpl = true
+				try {
+					await updateWorkoutTemplate(this.sourceTemplateId, {
+						name: this.sourceTemplateOriginal?.name || this.sessionTitle || '我的训练模板',
+						description: this.sourceTemplateOriginal?.description || '',
+						exercises
+					})
+					this.templateSynced = true
+					uni.showToast({ title: '已同步更新原模板', icon: 'success' })
+				} catch (e) {} finally {
+					this.updatingSourceTpl = false
 				}
 			},
 			copyReport() {
@@ -1099,6 +1571,9 @@
 	padding-bottom: 220rpx;
 	min-height: 100vh;
 	background: $color-bg;
+	&.keypad-open {
+		padding-bottom: 620rpx;
+	}
 }
 
 // --- Sticky Top Nav ---
@@ -1905,7 +2380,249 @@
 	@include press-effect;
 
 	&.poster { background: var(--accent-fill); color: #ffffff; grid-column: span 2; }
+	&.update-tpl { background: #34C759; color: #ffffff; }
 	&.secondary { background: var(--accent-tint); color: var(--accent-text); }
 	&.done { background: $color-fill; color: $color-label; grid-column: span 2; }
+}
+
+// --- v2.7 Xunji Pro Enhancements ---
+.unit-pill.rpe-on {
+	background: rgba(175, 82, 222, 0.16) !important;
+	color: #AF52DE !important;
+}
+
+.superset-tag {
+	font-size: 20rpx;
+	font-weight: 700;
+	padding: 4rpx 12rpx;
+	border-radius: 999rpx;
+}
+
+.ex-hist-link {
+	font-size: 20rpx;
+	color: var(--accent-text);
+	font-weight: 600;
+	margin-left: 4rpx;
+}
+
+.pinned-memo {
+	display: flex;
+	align-items: flex-start;
+	gap: 10rpx;
+	background: rgba(255, 204, 0, 0.14);
+	border-left: 6rpx solid #FFCC00;
+	border-radius: 12rpx;
+	padding: 10rpx 14rpx;
+	margin-bottom: 10rpx;
+}
+
+.pinned-memo-tag {
+	font-size: 18rpx;
+	font-weight: 700;
+	color: #A66E00;
+	background: rgba(255, 204, 0, 0.28);
+	padding: 2rpx 8rpx;
+	border-radius: 8rpx;
+	flex-shrink: 0;
+}
+
+.pinned-memo-text {
+	font-size: 22rpx;
+	color: $color-label;
+	line-height: 1.4;
+}
+
+.ex-note-bar {
+	margin-bottom: 10rpx;
+}
+
+.ex-note-input {
+	width: 100%;
+	height: 68rpx;
+	background: $color-fill;
+	border-radius: 14rpx;
+	padding: 0 18rpx;
+	font-size: 24rpx;
+	color: $color-label;
+	box-sizing: border-box;
+}
+
+.ex-toolbar {
+	flex-wrap: wrap;
+	gap: 8rpx;
+}
+
+.tool-btn {
+	&.active {
+		background: rgba(255, 204, 0, 0.18);
+		text { color: #A66E00; font-weight: 600; }
+	}
+	&.superset {
+		background: rgba(175, 82, 222, 0.14);
+		text { color: #AF52DE; font-weight: 600; }
+	}
+	text.purple { color: #AF52DE; }
+}
+
+.col-rpe {
+	width: 84rpx;
+	padding: 0 4rpx;
+	flex-shrink: 0;
+}
+
+.set-table-head.with-rpe,
+.set-row.with-rpe {
+	.col-prev { width: 108rpx; }
+	.col-reps { width: 102rpx; }
+}
+
+.set-cell-btn {
+	width: 100%;
+	height: 68rpx;
+	background: $color-fill;
+	border-radius: $radius-sm;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	border: 2rpx solid transparent;
+	transition: border-color 0.15s ease, background 0.15s ease;
+
+	text {
+		font-size: $font-headline;
+		font-weight: 700;
+		color: $color-label;
+	}
+
+	&.empty text {
+		color: $color-label-quaternary;
+	}
+
+	&.focused {
+		border-color: var(--accent-fill);
+		background: $color-bg-elevated;
+		box-shadow: 0 0 0 4rpx var(--accent-tint);
+	}
+
+	&.rpe-btn {
+		text {
+			font-size: 24rpx;
+			color: $color-label-tertiary;
+		}
+		&.hasVal {
+			background: rgba(175, 82, 222, 0.14);
+			text { color: #AF52DE; }
+		}
+	}
+}
+
+.rest-floating.raised {
+	bottom: calc(536rpx + env(safe-area-inset-bottom));
+}
+
+.recent-ex-wrap {
+	margin-bottom: $spacing-sm;
+}
+
+.recent-ex-label {
+	display: block;
+	font-size: 20rpx;
+	font-weight: 600;
+	color: $color-label-tertiary;
+	margin-bottom: 8rpx;
+}
+
+.recent-ex-scroll {
+	white-space: nowrap;
+}
+
+.recent-ex-row {
+	display: inline-flex;
+	gap: 8rpx;
+}
+
+.recent-ex-chip {
+	padding: 8rpx 18rpx;
+	border-radius: 999rpx;
+	background: var(--accent-tint);
+	color: var(--accent-text);
+	font-size: 22rpx;
+	font-weight: 600;
+	&.selected {
+		background: var(--accent-fill);
+		color: #ffffff;
+	}
+}
+
+.picker-item.selected {
+	background: var(--accent-tint);
+	border-radius: 14rpx;
+	padding-left: 14rpx;
+	padding-right: 14rpx;
+}
+
+.pi-main {
+	flex: 1;
+	min-width: 0;
+	padding-right: 12rpx;
+}
+
+.pi-check {
+	width: 52rpx;
+	height: 52rpx;
+	border-radius: 50%;
+	background: $color-fill;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	text { font-size: 26rpx; font-weight: 700; color: var(--accent-text); }
+	&.checked {
+		background: var(--accent-fill);
+		text { color: #ffffff; }
+	}
+}
+
+.picker-confirm-bar {
+	padding-top: $spacing-sm;
+	border-top: 0.5rpx solid $color-separator;
+}
+
+.picker-confirm-btn {
+	@include primary-button;
+	text {
+		color: #ffffff;
+		font-size: $font-subhead;
+		font-weight: 600;
+	}
+}
+
+.finish-opt-stack {
+	display: flex;
+	flex-direction: column;
+	gap: 12rpx;
+}
+
+.finish-opt-btn {
+	height: 84rpx;
+	border-radius: $radius-md;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	@include press-effect;
+	text { font-size: $font-subhead; font-weight: 600; }
+
+	&.primary {
+		background: var(--accent-fill);
+		text { color: #ffffff; }
+	}
+	&.secondary {
+		background: var(--accent-tint);
+		text { color: var(--accent-text); }
+	}
+	&.cancel {
+		background: $color-fill;
+		text { color: $color-label-secondary; }
+	}
 }
 </style>

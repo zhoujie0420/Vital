@@ -95,6 +95,36 @@ func TestComputeExerciseHistory(t *testing.T) {
 	if hist.Estimated1RM != 93.3 {
 		t.Fatalf("Estimated1RM: got %v, want 93.3", hist.Estimated1RM)
 	}
+	if len(hist.RecentSessions) != 2 {
+		t.Fatalf("RecentSessions len: got %d, want 2", len(hist.RecentSessions))
+	}
+}
+
+func TestSummarizeSetsWithRPEAndHistoryLastNote(t *testing.T) {
+	sets := []model.SetItem{
+		{Weight: 80, Reps: 8, RPE: 8.4},
+		{Weight: 85, Reps: 6, RPE: 11.5}, // out-of-range -> 0
+		{Weight: 60, Reps: 10, SetType: "warmup", RPE: 6},
+	}
+	_, _, _, encoded, err := SummarizeSets(sets)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	parsed := ParseWorkoutSets(model.Workout{SetDetails: encoded})
+	if parsed[0].RPE != 8.5 {
+		t.Fatalf("expected rounded RPE 8.5, got %v", parsed[0].RPE)
+	}
+	if parsed[1].RPE != 0 {
+		t.Fatalf("expected out-of-range RPE cleared to 0, got %v", parsed[1].RPE)
+	}
+
+	hist := ComputeExerciseHistory(1, []model.Workout{
+		{ID: 3, ExerciseID: 1, Weight: 80, Sets: 3, Reps: 8, Notes: ""},
+		{ID: 2, ExerciseID: 1, Weight: 75, Sets: 3, Reps: 8, Notes: "  座椅调第4档，下次加2.5kg  "},
+	})
+	if hist.LastNote != "座椅调第4档，下次加2.5kg" {
+		t.Fatalf("expected LastNote preserved, got %q", hist.LastNote)
+	}
 }
 
 func TestComputeSetsVolume(t *testing.T) {

@@ -3,7 +3,22 @@
  */
 
 export const DRAFT_STORAGE_KEY = 'vital_active_workout_draft_v1'
+const RECENT_EXERCISES_KEY = 'vital_recent_exercises_v1'
 export const KG_TO_LBS = 2.20462
+
+export const RPE_OPTIONS = [6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10]
+
+export const SUPERSET_COLORS = {
+  A: { bg: 'rgba(175, 82, 222, 0.14)', color: '#AF52DE', border: '#AF52DE' },
+  B: { bg: 'rgba(255, 149, 0, 0.14)', color: '#FF9500', border: '#FF9500' },
+  C: { bg: 'rgba(0, 199, 190, 0.14)', color: '#00A8C8', border: '#00A8C8' },
+  D: { bg: 'rgba(255, 45, 85, 0.14)', color: '#FF2D55', border: '#FF2D55' }
+}
+
+export function getSupersetStyle(group) {
+  if (!group) return null
+  return SUPERSET_COLORS[group] || SUPERSET_COLORS.A
+}
 
 export const WORKOUT_ROUTINES = [
   {
@@ -429,4 +444,123 @@ export function buildWorkoutReportText(summary) {
   }
 
   return lines.join('\n')
+}
+
+/**
+ * 读写用户最近练过的动作 ID 列表（最多保留 12 个）
+ */
+export function loadRecentExerciseIds() {
+  const storage = getStorage()
+  if (!storage) return []
+  try {
+    const raw = storage.get(RECENT_EXERCISES_KEY)
+    if (!raw) return []
+    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw
+    return Array.isArray(parsed) ? parsed.filter(id => Number(id) > 0) : []
+  } catch {
+    return []
+  }
+}
+
+export function recordRecentExerciseIds(ids) {
+  const storage = getStorage()
+  if (!storage || !Array.isArray(ids) || ids.length === 0) return
+  const prev = loadRecentExerciseIds()
+  const merged = []
+  const seen = new Set()
+  for (const id of [...ids, ...prev]) {
+    const n = Number(id)
+    if (n > 0 && !seen.has(n)) {
+      seen.add(n)
+      merged.push(n)
+    }
+    if (merged.length >= 12) break
+  }
+  try {
+    storage.set(RECENT_EXERCISES_KEY, JSON.stringify(merged))
+  } catch {}
+}
+
+/**
+ * 判断当前训练内容相对于来源自定义模板是否发生结构性改动（动作/顺序/组数/休息时长）
+ */
+export function hasTemplateChanged(originalTpl, sessionItems) {
+  if (!originalTpl || !Array.isArray(originalTpl.exercises) || !Array.isArray(sessionItems)) {
+    return false
+  }
+  const orig = originalTpl.exercises
+  if (orig.length !== sessionItems.length) return true
+  for (let i = 0; i < orig.length; i++) {
+    const o = orig[i]
+    const cur = sessionItems[i]
+    if (!cur || !cur.exercise) return true
+    if (Number(o.exercise_id) !== Number(cur.exercise.id)) return true
+    if (Number(o.default_sets || 3) !== Number((cur.sets || []).length)) return true
+    if (Number(o.rest_time || 90) !== Number(cur.restTime || 90)) return true
+  }
+  return false
+}
+
+const MUSCLE_RECOVERY_GROUPS = [
+  { key: '胸部', short: '胸', color: '#FA114F', recoverHours: 60 },
+  { key: '背部', short: '背', color: '#007AFF', recoverHours: 60 },
+  { key: '腿部', short: '腿', color: '#AF52DE', recoverHours: 72 },
+  { key: '肩部', short: '肩', color: '#FF9500', recoverHours: 48 },
+  { key: '手臂', short: '臂', color: '#34C759', recoverHours: 48 },
+  { key: '核心', short: '核', color: '#00C7BE', recoverHours: 36 }
+]
+
+/**
+ * 基于历史训练记录推算 6 大主肌群当前的疲劳/恢复百分比（用于训练主页辅助决策今日分化）
+ */
+export function computeMuscleRecovery(workouts, now = new Date()) {
+  const nowMs = now instanceof Date ? now.getTime() : Date.now()
+  const latestByCat = {}
+
+  for (const w of workouts || []) {
+    const rawCat = String(w?.exercise?.category || '').trim()
+    const matched = MUSCLE_RECOVERY_GROUPS.find(g => g.key === rawCat || g.short === rawCat)
+    if (!matched || !w.workout_date) continue
+    const ts = new Date(w.workout_date).getTime()
+    if (Number.isNaN(ts) || ts > nowMs + 86400000) continue
+    if (!latestByCat[matched.key] || ts > latestByCat[matched.key]) {
+      latestByCat[matched.key] = ts
+    }
+  }
+
+  return MUSCLE_RECOVERY_GROUPS.map(g => {
+    const lastTs = latestByCat[g.key]
+    if (!lastTs) {
+      return {
+        ...g,
+        percent: 100,
+        status: 'ready',
+        statusText: '可开练',
+        agoText: '近期未练'
+      }
+    }
+    const hours = Math.max(0, (nowMs - lastTs) / 3600000)
+    const ratio = Math.min(1, hours / g.recoverHours)
+    const percent = Math.max(15, Math.min(100, Math.round(15 + ratio * 85)))
+    const days = Math.floor(hours / 24)
+    const agoText = hours < 24 ? `${Math.max(1, Math.round(hours))}h 前` : `${days} 天前`
+
+    let status = 'ready'
+    let statusText = '已恢复'
+    if (percent < 50) {
+      status = 'fatigued'
+      statusText = '疲劳中'
+    } else if (percent < 90) {
+      status = 'recovering'
+      statusText = '恢复中'
+    }
+
+    return {
+      ...g,
+      percent,
+      status,
+      statusText,
+      agoText
+    }
+  })
 }

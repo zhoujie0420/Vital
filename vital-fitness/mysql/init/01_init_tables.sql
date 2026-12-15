@@ -66,6 +66,7 @@ CREATE TABLE IF NOT EXISTS workouts (
     duration_seconds INT DEFAULT 0 COMMENT '本次训练总时长(秒)',
     session_id VARCHAR(64) DEFAULT '' COMMENT '同一次实时训练会话ID',
     session_title VARCHAR(100) DEFAULT '' COMMENT '训练会话名称',
+    superset_group VARCHAR(16) DEFAULT '' COMMENT '超级组标识(A/B/C)',
 
     feeling TINYINT DEFAULT 3 COMMENT '训练感受(1-5分)',
     notes TEXT,

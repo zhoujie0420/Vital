@@ -46,6 +46,7 @@
 			<view v-for="(w, i) in workouts" :key="w.id" class="workout-card">
 				<view class="card-top">
 					<view class="card-title-group">
+						<text v-if="w.superset_group" class="card-superset">超级组 {{ w.superset_group }}</text>
 						<text class="card-name">{{ w.exercise.name }}</text>
 						<text v-if="w.duration_seconds > 0" class="card-duration">{{ Math.max(1, Math.round(w.duration_seconds / 60)) }} 分钟</text>
 					</view>
@@ -76,7 +77,7 @@
 						class="set-chip"
 						:class="getSetChipCls(s)"
 					>
-						{{ getSetChipPrefix(parseSetDetails(w), idx) }}: {{ s.weight > 0 ? s.weight + 'kg' : '自重' }}×{{ s.reps }}
+						{{ getSetChipPrefix(parseSetDetails(w), idx) }}: {{ s.weight > 0 ? s.weight + 'kg' : '自重' }}×{{ s.reps }}{{ s.rpe > 0 ? ' @' + s.rpe : '' }}
 					</text>
 				</view>
 				<text v-if="w.notes" class="card-notes">{{ w.notes }}</text>
@@ -108,6 +109,7 @@
 				<text class="esh-col esh-idx">组别</text>
 				<text class="esh-col esh-w">重量 (kg)</text>
 				<text class="esh-col esh-r">次数</text>
+				<text class="esh-col esh-rpe">RPE</text>
 				<text class="esh-col esh-del"></text>
 			</view>
 
@@ -131,6 +133,12 @@
 						v-model="s.reps"
 						class="edit-set-input"
 						placeholder="10"
+					/>
+					<input
+						type="digit"
+						v-model="s.rpe"
+						class="edit-set-input rpe-input"
+						placeholder="选填"
 					/>
 					<text
 						class="edit-set-del"
@@ -282,14 +290,16 @@
 					this.editSets = parsed.map(s => ({
 						weight: String(s.weight ?? 0),
 						reps: String(s.reps ?? 10),
-						set_type: normalizeSetType(s.set_type)
+						set_type: normalizeSetType(s.set_type),
+						rpe: s.rpe > 0 ? String(s.rpe) : ''
 					}))
 				} else {
 					const cnt = Math.max(1, w.sets || 1)
 					this.editSets = Array.from({ length: cnt }, () => ({
 						weight: String(w.weight ?? 0),
 						reps: String(w.reps ?? 10),
-						set_type: 'normal'
+						set_type: 'normal',
+						rpe: ''
 					}))
 				}
 				this.editForm = { notes: w.notes || '' }
@@ -317,11 +327,16 @@
 					const w = s.weight === '' || s.weight === null ? 0 : parseFloat(s.weight)
 					const r = parseInt(s.reps, 10)
 					if (!Number.isNaN(w) && w >= 0 && r > 0) {
-						validSets.push({
+						const item = {
 							weight: w,
 							reps: r,
 							set_type: s.set_type === 'normal' ? '' : s.set_type
-						})
+						}
+						const rpeVal = s.rpe ? parseFloat(s.rpe) : 0
+						if (rpeVal >= 5 && rpeVal <= 10) {
+							item.rpe = rpeVal
+						}
+						validSets.push(item)
 					}
 				}
 				if (validSets.length === 0) {
@@ -783,5 +798,23 @@
 	.sheet-save {
 		@include primary-button;
 	}
+}
+
+.card-superset {
+	font-size: 20rpx;
+	font-weight: 700;
+	padding: 4rpx 12rpx;
+	border-radius: 999rpx;
+	background: rgba(175, 82, 222, 0.14);
+	color: #AF52DE;
+}
+
+.esh-rpe {
+	width: 96rpx;
+	text-align: center;
+}
+
+.rpe-input {
+	max-width: 96rpx;
 }
 </style>

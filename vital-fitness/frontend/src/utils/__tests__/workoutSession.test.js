@@ -12,6 +12,10 @@ import {
   formatPreviousSetText,
   isTimedExercise,
   isSetBeatingPR,
+  computeMuscleRecovery,
+  hasTemplateChanged,
+  recordRecentExerciseIds,
+  loadRecentExerciseIds,
   summarizeWorkoutDay,
   buildCalendarMonth,
   buildCurrentWeek,
@@ -199,5 +203,46 @@ describe('workoutSession helpers (v2.2 训记风)', () => {
     const bwHistory = { total_sessions: 2, max_weight: 0, estimated_1rm: 0, max_reps: 15 }
     expect(isSetBeatingPR(bwHistory, { weight: '0', reps: '16', set_type: 'normal' }, 'kg')).toBe(true)
     expect(isSetBeatingPR(bwHistory, { weight: '', reps: '15', set_type: 'normal' }, 'kg')).toBe(false)
+  })
+
+  it('computes muscle recovery percentages from recent workouts', () => {
+    const now = new Date('2026-12-15T16:00:00Z')
+    const recovery = computeMuscleRecovery([
+      { exercise: { category: '胸部' }, workout_date: '2026-12-15T10:00:00Z' }, // 6h ago -> fatigued
+      { exercise: { category: '背部' }, workout_date: '2026-12-11T10:00:00Z' }  // 4d ago -> ready 100%
+    ], now)
+    expect(recovery.length).toBe(6)
+    const chest = recovery.find(r => r.key === '胸部')
+    const back = recovery.find(r => r.key === '背部')
+    const legs = recovery.find(r => r.key === '腿部')
+    expect(chest.status).toBe('fatigued')
+    expect(chest.percent).toBeLessThan(50)
+    expect(back.percent).toBe(100)
+    expect(back.status).toBe('ready')
+    expect(legs.percent).toBe(100)
+    expect(legs.agoText).toBe('近期未练')
+  })
+
+  it('detects template structural changes and records recent exercise IDs', () => {
+    const tpl = {
+      id: 1,
+      exercises: [
+        { exercise_id: 1, default_sets: 3, rest_time: 90 },
+        { exercise_id: 2, default_sets: 3, rest_time: 90 }
+      ]
+    }
+    const unchanged = [
+      { exercise: { id: 1 }, restTime: 90, sets: [{}, {}, {}] },
+      { exercise: { id: 2 }, restTime: 90, sets: [{}, {}, {}] }
+    ]
+    const modifiedSets = [
+      { exercise: { id: 1 }, restTime: 90, sets: [{}, {}, {}, {}] },
+      { exercise: { id: 2 }, restTime: 90, sets: [{}, {}, {}] }
+    ]
+    expect(hasTemplateChanged(tpl, unchanged)).toBe(false)
+    expect(hasTemplateChanged(tpl, modifiedSets)).toBe(true)
+
+    recordRecentExerciseIds([5, 1, 5, 9])
+    expect(loadRecentExerciseIds().slice(0, 3)).toEqual([5, 1, 9])
   })
 })
