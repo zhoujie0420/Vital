@@ -5,7 +5,8 @@ import {
   formatVolume,
   getMuscleColor,
   getStreakLevel,
-  buildFallback30Days
+  buildFallback30Days,
+  extractLatestMeasurements
 } from '../statsChart'
 
 describe('statsChart utilities', () => {
@@ -64,5 +65,38 @@ describe('statsChart utilities', () => {
     expect(seriesSvg).not.toContain('NaN')
     expect(seriesSvg).toContain('#007AFF')
     expect(seriesSvg).toContain('101.3 kg')
+  })
+
+  it('renders dashed target reference line inside bounds when targetLine is set', () => {
+    const uri = buildLineChartSvg([
+      { label: '12/1', value: 72.5 },
+      { label: '12/10', value: 71.2 }
+    ], {
+      color: '#34C759',
+      unit: 'kg',
+      targetLine: { value: 68, label: '目标 68 kg', color: '#FF9500' }
+    })
+    const svg = decodeURIComponent(uri.replace('data:image/svg+xml;utf8,', ''))
+    expect(svg).not.toContain('NaN')
+    expect(svg).toContain('stroke="#FF9500"')
+    expect(svg).toContain('目标 68 kg')
+  })
+
+  it('extracts latest body measurements and deltas from descending weight records', () => {
+    const records = [
+      { id: 3, weight: 70.5, body_fat: 16.5, waist: 79.0 },
+      { id: 2, weight: 71.0, arm: 36.2 },
+      { id: 1, weight: 71.8, body_fat: 17.3, waist: 80.5, arm: 35.8 }
+    ]
+    const list = extractLatestMeasurements(records)
+    const bf = list.find(i => i.key === 'body_fat')
+    const waist = list.find(i => i.key === 'waist')
+    const arm = list.find(i => i.key === 'arm')
+    expect(bf.value).toBe(16.5)
+    expect(bf.delta).toBe(-0.8)
+    expect(waist.value).toBe(79.0)
+    expect(waist.delta).toBe(-1.5)
+    expect(arm.value).toBe(36.2)
+    expect(arm.delta).toBe(0.4)
   })
 })

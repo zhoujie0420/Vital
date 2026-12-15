@@ -25,7 +25,13 @@ func (h *WeightHandler) Create(c *gin.Context) {
 	}
 	r, err := h.weightService.Create(userID, &req)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		status := http.StatusBadRequest
+		code := 400
+		if err.Error() == "创建体重记录失败" {
+			status = http.StatusInternalServerError
+			code = 500
+		}
+		c.JSON(status, gin.H{"code": code, "message": err.Error()})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "创建成功", "data": r})

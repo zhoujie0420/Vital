@@ -174,3 +174,26 @@ func TestComputeExerciseProgressionAndTrainedExercises(t *testing.T) {
 		t.Fatalf("unexpected trained exercises: %+v", trained)
 	}
 }
+
+func TestComputeBodyMeasurementTrend(t *testing.T) {
+	d1 := time.Date(2026, 12, 1, 8, 0, 0, 0, time.Local)
+	d2 := time.Date(2026, 12, 5, 8, 0, 0, 0, time.Local)
+	d3 := time.Date(2026, 12, 10, 8, 0, 0, 0, time.Local)
+
+	records := []model.WeightRecord{
+		{RecordDate: d1, Weight: 72.0, BodyFat: 18.2, Waist: 82.0},
+		{RecordDate: d2, Weight: 71.5}, // 纯体重记录，应跳过
+		{RecordDate: d3, Weight: 71.0, BodyFat: 17.4, Waist: 80.5, Arm: 36.2},
+	}
+
+	pts := ComputeBodyMeasurementTrend(records)
+	if len(pts) != 2 {
+		t.Fatalf("expected 2 measurement points, got %d", len(pts))
+	}
+	if pts[0].Day != "2026-12-01" || pts[0].BodyFat != 18.2 || pts[0].Waist != 82.0 {
+		t.Fatalf("unexpected first point: %+v", pts[0])
+	}
+	if pts[1].Day != "2026-12-10" || pts[1].BodyFat != 17.4 || pts[1].Arm != 36.2 {
+		t.Fatalf("unexpected second point: %+v", pts[1])
+	}
+}

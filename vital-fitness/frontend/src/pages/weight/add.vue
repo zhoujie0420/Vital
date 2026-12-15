@@ -2,7 +2,7 @@
 	<view class="page" :style="{ paddingTop: topPadding + 'px' }">
 		<view class="nav-bar">
 			<text class="nav-back" @tap="goBack">‹ 返回</text>
-			<text class="nav-title">记录体重</text>
+			<text class="nav-title">记录体重与围度</text>
 			<view class="nav-placeholder"></view>
 		</view>
 
@@ -60,9 +60,58 @@
 			</view>
 		</view>
 
+		<!-- 身体围度与体脂率（选填） -->
+		<view class="card">
+			<view class="measure-head" @tap="showMeasurements = !showMeasurements">
+				<view class="measure-head-left">
+					<text class="measure-title">身体围度与体脂率</text>
+					<text class="measure-tag">{{ filledMeasurementCount > 0 ? '已填 ' + filledMeasurementCount + ' 项' : '选填' }}</text>
+				</view>
+				<view class="measure-head-right">
+					<text
+						v-if="hasLastMeasurements"
+						class="measure-reuse"
+						@tap.stop="applyLastMeasurements"
+					>
+						复用上次
+					</text>
+					<text class="measure-toggle">{{ showMeasurements ? '收起' : '展开' }}</text>
+				</view>
+			</view>
+
+			<view v-if="showMeasurements" class="measure-body">
+				<view class="measure-grid">
+					<view v-for="f in measurementFields" :key="f.key" class="measure-item">
+						<view class="measure-item-head">
+							<view class="measure-dot" :style="{ backgroundColor: f.color }"></view>
+							<text class="measure-label">{{ f.label }}</text>
+							<text class="measure-unit">{{ f.unit }}</text>
+						</view>
+						<input
+							type="digit"
+							v-model="measurements[f.key]"
+							class="measure-input"
+							:placeholder="f.placeholder"
+						/>
+					</view>
+				</view>
+
+				<view class="note-row">
+					<text class="note-label">备注</text>
+					<input
+						type="text"
+						v-model="note"
+						class="note-input"
+						maxlength="100"
+						placeholder="如：晨起空腹 / 训后充血"
+					/>
+				</view>
+			</view>
+		</view>
+
 		<!-- 快捷选择 -->
 		<view class="card">
-			<text class="card-label">快捷选择</text>
+			<text class="card-label">快捷选择体重 (kg)</text>
 			<view class="quick-grid">
 				<text v-for="w in quickWeights" :key="w" class="quick-chip"
 					:class="{ active: weight === String(w) }" @tap="weight = String(w)">
@@ -80,9 +129,10 @@
 </template>
 
 <script>
-	import { createWeight } from '../../api/weight'
+	import { createWeight, getWeights } from '../../api/weight'
 	import { getProfile } from '../../api/user'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
+	import { BODY_MEASUREMENT_FIELDS } from '../../utils/statsChart'
 	import AppleIcon from '../../components/AppleIcon.vue'
 
 	function formatLocalDate(d = new Date()) {
@@ -103,6 +153,18 @@
 				todayKey: today,
 				recordDate: today,
 				inputFocused: false,
+				showMeasurements: true,
+				measurementFields: BODY_MEASUREMENT_FIELDS,
+				measurements: {
+					body_fat: '',
+					waist: '',
+					chest: '',
+					arm: '',
+					hip: '',
+					thigh: ''
+				},
+				lastMeasurementSnapshot: {},
+				note: '',
 				quickWeights: [45, 50, 55, 60, 65, 70, 75, 80, 85, 90]
 			}
 		},
@@ -125,10 +187,17 @@
 				if (bmi < 24) return { label: '正常', cls: 'bmi-ok' }
 				if (bmi < 28) return { label: '超重', cls: 'bmi-warn' }
 				return { label: '肥胖', cls: 'bmi-high' }
+			},
+			filledMeasurementCount() {
+				return BODY_MEASUREMENT_FIELDS.filter(f => parseFloat(this.measurements[f.key]) > 0).length
+			},
+			hasLastMeasurements() {
+				return Object.keys(this.lastMeasurementSnapshot).length > 0
 			}
 		},
 		onShow() {
 			this.loadProfileHeight()
+			this.loadLastMeasurements()
 		},
 		methods: {
 			goBack() { uni.navigateBack() },
@@ -148,6 +217,28 @@
 					}
 				} catch (e) {}
 			},
+			async loadLastMeasurements() {
+				if (!checkLoggedIn()) return
+				try {
+					const res = await getWeights({ page: 1, page_size: 10 })
+					const list = res?.data || []
+					const snapshot = {}
+					for (const f of BODY_MEASUREMENT_FIELDS) {
+						const found = list.find(r => Number(r[f.key] || 0) > 0)
+						if (found) snapshot[f.key] = String(found[f.key])
+					}
+					this.lastMeasurementSnapshot = snapshot
+				} catch (e) {}
+			},
+			applyLastMeasurements() {
+				this.showMeasurements = true
+				for (const f of BODY_MEASUREMENT_FIELDS) {
+					if (this.lastMeasurementSnapshot[f.key]) {
+						this.measurements[f.key] = this.lastMeasurementSnapshot[f.key]
+					}
+				}
+				uni.showToast({ title: '已带入上次围度', icon: 'none' })
+			},
 			async save() {
 				const w = parseFloat(this.weight)
 				if (!w || w <= 0) {
@@ -166,6 +257,13 @@
 						weight: w
 					}
 					if (h > 0) payload.height = h
+					for (const f of BODY_MEASUREMENT_FIELDS) {
+						const v = parseFloat(this.measurements[f.key])
+						if (v > 0) payload[f.key] = v
+					}
+					if (this.note && this.note.trim()) {
+						payload.note = this.note.trim()
+					}
 					await createWeight(payload)
 					uni.showToast({ title: '保存成功', icon: 'success' })
 					setTimeout(() => uni.navigateBack(), 900)
@@ -180,7 +278,7 @@
 
 .page {
 	padding: 0 $spacing-xl;
-	padding-bottom: 160rpx;
+	padding-bottom: 180rpx;
 	min-height: 100vh;
 	background: $color-bg;
 }
@@ -200,7 +298,7 @@
 
 // --- Weight Input Area ---
 .weight-card {
-	padding: $spacing-3xl $spacing-xl;
+	padding: $spacing-2xl $spacing-xl;
 }
 
 .weight-input-area {
@@ -216,7 +314,7 @@
 }
 
 .weight-value {
-	font-size: 120rpx;
+	font-size: 112rpx;
 	font-weight: 700;
 	color: $color-label;
 	letter-spacing: -4rpx;
@@ -323,6 +421,120 @@
 .meta-divider {
 	height: 0.5rpx;
 	background: $color-separator;
+}
+
+// --- Body Measurements ---
+.measure-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.measure-head-left {
+	display: flex;
+	align-items: center;
+	gap: 12rpx;
+}
+
+.measure-title {
+	font-size: $font-subhead;
+	font-weight: 600;
+	color: $color-label;
+}
+
+.measure-tag {
+	font-size: 20rpx;
+	color: $color-label-tertiary;
+	background: $color-fill;
+	padding: 4rpx 12rpx;
+	border-radius: 999rpx;
+}
+
+.measure-head-right {
+	display: flex;
+	align-items: center;
+	gap: 16rpx;
+}
+
+.measure-reuse {
+	font-size: $font-caption1;
+	color: $color-primary;
+	font-weight: 600;
+}
+
+.measure-toggle {
+	font-size: $font-caption1;
+	color: $color-label-tertiary;
+}
+
+.measure-body {
+	margin-top: $spacing-md;
+}
+
+.measure-grid {
+	display: grid;
+	grid-template-columns: repeat(2, 1fr);
+	gap: $spacing-sm;
+}
+
+.measure-item {
+	background: $color-fill;
+	border-radius: $radius-md;
+	padding: 16rpx 18rpx;
+}
+
+.measure-item-head {
+	display: flex;
+	align-items: center;
+	gap: 8rpx;
+	margin-bottom: 8rpx;
+}
+
+.measure-dot {
+	width: 10rpx;
+	height: 10rpx;
+	border-radius: 50%;
+}
+
+.measure-label {
+	font-size: $font-caption1;
+	font-weight: 600;
+	color: $color-label-secondary;
+}
+
+.measure-unit {
+	margin-left: auto;
+	font-size: 20rpx;
+	color: $color-label-quaternary;
+}
+
+.measure-input {
+	font-size: $font-callout;
+	font-weight: 600;
+	color: $color-label;
+	font-variant-numeric: tabular-nums;
+	height: 48rpx;
+}
+
+.note-row {
+	margin-top: $spacing-md;
+	padding-top: $spacing-md;
+	border-top: 0.5rpx solid $color-separator;
+	display: flex;
+	align-items: center;
+	gap: $spacing-md;
+}
+
+.note-label {
+	font-size: $font-footnote;
+	color: $color-label-tertiary;
+	flex-shrink: 0;
+}
+
+.note-input {
+	flex: 1;
+	font-size: $font-footnote;
+	color: $color-label;
 }
 
 // --- Quick Grid ---

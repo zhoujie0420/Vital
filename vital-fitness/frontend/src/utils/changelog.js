@@ -6,9 +6,19 @@
  * type 取值：feature(新增) / improvement(优化) / fix(修复) / security(安全)
  */
 
-export const CURRENT_VERSION = '2.3.0'
+export const CURRENT_VERSION = '2.4.0'
 
 export const CHANGELOG = [
+  {
+    version: '2.4.0',
+    date: '2026-12-15',
+    title: '身体围度追踪与体重目标趋势线',
+    changes: [
+      { type: 'feature', text: '体重记录扩展支持体脂率、腰围、胸围、臂围、臀围、大腿围与备注录入，并支持一键「复用上次围度」' },
+      { type: 'feature', text: '体重列表页新增带目标参考线的体重趋势折线图与「身体围度与体脂」最新快照卡片（自动对比上次变化）' },
+      { type: 'feature', text: '统计页体重趋势折线图接入个人目标体重参考虚线，并新增「身体围度与体脂」多指标切换趋势图' }
+    ]
+  },
   {
     version: '2.3.0',
     date: '2026-12-15',

@@ -12,6 +12,47 @@ const MUSCLE_COLORS = {
   '其他': '#8E8E93'
 }
 
+export const BODY_MEASUREMENT_FIELDS = [
+  { key: 'body_fat', label: '体脂率', unit: '%', color: '#FF9500', placeholder: '如 16.5' },
+  { key: 'waist', label: '腰围', unit: 'cm', color: '#FA114F', placeholder: '如 78.5' },
+  { key: 'chest', label: '胸围', unit: 'cm', color: '#007AFF', placeholder: '如 98.0' },
+  { key: 'arm', label: '臂围', unit: 'cm', color: '#AF52DE', placeholder: '如 36.0' },
+  { key: 'hip', label: '臀围', unit: 'cm', color: '#34C759', placeholder: '如 95.0' },
+  { key: 'thigh', label: '大腿围', unit: 'cm', color: '#00C7BE', placeholder: '如 56.0' }
+]
+
+/**
+ * 从按时间倒序的体重记录中提取每项围度的最新值及与上次测量的差值
+ * @param {Array<Object>} descRecords 按 record_date 倒序排列的记录
+ */
+export function extractLatestMeasurements(descRecords = []) {
+  const result = []
+  for (const field of BODY_MEASUREMENT_FIELDS) {
+    let latest = null
+    let prev = null
+    for (const r of descRecords) {
+      const val = Number(r?.[field.key] || 0)
+      if (val > 0) {
+        if (latest === null) {
+          latest = val
+        } else {
+          prev = val
+          break
+        }
+      }
+    }
+    if (latest !== null) {
+      const delta = prev !== null ? Math.round((latest - prev) * 10) / 10 : null
+      result.push({
+        ...field,
+        value: latest,
+        delta
+      })
+    }
+  }
+  return result
+}
+
 /**
  * 安全格式化 YYYY-MM-DD 为 M/D（避免时区偏移）
  */
@@ -137,8 +178,11 @@ export function buildLineChartSvg(points, options = {}) {
   const plotH = height - padTop - padBottom
 
   const values = valid.map(p => Number(p.value))
-  let minVal = Math.min(...values)
-  let maxVal = Math.max(...values)
+  const hasTarget = options.targetLine && Number(options.targetLine.value) > 0
+  const targetVal = hasTarget ? Number(options.targetLine.value) : null
+  const allVals = hasTarget ? [...values, targetVal] : values
+  let minVal = Math.min(...allVals)
+  let maxVal = Math.max(...allVals)
 
   if (maxVal === minVal) {
     const delta = maxVal === 0 ? 10 : Math.max(Math.abs(maxVal) * 0.12, 2)
@@ -221,6 +265,18 @@ export function buildLineChartSvg(points, options = {}) {
   const labelY = lastPt.y < padTop + 26 ? lastPt.y + 26 : lastPt.y - 14
   const lastTagSvg = `<text x="${lastPt.x.toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="${labelAnchor}" fill="${color}" font-size="19" font-weight="700" font-family="-apple-system, BlinkMacSystemFont, sans-serif">${escapeXml(labelText)}</text>`
 
+  // 目标参考线（如目标体重虚线 + 标签）
+  let targetLineSvg = ''
+  if (hasTarget) {
+    const ty = padTop + plotH - ((targetVal - minVal) / range) * plotH
+    const tColor = options.targetLine.color || '#FF9500'
+    const tText = options.targetLine.label || `目标 ${formatTickValue(targetVal)}${unit ? ' ' + unit : ''}`
+    const tLabelY = ty < padTop + 22 ? ty + 18 : ty - 8
+    targetLineSvg =
+      `<line x1="${padLeft}" y1="${ty.toFixed(1)}" x2="${width - padRight}" y2="${ty.toFixed(1)}" stroke="${tColor}" stroke-width="2" stroke-dasharray="8 6" stroke-opacity="0.88"/>` +
+      `<text x="${padLeft + 8}" y="${tLabelY.toFixed(1)}" text-anchor="start" fill="${tColor}" font-size="17" font-weight="600" font-family="-apple-system, BlinkMacSystemFont, sans-serif">${escapeXml(tText)}</text>`
+  }
+
   const gradId = 'g' + color.replace(/[^a-zA-Z0-9]/g, '')
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}">` +
     `<defs><linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">` +
@@ -228,6 +284,7 @@ export function buildLineChartSvg(points, options = {}) {
     `<stop offset="100%" stop-color="${color}" stop-opacity="0.01"/>` +
     `</linearGradient></defs>` +
     gridSvg +
+    targetLineSvg +
     (areaPath ? `<path d="${areaPath}" fill="url(#${gradId})"/>` : '') +
     (coords.length >= 2 ? `<path d="${linePath}" fill="none" stroke="${color}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>` : '') +
     dotsSvg +

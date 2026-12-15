@@ -58,3 +58,14 @@ type ExerciseProgressResponse struct {
 	TotalSessions int                     `json:"total_sessions"`
 	Points        []ExerciseProgressPoint `json:"points"`
 }
+
+// BodyMeasurementPoint 身体围度与体脂率单日趋势点
+type BodyMeasurementPoint struct {
+	Day     string  `json:"day"`
+	BodyFat float64 `json:"body_fat,omitempty"`
+	Waist   float64 `json:"waist,omitempty"`
+	Chest   float64 `json:"chest,omitempty"`
+	Arm     float64 `json:"arm,omitempty"`
+	Hip     float64 `json:"hip,omitempty"`
+	Thigh   float64 `json:"thigh,omitempty"`
+}

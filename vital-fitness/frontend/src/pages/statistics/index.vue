@@ -211,6 +211,8 @@
 					color="#34C759"
 					unit="kg"
 					:height="240"
+					:target-value="targetWeightValue"
+					:target-label="targetWeightValue > 0 ? '目标 ' + targetWeightValue + ' kg' : ''"
 				/>
 			</view>
 			<view v-else class="no-data">
@@ -221,7 +223,53 @@
 			</view>
 		</view>
 
-		<!-- 5. 饮食热量 -->
+		<!-- 5. 身体围度与体脂趋势 -->
+		<view class="stat-card">
+			<view class="stat-header">
+				<view class="stat-header-left">
+					<view class="stat-dot dot-teal"></view>
+					<text class="stat-label">身体围度与体脂</text>
+				</view>
+				<view class="weight-summary-wrap" v-if="activeMeasurementLatest !== null">
+					<text class="stat-summary tabular-nums">{{ activeMeasurementLatest }} {{ activeMeasurementField.unit }}</text>
+					<text v-if="activeMeasurementDeltaText" class="weight-delta tabular-nums" :class="activeMeasurementDeltaClass">
+						{{ activeMeasurementDeltaText }}
+					</text>
+				</view>
+			</view>
+
+			<view v-if="availableMeasurementFields.length > 0">
+				<scroll-view class="exercise-chips-scroll" scroll-x :show-scrollbar="false">
+					<view class="exercise-chips">
+						<view
+							v-for="f in availableMeasurementFields"
+							:key="f.key"
+							class="ex-chip"
+							:class="{ active: selectedMeasurementKey === f.key }"
+							@tap="selectedMeasurementKey = f.key"
+						>
+							<text class="ex-chip-name">{{ f.label }}</text>
+						</view>
+					</view>
+				</scroll-view>
+				<view v-if="activeMeasurementPoints.length > 0" class="line-chart-box">
+					<TrendLineChart
+						:points="activeMeasurementPoints"
+						:color="activeMeasurementField.color"
+						:unit="activeMeasurementField.unit"
+						:height="240"
+					/>
+				</view>
+			</view>
+			<view v-else class="no-data">
+				<view class="no-data-icon">
+					<AppleIcon name="target" color="#8E8E93" :size="40" />
+				</view>
+				<text class="no-data-text">在体重记录中填写体脂率或围度即可追踪趋势</text>
+			</view>
+		</view>
+
+		<!-- 6. 饮食热量 -->
 		<view class="stat-card">
 			<view class="stat-header">
 				<view class="stat-header-left">
@@ -254,7 +302,7 @@
 <script>
 	import { getStats, getExerciseProgress } from '../../api/stats'
 	import { isLoggedIn as checkLoggedIn } from '../../utils/authGuard'
-	import { formatShortDate, formatVolume, getMuscleColor } from '../../utils/statsChart'
+	import { BODY_MEASUREMENT_FIELDS, formatShortDate, formatVolume, getMuscleColor } from '../../utils/statsChart'
 	import AppleIcon from '../../components/AppleIcon.vue'
 	import TrendLineChart from '../../components/TrendLineChart.vue'
 
@@ -284,7 +332,8 @@
 					{ key: 'volume', label: '单次容量' }
 				],
 				progressData: null,
-				progressLoading: false
+				progressLoading: false,
+				selectedMeasurementKey: 'body_fat'
 			}
 		},
 		computed: {
@@ -393,6 +442,53 @@
 			weightDeltaClass() {
 				if (this.weightDeltaValue === 0) return ''
 				return this.weightDeltaValue < 0 ? 'delta-up' : 'delta-neutral'
+			},
+			targetWeightValue() {
+				return Number(this.stats.target_weight || 0)
+			},
+			measurementTrend() {
+				return this.stats.body_measurements_trend || []
+			},
+			availableMeasurementFields() {
+				return BODY_MEASUREMENT_FIELDS.filter(f =>
+					this.measurementTrend.some(pt => Number(pt?.[f.key] || 0) > 0)
+				)
+			},
+			activeMeasurementField() {
+				return this.availableMeasurementFields.find(f => f.key === this.selectedMeasurementKey)
+					|| this.availableMeasurementFields[0]
+					|| BODY_MEASUREMENT_FIELDS[0]
+			},
+			activeMeasurementPoints() {
+				const key = this.activeMeasurementField?.key
+				if (!key) return []
+				return this.measurementTrend
+					.filter(pt => Number(pt?.[key] || 0) > 0)
+					.map(pt => ({
+						label: formatShortDate(pt.day),
+						value: Number(pt[key])
+					}))
+			},
+			activeMeasurementLatest() {
+				const pts = this.activeMeasurementPoints
+				if (pts.length === 0) return null
+				return pts[pts.length - 1].value
+			},
+			activeMeasurementDelta() {
+				const pts = this.activeMeasurementPoints
+				if (pts.length < 2) return 0
+				return Math.round((pts[pts.length - 1].value - pts[0].value) * 10) / 10
+			},
+			activeMeasurementDeltaText() {
+				const pts = this.activeMeasurementPoints
+				if (pts.length < 2) return ''
+				const d = this.activeMeasurementDelta
+				if (d === 0) return '持平'
+				return `${d > 0 ? '+' : ''}${d}${this.activeMeasurementField.unit}`
+			},
+			activeMeasurementDeltaClass() {
+				if (this.activeMeasurementDelta === 0) return ''
+				return this.activeMeasurementDelta < 0 ? 'delta-up' : 'delta-neutral'
 			}
 		},
 		onShow() { this.load() },
@@ -410,6 +506,10 @@
 				try {
 					const res = await getStats(this.currentPeriod)
 					this.stats = res.data || {}
+					if (this.availableMeasurementFields.length > 0 &&
+						!this.availableMeasurementFields.some(f => f.key === this.selectedMeasurementKey)) {
+						this.selectedMeasurementKey = this.availableMeasurementFields[0].key
+					}
 					const exercises = this.stats.trained_exercises || []
 					if (exercises.length > 0) {
 						const exists = exercises.some(e => e.exercise_id === this.selectedExerciseId)
@@ -517,6 +617,7 @@
 		.dot-orange { background: $color-accent; }
 		.dot-blue { background: #007AFF; }
 		.dot-purple { background: #AF52DE; }
+		.dot-teal { background: #00C7BE; }
 
 		.stat-label {
 			font-size: $font-headline;

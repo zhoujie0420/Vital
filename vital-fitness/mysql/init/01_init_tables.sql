@@ -113,6 +113,13 @@ CREATE TABLE IF NOT EXISTS weight_records (
     weight DECIMAL(5,2) NOT NULL COMMENT '体重(kg)',
     height DECIMAL(5,2) COMMENT '身高(cm)',
     bmi DECIMAL(5,2) COMMENT 'BMI值',
+    body_fat DECIMAL(5,2) COMMENT '体脂率(%)',
+    waist DECIMAL(5,2) COMMENT '腰围(cm)',
+    chest DECIMAL(5,2) COMMENT '胸围(cm)',
+    arm DECIMAL(5,2) COMMENT '臂围(cm)',
+    hip DECIMAL(5,2) COMMENT '臀围(cm)',
+    thigh DECIMAL(5,2) COMMENT '大腿围(cm)',
+    note VARCHAR(255) COMMENT '备注',
 
     INDEX idx_user_id (user_id),
     INDEX idx_record_date (record_date),

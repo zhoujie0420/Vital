@@ -310,3 +310,50 @@ func ComputeExerciseProgression(exerciseID uint, exerciseName, category, period 
 
 	return resp
 }
+
+// ComputeBodyMeasurementTrend 按日期聚合身体围度与体脂率趋势（过滤掉无任何围度/体脂数据的纯体重记录）
+func ComputeBodyMeasurementTrend(records []model.WeightRecord) []model.BodyMeasurementPoint {
+	byDay := make(map[string]*model.BodyMeasurementPoint)
+	for _, r := range records {
+		if r.BodyFat <= 0 && r.Waist <= 0 && r.Chest <= 0 && r.Arm <= 0 && r.Hip <= 0 && r.Thigh <= 0 {
+			continue
+		}
+		day := r.RecordDate.Format("2006-01-02")
+		pt, ok := byDay[day]
+		if !ok {
+			pt = &model.BodyMeasurementPoint{Day: day}
+			byDay[day] = pt
+		}
+		// 同一天若多次记录，按时间升序以最新非零值覆盖
+		if r.BodyFat > 0 {
+			pt.BodyFat = round1(r.BodyFat)
+		}
+		if r.Waist > 0 {
+			pt.Waist = round1(r.Waist)
+		}
+		if r.Chest > 0 {
+			pt.Chest = round1(r.Chest)
+		}
+		if r.Arm > 0 {
+			pt.Arm = round1(r.Arm)
+		}
+		if r.Hip > 0 {
+			pt.Hip = round1(r.Hip)
+		}
+		if r.Thigh > 0 {
+			pt.Thigh = round1(r.Thigh)
+		}
+	}
+
+	days := make([]string, 0, len(byDay))
+	for d := range byDay {
+		days = append(days, d)
+	}
+	sort.Strings(days)
+
+	points := make([]model.BodyMeasurementPoint, 0, len(days))
+	for _, d := range days {
+		points = append(points, *byDay[d])
+	}
+	return points
+}

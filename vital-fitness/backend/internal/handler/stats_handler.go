@@ -131,9 +131,20 @@ func (h *StatsHandler) GetStats(c *gin.Context) {
 		AND record_date >= DATE_SUB(CURDATE(), INTERVAL `+interval+`)
 		GROUP BY DATE_FORMAT(record_date, '%Y-%m-%d') ORDER BY day`, userID).Scan(&dietStats)
 
-	// 周期内训练记录（用于肌群容量与有效组分布）
+	// 用户目标体重（供体重趋势图绘制目标参考线）
+	var targetWeight float64
+	db.Table("users").Where("id = ? AND deleted_at IS NULL", userID).Pluck("target_weight", &targetWeight)
+
+	// 周期内身体围度与体脂率趋势
 	now := time.Now()
 	since := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()).AddDate(0, 0, -days)
+	var periodWeights []model.WeightRecord
+	db.Where("user_id = ? AND record_date >= ?", userID, since).
+		Order("record_date ASC, id ASC").
+		Find(&periodWeights)
+	bodyMeasurementsTrend := service.ComputeBodyMeasurementTrend(periodWeights)
+
+	// 周期内训练记录（用于肌群容量与有效组分布）
 	var periodWorkouts []model.Workout
 	db.Preload("Exercise").
 		Where("user_id = ? AND workout_date >= ?", userID, since).
@@ -152,13 +163,15 @@ func (h *StatsHandler) GetStats(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"code": 200,
 		"data": gin.H{
-			"workout_stats":       workoutStats,
-			"weight_trend":        weightTrend,
-			"diet_stats":          dietStats,
-			"muscle_distribution": muscleDist,
-			"total_volume":        totalVolume,
-			"total_sets":          totalSets,
-			"trained_exercises":   trainedExercises,
+			"workout_stats":           workoutStats,
+			"weight_trend":            weightTrend,
+			"target_weight":           targetWeight,
+			"body_measurements_trend": bodyMeasurementsTrend,
+			"diet_stats":              dietStats,
+			"muscle_distribution":     muscleDist,
+			"total_volume":            totalVolume,
+			"total_sets":              totalSets,
+			"trained_exercises":       trainedExercises,
 		},
 	})
 }

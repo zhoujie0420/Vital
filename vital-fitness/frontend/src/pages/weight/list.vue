@@ -2,8 +2,8 @@
 	<view class="page" :style="{ paddingTop: topPadding + 'px' }">
 		<view class="page-header">
 			<text class="nav-back" @tap="goBack">‹</text>
-			<text class="page-title">体重记录</text>
-			<text class="header-action" @tap="addWeight">+ 添加</text>
+			<text class="page-title">体重与围度</text>
+			<text class="header-action" @tap="addWeight">+ 记录</text>
 		</view>
 
 		<!-- 目标体重卡片 -->
@@ -28,6 +28,45 @@
 			</view>
 		</view>
 
+		<!-- 体重目标趋势折线图 -->
+		<view v-if="trendPoints.length > 0" class="section-card">
+			<view class="section-head">
+				<text class="section-title">体重趋势</text>
+				<text v-if="targetWeight > 0" class="section-meta tabular-nums">目标线 {{ targetWeight }} kg</text>
+			</view>
+			<TrendLineChart
+				:points="trendPoints"
+				color="#34C759"
+				unit="kg"
+				:height="240"
+				:target-value="targetWeight"
+				:target-label="targetWeight > 0 ? '目标 ' + targetWeight + ' kg' : ''"
+			/>
+		</view>
+
+		<!-- 最新身体围度快照 -->
+		<view v-if="latestMeasurements.length > 0" class="section-card">
+			<view class="section-head">
+				<text class="section-title">身体围度与体脂</text>
+				<text class="section-meta">最近测量快照</text>
+			</view>
+			<view class="snapshot-grid">
+				<view v-for="m in latestMeasurements" :key="m.key" class="snapshot-tile">
+					<view class="snapshot-head">
+						<view class="snapshot-dot" :style="{ backgroundColor: m.color }"></view>
+						<text class="snapshot-name">{{ m.label }}</text>
+					</view>
+					<view class="snapshot-val-row">
+						<text class="snapshot-val tabular-nums">{{ m.value }}</text>
+						<text class="snapshot-unit">{{ m.unit }}</text>
+					</view>
+					<text v-if="m.delta !== null" class="snapshot-delta tabular-nums" :class="m.delta < 0 ? 'down' : (m.delta > 0 ? 'up' : '')">
+						{{ m.delta === 0 ? '持平' : (m.delta > 0 ? '+' + m.delta : m.delta) + ' ' + m.unit }}
+					</text>
+				</view>
+			</view>
+		</view>
+
 		<view class="list">
 			<view v-for="(r, i) in weightList" :key="r.id || i" class="weight-card">
 				<view class="weight-row">
@@ -48,6 +87,16 @@
 						</view>
 					</view>
 				</view>
+
+				<!-- 围度与体脂标签 -->
+				<view v-if="getRecordTags(r).length > 0 || r.note" class="record-extras">
+					<view v-if="getRecordTags(r).length > 0" class="extra-tags">
+						<text v-for="t in getRecordTags(r)" :key="t.key" class="extra-tag tabular-nums">
+							{{ t.text }}
+						</text>
+					</view>
+					<text v-if="r.note" class="extra-note">{{ r.note }}</text>
+				</view>
 			</view>
 		</view>
 
@@ -55,8 +104,8 @@
 			<view class="empty-icon">
 				<AppleIcon name="scale" color="#8E8E93" :size="48" />
 			</view>
-			<text class="empty-title">暂无体重记录</text>
-			<text class="empty-desc">定期记录体重，追踪你的变化</text>
+			<text class="empty-title">暂无体重与围度记录</text>
+			<text class="empty-desc">定期记录体重、体脂率与围度，清晰追踪形体变化</text>
 			<view class="empty-btn" @tap="addWeight">
 				<text>开始记录</text>
 			</view>
@@ -66,7 +115,7 @@
 		<view v-if="showGoalModal" class="modal-mask" @tap="showGoalModal = false">
 			<view class="modal-box" @tap.stop>
 				<text class="modal-title">设置目标体重</text>
-				<text class="modal-desc">输入你的理想体重（kg），随时可修改</text>
+				<text class="modal-desc">输入你的理想体重（kg），趋势图将同步展示目标参考线</text>
 				<view class="modal-input-row">
 					<input
 						type="digit"
@@ -90,10 +139,12 @@
 	import { getWeights, deleteWeight } from '../../api/weight'
 	import { getProfile, updateProfile } from '../../api/user'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
+	import { BODY_MEASUREMENT_FIELDS, extractLatestMeasurements, formatShortDate } from '../../utils/statsChart'
 	import AppleIcon from '../../components/AppleIcon.vue'
+	import TrendLineChart from '../../components/TrendLineChart.vue'
 
 	export default {
-		components: { AppleIcon },
+		components: { AppleIcon, TrendLineChart },
 		data() {
 			return {
 				weightList: [],
@@ -122,6 +173,18 @@
 				if (Math.abs(diff) <= 0.2) return '已达成目标体重'
 				if (diff > 0) return `距离目标还差 -${diff} kg`
 				return `距离目标还差 +${Math.abs(diff)} kg`
+			},
+			trendPoints() {
+				return [...this.weightList]
+					.slice(0, 20)
+					.reverse()
+					.map(r => ({
+						label: formatShortDate(r.record_date),
+						value: Number(r.weight)
+					}))
+			},
+			latestMeasurements() {
+				return extractLatestMeasurements(this.weightList)
 			}
 		},
 		onShow() { this.refresh() },
@@ -184,10 +247,20 @@
 				} catch (e) {}
 				this.loading = false
 			},
+			getRecordTags(r) {
+				const tags = []
+				for (const f of BODY_MEASUREMENT_FIELDS) {
+					const val = Number(r?.[f.key] || 0)
+					if (val > 0) {
+						tags.push({ key: f.key, text: `${f.label} ${val}${f.unit}` })
+					}
+				}
+				return tags
+			},
 			confirmDelete(r) {
 				uni.showModal({
 					title: '删除记录',
-					content: `确认删除 ${this.formatDate(r.record_date)} (${r.weight} kg) 的体重记录？`,
+					content: `确认删除 ${this.formatDate(r.record_date)} (${r.weight} kg) 的记录？`,
 					success: async (res) => {
 						if (res.confirm) {
 							try {
@@ -224,7 +297,7 @@
 
 .page {
 	padding: 0 $spacing-xl;
-	padding-bottom: 40rpx;
+	padding-bottom: 60rpx;
 	min-height: 100vh;
 	background: $color-bg;
 }
@@ -302,9 +375,7 @@
 	margin-top: 2rpx;
 }
 
-.goal-right {
-	flex-shrink: 0;
-}
+.goal-right { flex-shrink: 0; }
 
 .goal-val {
 	font-size: $font-headline;
@@ -316,6 +387,90 @@
 	font-size: $font-footnote;
 	color: var(--accent-text);
 	font-weight: 600;
+}
+
+// --- Section Card (Chart + Snapshot) ---
+.section-card {
+	@include card;
+	padding: $spacing-lg;
+	margin-bottom: $spacing-md;
+}
+
+.section-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: $spacing-md;
+}
+
+.section-title {
+	font-size: $font-subhead;
+	font-weight: 600;
+	color: $color-label;
+}
+
+.section-meta {
+	font-size: $font-caption1;
+	color: $color-label-tertiary;
+}
+
+.snapshot-grid {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 12rpx;
+}
+
+.snapshot-tile {
+	background: $color-fill;
+	border-radius: $radius-md;
+	padding: 16rpx 14rpx;
+	display: flex;
+	flex-direction: column;
+	gap: 6rpx;
+}
+
+.snapshot-head {
+	display: flex;
+	align-items: center;
+	gap: 8rpx;
+}
+
+.snapshot-dot {
+	width: 10rpx;
+	height: 10rpx;
+	border-radius: 50%;
+}
+
+.snapshot-name {
+	font-size: 22rpx;
+	color: $color-label-tertiary;
+	font-weight: 500;
+}
+
+.snapshot-val-row {
+	display: flex;
+	align-items: baseline;
+	gap: 4rpx;
+}
+
+.snapshot-val {
+	font-size: $font-headline;
+	font-weight: 700;
+	color: $color-label;
+}
+
+.snapshot-unit {
+	font-size: 20rpx;
+	color: $color-label-quaternary;
+}
+
+.snapshot-delta {
+	font-size: 20rpx;
+	color: $color-label-tertiary;
+	font-weight: 600;
+
+	&.down { color: $color-green; }
+	&.up { color: $color-orange; }
 }
 
 // --- Weight Card ---
@@ -387,6 +542,33 @@
 			&:active { opacity: 0.5; }
 		}
 	}
+}
+
+.record-extras {
+	margin-top: $spacing-sm;
+	padding-top: $spacing-sm;
+	border-top: 0.5rpx solid $color-separator;
+}
+
+.extra-tags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8rpx;
+}
+
+.extra-tag {
+	font-size: 22rpx;
+	color: $color-label-secondary;
+	background: $color-fill;
+	padding: 4rpx 12rpx;
+	border-radius: 10rpx;
+}
+
+.extra-note {
+	display: block;
+	margin-top: 8rpx;
+	font-size: $font-caption1;
+	color: $color-label-tertiary;
 }
 
 .empty {
