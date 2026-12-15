@@ -4,9 +4,13 @@
 
 const MUSCLE_COLORS = {
   '胸': '#FA114F',
+  '胸部': '#FA114F',
   '背': '#007AFF',
+  '背部': '#007AFF',
   '腿': '#34C759',
+  '腿部': '#34C759',
   '肩': '#FF9500',
+  '肩部': '#FF9500',
   '手臂': '#AF52DE',
   '核心': '#00C7BE',
   '其他': '#8E8E93'
@@ -84,7 +88,8 @@ export function formatVolume(vol) {
  * 获取肌群语义色
  */
 export function getMuscleColor(category) {
-  return MUSCLE_COLORS[category] || MUSCLE_COLORS['其他']
+  const key = String(category || '').trim()
+  return MUSCLE_COLORS[key] || MUSCLE_COLORS[key.replace(/部$/, '')] || MUSCLE_COLORS['其他']
 }
 
 /**
@@ -172,7 +177,7 @@ export function buildLineChartSvg(points, options = {}) {
   const unit = options.unit || ''
   const padLeft = 64
   const padRight = 24
-  const padTop = 28
+  const padTop = 34
   const padBottom = 42
   const plotW = width - padLeft - padRight
   const plotH = height - padTop - padBottom

@@ -6,10 +6,10 @@
 
 		<!-- 时间段选择 -->
 		<view class="period-bar">
-			<text v-for="p in periods" :key="p.key" class="period-item"
+			<view v-for="p in periods" :key="p.key" class="segment-item"
 				:class="{ active: currentPeriod === p.key }" @tap="currentPeriod = p.key">
-				{{ p.label }}
-			</text>
+				<text>{{ p.label }}</text>
+			</view>
 		</view>
 
 		<!-- 1. 肌群容量与有效组分布 -->

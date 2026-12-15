@@ -24,6 +24,12 @@ describe('statsChart utilities', () => {
 
   it('maps muscle categories and streak levels', () => {
     expect(getMuscleColor('胸')).toBe('#FA114F')
+    expect(getMuscleColor('胸部')).toBe('#FA114F')
+    expect(getMuscleColor('背部')).toBe('#007AFF')
+    expect(getMuscleColor('腿部')).toBe('#34C759')
+    expect(getMuscleColor('肩部')).toBe('#FF9500')
+    expect(getMuscleColor('手臂')).toBe('#AF52DE')
+    expect(getMuscleColor('核心')).toBe('#00C7BE')
     expect(getMuscleColor('未知')).toBe('#8E8E93')
     expect(getStreakLevel(0)).toBe(0)
     expect(getStreakLevel(1)).toBe(1)
