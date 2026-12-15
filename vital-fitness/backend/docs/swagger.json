@@ -3,7 +3,7 @@
   "info": {
     "title": "Vital Fitness API",
     "description": "Vital Fitness 身体状态与健身训练全栈系统 REST API（支持微信小程序与 Web 端）",
-    "version": "2.5.0",
+    "version": "2.6.0",
     "contact": {
       "name": "Vital Fitness Support",
       "url": "https://api.bodysynclab.fun/"
@@ -108,6 +108,29 @@
         "responses": { "200": { "description": "登录成功并返回 JWT Token" } }
       }
     },
+    "/auth/wx-bind-login": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "微信小程序反向绑定已有 Web 账号并登录",
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "required": ["code", "username", "password"],
+              "properties": {
+                "code": { "type": "string" },
+                "username": { "type": "string" },
+                "password": { "type": "string" }
+              }
+            }
+          }
+        ],
+        "responses": { "200": { "description": "绑定成功并返回 JWT Token" } }
+      }
+    },
     "/auth/logout": {
       "post": {
         "tags": ["Auth"],
@@ -138,7 +161,9 @@
                 "gender": { "type": "integer" },
                 "height": { "type": "number" },
                 "weight": { "type": "number" },
-                "target_weight": { "type": "number" }
+                "target_weight": { "type": "number" },
+                "weekly_workout_goal": { "type": "integer" },
+                "daily_water_goal": { "type": "integer" }
               }
             }
           }
@@ -168,6 +193,22 @@
           }
         ],
         "responses": { "200": { "description": "绑定成功" } }
+      }
+    },
+    "/users/export": {
+      "get": {
+        "tags": ["Users"],
+        "summary": "导出当前用户全部个人数据（JSON）",
+        "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "description": "完整个人数据 JSON" } }
+      }
+    },
+    "/users/account": {
+      "delete": {
+        "tags": ["Users"],
+        "summary": "永久注销当前账号并清除全部云端关联记录",
+        "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "description": "注销成功" } }
       }
     },
     "/dashboard": {
@@ -211,6 +252,17 @@
           }
         ],
         "responses": { "200": { "description": "按天聚合的动作进步曲线" } }
+      }
+    },
+    "/stats/weekly-report": {
+      "get": {
+        "tags": ["Stats"],
+        "summary": "获取每周健身复盘报告（本周 vs 上周训练、容量、肌群、饮食与体重变化）",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "date", "in": "query", "type": "string", "description": "可选参考日期 YYYY-MM-DD" }
+        ],
+        "responses": { "200": { "description": "每周健身复盘数据" } }
       }
     },
     "/workouts/": {
@@ -497,6 +549,15 @@
         "summary": "创建自定义食物",
         "security": [{ "BearerAuth": [] }],
         "responses": { "200": { "description": "创建成功" } }
+      }
+    },
+    "/foods/{id}": {
+      "delete": {
+        "tags": ["Foods"],
+        "summary": "删除用户自定义食物",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "type": "integer", "required": true }],
+        "responses": { "200": { "description": "删除成功" } }
       }
     },
     "/foods/recognize": {

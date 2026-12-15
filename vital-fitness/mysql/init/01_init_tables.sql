@@ -20,6 +20,8 @@ CREATE TABLE IF NOT EXISTS users (
     height DECIMAL(5,2) COMMENT '身高(cm)',
     weight DECIMAL(5,2) COMMENT '体重(kg)',
     target_weight DECIMAL(5,2) DEFAULT 0 COMMENT '目标体重(kg)',
+    weekly_workout_goal INT DEFAULT 4 COMMENT '每周训练目标(场)',
+    daily_water_goal INT DEFAULT 2000 COMMENT '每日饮水目标(ml)',
 
     INDEX idx_username (username),
     INDEX idx_email (email),

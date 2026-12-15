@@ -40,16 +40,19 @@ func (h *AuthHandler) issueLoginResponse(c *gin.Context, message string, user *m
 		"data": model.LoginResponse{
 			Token: token,
 			User: model.UserProfile{
-				ID:           user.ID,
-				Username:     user.Username,
-				Email:        user.Email,
-				Avatar:       user.Avatar,
-				Nickname:     user.Nickname,
-				Gender:       user.Gender,
-				Height:       user.Height,
-				Weight:       user.Weight,
-				TargetWeight: user.TargetWeight,
-				HasPassword:  user.Password != "",
+				ID:                user.ID,
+				Username:          user.Username,
+				Email:             user.Email,
+				Avatar:            user.Avatar,
+				Nickname:          user.Nickname,
+				Gender:            user.Gender,
+				Height:            user.Height,
+				Weight:            user.Weight,
+				TargetWeight:      user.TargetWeight,
+				WeeklyWorkoutGoal: service.EffectiveWeeklyGoal(user.WeeklyWorkoutGoal),
+				DailyWaterGoal:    service.EffectiveWaterGoal(user.DailyWaterGoal, user.Weight),
+				HasPassword:       user.Password != "",
+				HasWeChat:         user.OpenID != nil && *user.OpenID != "",
 			},
 			ExpiresAt: expiresAt,
 		},
@@ -126,6 +129,42 @@ func (h *AuthHandler) WxLogin(c *gin.Context) {
 	h.issueLoginResponse(c, "登录成功", user)
 }
 
+// WxBindLogin 小程序内登录已有 Web 账号并绑定当前微信（避免数据分裂）
+func (h *AuthHandler) WxBindLogin(c *gin.Context) {
+	var req model.WxBindLoginRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "请提供微信登录凭证与账号密码"})
+		return
+	}
+
+	user, err := h.userService.Login(&model.PasswordLoginRequest{
+		Username: req.Username,
+		Password: req.Password,
+	})
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "message": err.Error()})
+		return
+	}
+
+	session, err := h.wechatService.Code2Session(req.Code)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+
+	boundUser, err := h.userService.BindWeChatOpenID(user.ID, session.OpenID)
+	if err != nil {
+		status := http.StatusInternalServerError
+		if errors.Is(err, service.ErrWeChatAlreadyBound) {
+			status = http.StatusBadRequest
+		}
+		c.JSON(status, gin.H{"code": status, "message": err.Error()})
+		return
+	}
+
+	h.issueLoginResponse(c, "登录并绑定微信成功", boundUser)
+}
+
 // Logout 用户登出
 func (h *AuthHandler) Logout(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "登出成功"})
@@ -159,11 +198,37 @@ func (h *AuthHandler) UpdateProfile(c *gin.Context) {
 	}
 
 	// 只允许更新这些字段
-	allowed := map[string]bool{"nickname": true, "avatar": true, "gender": true, "height": true, "weight": true, "target_weight": true}
+	allowed := map[string]bool{
+		"nickname":            true,
+		"avatar":              true,
+		"gender":              true,
+		"height":              true,
+		"weight":              true,
+		"target_weight":       true,
+		"weekly_workout_goal": true,
+		"daily_water_goal":    true,
+	}
 	filtered := make(map[string]interface{})
 	for k, v := range updates {
 		if allowed[k] {
 			filtered[k] = v
+		}
+	}
+	if rawWG, ok := filtered["weekly_workout_goal"]; ok {
+		if f, ok2 := rawWG.(float64); ok2 {
+			filtered["weekly_workout_goal"] = service.EffectiveWeeklyGoal(int(f))
+		}
+	}
+	if rawWater, ok := filtered["daily_water_goal"]; ok {
+		if f, ok2 := rawWater.(float64); ok2 {
+			v := int(f)
+			if v < 500 {
+				v = 500
+			}
+			if v > 6000 {
+				v = 6000
+			}
+			filtered["daily_water_goal"] = v
 		}
 	}
 
@@ -204,4 +269,25 @@ func (h *AuthHandler) BindAccount(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "账号绑定成功", "data": profile})
+}
+
+// ExportData 导出当前用户的全部个人健康数据（JSON）
+func (h *AuthHandler) ExportData(c *gin.Context) {
+	userID := c.GetUint("user_id")
+	payload, err := h.userService.ExportUserData(userID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "导出数据失败"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": payload})
+}
+
+// DeleteAccount 注销当前用户账号并清理关联数据
+func (h *AuthHandler) DeleteAccount(c *gin.Context) {
+	userID := c.GetUint("user_id")
+	if err := h.userService.DeleteAccount(userID); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "注销账号失败"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "账号已注销"})
 }

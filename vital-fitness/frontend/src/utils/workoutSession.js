@@ -180,6 +180,35 @@ export function formatPreviousSetText(prevSet, unit = 'kg') {
 }
 
 /**
+ * 判断某动作是否为计时/有氧类动作（按秒或时长记录更直观）
+ */
+export function isTimedExercise(exercise) {
+  if (!exercise) return false
+  const cat = String(exercise.category || '').trim()
+  if (cat === '有氧') return true
+  const name = String(exercise.name || '')
+  return /平板支撑|跑步|慢跑|爬坡|单车|跳绳|战绳|划船机|游泳|椭圆机|悬垂/.test(name)
+}
+
+/**
+ * 实时判断当前单组输入是否打破该动作历史 PR（自动排除热身组）
+ */
+export function isSetBeatingPR(history, set, unit = 'kg') {
+  if (!history || !history.total_sessions || !set) return false
+  if (normalizeSetType(set.set_type) === 'warmup') return false
+  const reps = parseInt(set.reps, 10)
+  const wDisplay = set.weight === '' || set.weight === null || set.weight === undefined ? 0 : parseFloat(set.weight)
+  if (!reps || reps <= 0 || Number.isNaN(wDisplay) || wDisplay < 0) return false
+
+  const wKg = displayToKg(wDisplay, unit)
+  if (wKg > 0) {
+    const est1RM = reps === 1 ? Math.round(wKg * 10) / 10 : Math.round(wKg * (1 + reps / 30) * 10) / 10
+    return wKg > Number(history.max_weight || 0) || est1RM > Number(history.estimated_1rm || 0)
+  }
+  return Number(history.max_weight || 0) === 0 && reps > Number(history.max_reps || 0)
+}
+
+/**
  * 汇总某一天所有训练记录（用于训练主页历史卡片 & 详情页战报海报）
  */
 export function summarizeWorkoutDay(dateStr, workouts) {

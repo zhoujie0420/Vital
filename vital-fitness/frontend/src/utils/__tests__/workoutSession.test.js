@@ -10,6 +10,8 @@ import {
   computeExerciseVolume,
   computeSessionStats,
   formatPreviousSetText,
+  isTimedExercise,
+  isSetBeatingPR,
   summarizeWorkoutDay,
   buildCalendarMonth,
   buildCurrentWeek,
@@ -169,5 +171,33 @@ describe('workoutSession helpers (v2.2 训记风)', () => {
     expect(text).toContain('推日 · 胸肩三头')
     expect(text).toContain('有效容量 1340 kg')
     expect(text).toContain('[W]40kg×12 / 70kg×10 / 80kg×8')
+  })
+
+  it('detects timed and cardio exercises by category or name', () => {
+    expect(isTimedExercise({ name: '跑步机', category: '有氧' })).toBe(true)
+    expect(isTimedExercise({ name: '平板支撑', category: '核心' })).toBe(true)
+    expect(isTimedExercise({ name: '跳绳', category: '全身' })).toBe(true)
+    expect(isTimedExercise({ name: '杠铃卧推', category: '胸部' })).toBe(false)
+    expect(isTimedExercise(null)).toBe(false)
+  })
+
+  it('detects live PR sets while excluding warmups and converting lbs', () => {
+    const history = { total_sessions: 3, max_weight: 80, estimated_1rm: 100, max_reps: 12 }
+    // Warmup excluded even if heavier
+    expect(isSetBeatingPR(history, { weight: '100', reps: '5', set_type: 'warmup' }, 'kg')).toBe(false)
+    // Beats max weight
+    expect(isSetBeatingPR(history, { weight: '82.5', reps: '5', set_type: 'normal' }, 'kg')).toBe(true)
+    // Beats estimated 1RM (75 * (1 + 12/30) = 105 > 100)
+    expect(isSetBeatingPR(history, { weight: '75', reps: '12', set_type: 'normal' }, 'kg')).toBe(true)
+    // Does not beat either (70 * (1 + 10/30) = 93.3)
+    expect(isSetBeatingPR(history, { weight: '70', reps: '10', set_type: 'normal' }, 'kg')).toBe(false)
+    // Lbs conversion: 185 lbs ≈ 83.9 kg > 80 kg
+    expect(isSetBeatingPR(history, { weight: '185', reps: '5', set_type: 'normal' }, 'lbs')).toBe(true)
+    // First-time exercise (total_sessions = 0) does not trigger PR badge
+    expect(isSetBeatingPR({ total_sessions: 0, max_weight: 0, estimated_1rm: 0, max_reps: 0 }, { weight: '60', reps: '10', set_type: 'normal' }, 'kg')).toBe(false)
+    // Bodyweight exercise rep PR
+    const bwHistory = { total_sessions: 2, max_weight: 0, estimated_1rm: 0, max_reps: 15 }
+    expect(isSetBeatingPR(bwHistory, { weight: '0', reps: '16', set_type: 'normal' }, 'kg')).toBe(true)
+    expect(isSetBeatingPR(bwHistory, { weight: '', reps: '15', set_type: 'normal' }, 'kg')).toBe(false)
   })
 })

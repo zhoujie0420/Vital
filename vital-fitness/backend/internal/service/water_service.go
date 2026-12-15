@@ -12,10 +12,14 @@ const DefaultDailyWaterGoalML = 2000
 
 type WaterService struct {
 	waterDAO *dao.WaterDAO
+	userDAO  *dao.UserDAO
 }
 
 func NewWaterService() *WaterService {
-	return &WaterService{waterDAO: dao.NewWaterDAO()}
+	return &WaterService{
+		waterDAO: dao.NewWaterDAO(),
+		userDAO:  dao.NewUserDAO(),
+	}
 }
 
 func normalizeWaterDate(date string) string {
@@ -48,10 +52,16 @@ func (s *WaterService) GetDaily(userID uint, date string) (*model.DailyWaterResp
 	for _, r := range records {
 		total += r.AmountML
 	}
+	goal := DefaultDailyWaterGoalML
+	if s.userDAO != nil {
+		if user, uErr := s.userDAO.FindByID(userID); uErr == nil && user != nil {
+			goal = EffectiveWaterGoal(user.DailyWaterGoal, user.Weight)
+		}
+	}
 	return &model.DailyWaterResponse{
 		RecordDate: d,
 		TotalML:    total,
-		GoalML:     DefaultDailyWaterGoalML,
+		GoalML:     goal,
 		Records:    records,
 	}, nil
 }

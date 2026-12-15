@@ -222,3 +222,43 @@ func TestComputeSessionStats(t *testing.T) {
 		t.Fatalf("unexpected byDay session map: %+v", byDay)
 	}
 }
+
+func TestComputeWeeklyReport(t *testing.T) {
+	loc := time.Local
+	// 2026-12-15 是周二，本周周一为 2026-12-14，周日为 2026-12-20
+	now := time.Date(2026, 12, 15, 16, 0, 0, 0, loc)
+	workouts := []model.Workout{
+		{
+			ID: 1, SessionID: "s_prev", WorkoutDate: time.Date(2026, 12, 10, 10, 0, 0, 0, loc),
+			Exercise:   model.Exercise{Name: "卧推", Category: "胸部"},
+			SetDetails: `[{"weight":60,"reps":10}]`, DurationSeconds: 1800,
+		},
+		{
+			ID: 2, SessionID: "s_this_1", WorkoutDate: time.Date(2026, 12, 14, 10, 0, 0, 0, loc),
+			Exercise:   model.Exercise{Name: "卧推", Category: "胸部"},
+			SetDetails: `[{"weight":60,"reps":10},{"weight":60,"reps":10}]`, DurationSeconds: 2400,
+		},
+	}
+	diets := []model.DietRecord{
+		{RecordDate: time.Date(2026, 12, 14, 12, 0, 0, 0, loc), TotalCalories: 1800},
+		{RecordDate: time.Date(2026, 12, 15, 12, 0, 0, 0, loc), TotalCalories: 2000},
+	}
+	weights := []model.WeightRecord{
+		{RecordDate: time.Date(2026, 12, 10, 8, 0, 0, 0, loc), Weight: 71.0},
+		{RecordDate: time.Date(2026, 12, 15, 8, 0, 0, 0, loc), Weight: 70.2},
+	}
+	water := []model.WaterRecord{
+		{RecordDate: "2026-12-15", AmountML: 500},
+	}
+
+	rep := ComputeWeeklyReport(now, 4, workouts, diets, weights, water)
+	if rep.WeekStart != "2026-12-14" || rep.WeekEnd != "2026-12-20" {
+		t.Fatalf("unexpected week bounds: %s ~ %s", rep.WeekStart, rep.WeekEnd)
+	}
+	if rep.Sessions != 1 || rep.PrevSessions != 1 || rep.TotalVolume != 1200 || rep.VolumeChangePct != 100 {
+		t.Fatalf("unexpected weekly volume/sessions: %+v", rep)
+	}
+	if rep.TopMuscle != "胸部" || rep.AvgCalories != 1900 || rep.DietDays != 2 || rep.WaterDays != 1 || rep.WeightChange != -0.8 {
+		t.Fatalf("unexpected weekly metrics: %+v", rep)
+	}
+}

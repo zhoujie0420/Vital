@@ -40,24 +40,30 @@ func (s *DietService) UpdateRecord(id uint, userID uint, req *model.UpdateDietRe
 	}
 	if req.FoodItems != "" {
 		updates["food_items"] = req.FoodItems
-	}
-	if req.TotalCalories > 0 {
 		updates["total_calories"] = req.TotalCalories
-	}
-	if req.Protein > 0 {
 		updates["protein"] = req.Protein
-	}
-	if req.Carbs > 0 {
 		updates["carbs"] = req.Carbs
-	}
-	if req.Fat > 0 {
 		updates["fat"] = req.Fat
+		updates["notes"] = req.Notes
+	} else {
+		if req.TotalCalories > 0 {
+			updates["total_calories"] = req.TotalCalories
+		}
+		if req.Protein > 0 {
+			updates["protein"] = req.Protein
+		}
+		if req.Carbs > 0 {
+			updates["carbs"] = req.Carbs
+		}
+		if req.Fat > 0 {
+			updates["fat"] = req.Fat
+		}
+		if req.Notes != "" {
+			updates["notes"] = req.Notes
+		}
 	}
 	if req.WaterIntake > 0 {
 		updates["water_intake"] = req.WaterIntake
-	}
-	if req.Notes != "" {
-		updates["notes"] = req.Notes
 	}
 	if len(updates) == 0 {
 		return nil, errors.New("没有可更新的字段")
@@ -98,4 +104,8 @@ func (s *DietService) CreateFood(userID uint, req *model.CreateFoodRequest) (*mo
 		return nil, errors.New("创建食物失败")
 	}
 	return f, nil
+}
+
+func (s *DietService) DeleteFood(id, userID uint) error {
+	return s.dietDAO.DeleteCustomFood(id, userID)
 }

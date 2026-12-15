@@ -388,3 +388,123 @@ func ComputeBodyMeasurementTrend(records []model.WeightRecord) []model.BodyMeasu
 	}
 	return points
 }
+
+// WeekBounds 计算给定时间所在自然周（周一 00:00 至周日 23:59:59）的起止日期
+func WeekBounds(now time.Time) (monday time.Time, sunday time.Time) {
+	weekday := int(now.Weekday())
+	if weekday == 0 {
+		weekday = 7
+	}
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	monday = today.AddDate(0, 0, -(weekday - 1))
+	sunday = monday.AddDate(0, 0, 6)
+	return monday, sunday
+}
+
+// ComputeWeeklyReport 计算本周与上周对比的健身周报汇总
+func ComputeWeeklyReport(
+	now time.Time,
+	weeklyGoal int,
+	workouts []model.Workout,
+	diets []model.DietRecord,
+	weights []model.WeightRecord,
+	water []model.WaterRecord,
+) model.WeeklyReportResponse {
+	monday, sunday := WeekBounds(now)
+	prevMonday := monday.AddDate(0, 0, -7)
+	nextMonday := monday.AddDate(0, 0, 7)
+
+	resp := model.WeeklyReportResponse{
+		WeekStart:  monday.Format("2006-01-02"),
+		WeekEnd:    sunday.Format("2006-01-02"),
+		WeeklyGoal: EffectiveWeeklyGoal(weeklyGoal),
+	}
+
+	var thisWorkouts, prevWorkouts []model.Workout
+	thisSessionDur := make(map[string]int)
+	for _, w := range workouts {
+		d := time.Date(w.WorkoutDate.Year(), w.WorkoutDate.Month(), w.WorkoutDate.Day(), 0, 0, 0, 0, now.Location())
+		if !d.Before(monday) && d.Before(nextMonday) {
+			thisWorkouts = append(thisWorkouts, w)
+			sKey := WorkoutSessionKey(w)
+			if w.DurationSeconds > thisSessionDur[sKey] {
+				thisSessionDur[sKey] = w.DurationSeconds
+			}
+		} else if !d.Before(prevMonday) && d.Before(monday) {
+			prevWorkouts = append(prevWorkouts, w)
+		}
+	}
+
+	resp.Sessions, _, _ = ComputeSessionStats(thisWorkouts, now)
+	resp.PrevSessions, _, _ = ComputeSessionStats(prevWorkouts, now)
+
+	muscleDist, thisVol, thisSets := ComputeMuscleVolumeDistribution(thisWorkouts)
+	_, prevVol, _ := ComputeMuscleVolumeDistribution(prevWorkouts)
+	resp.TotalVolume = thisVol
+	resp.PrevVolume = prevVol
+	resp.TotalSets = thisSets
+	if len(muscleDist) > 0 {
+		resp.TopMuscle = muscleDist[0].Category
+	}
+	if prevVol > 0 {
+		resp.VolumeChangePct = math.Round(((thisVol-prevVol)/prevVol)*1000) / 10
+	}
+	for _, dur := range thisSessionDur {
+		resp.TotalDurationSeconds += dur
+	}
+
+	// 本周饮食热量按日汇总
+	dietByDay := make(map[string]float64)
+	for _, dr := range diets {
+		d := time.Date(dr.RecordDate.Year(), dr.RecordDate.Month(), dr.RecordDate.Day(), 0, 0, 0, 0, now.Location())
+		if !d.Before(monday) && d.Before(nextMonday) {
+			dietByDay[d.Format("2006-01-02")] += dr.TotalCalories
+		}
+	}
+	resp.DietDays = len(dietByDay)
+	if resp.DietDays > 0 {
+		sumCal := 0.0
+		for _, c := range dietByDay {
+			sumCal += c
+		}
+		resp.AvgCalories = math.Round(sumCal / float64(resp.DietDays))
+	}
+
+	// 本周饮水打卡天数
+	waterDaysSet := make(map[string]struct{})
+	for _, wr := range water {
+		if wr.AmountML <= 0 || len(wr.RecordDate) < 10 {
+			continue
+		}
+		if wr.RecordDate[:10] >= resp.WeekStart && wr.RecordDate[:10] <= resp.WeekEnd {
+			waterDaysSet[wr.RecordDate[:10]] = struct{}{}
+		}
+	}
+	resp.WaterDays = len(waterDaysSet)
+
+	// 本周最新体重 & 与上周最新体重对比
+	var thisLatest, prevLatest *model.WeightRecord
+	for i := range weights {
+		w := weights[i]
+		d := time.Date(w.RecordDate.Year(), w.RecordDate.Month(), w.RecordDate.Day(), 0, 0, 0, 0, now.Location())
+		if !d.Before(monday) && d.Before(nextMonday) {
+			if thisLatest == nil || w.RecordDate.After(thisLatest.RecordDate) {
+				cp := w
+				thisLatest = &cp
+			}
+		} else if !d.Before(prevMonday) && d.Before(monday) {
+			if prevLatest == nil || w.RecordDate.After(prevLatest.RecordDate) {
+				cp := w
+				prevLatest = &cp
+			}
+		}
+	}
+	if thisLatest != nil {
+		resp.LatestWeight = round1(thisLatest.Weight)
+		if prevLatest != nil {
+			resp.WeightChange = round1(thisLatest.Weight - prevLatest.Weight)
+		}
+	}
+
+	return resp
+}

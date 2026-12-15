@@ -23,7 +23,8 @@
 		<ActivityRings
 			:date-label="todayStr"
 			:today-workouts="Number(dashboard.today_workouts || 0)"
-			:workout-goal="1"
+			:weekly-workouts="Number(dashboard.weekly_workouts || 0)"
+			:weekly-goal="Number(dashboard.weekly_workout_goal || 4)"
 			:today-calories="Math.round(Number(dashboard.today_calories || 0))"
 			:calorie-goal="Math.round(todayTargets.calories || 2000)"
 			:latest-weight="dashboard.latest_weight || ''"
@@ -287,6 +288,9 @@
 		try {
 			const res = await getDashboard()
 			dashboard.value = res.data || {}
+			if (dashboard.value.daily_water_goal && waterRecords.value.length === 0) {
+				waterGoal.value = Number(dashboard.value.daily_water_goal)
+			}
 		} catch (e) {}
 	}
 

@@ -48,14 +48,47 @@
 				</view>
 			</scroll-view>
 
+			<!-- 最近常吃快捷栏 -->
+			<view v-if="frequentFoods.length > 0 && !keyword" class="quick-sub-block">
+				<text class="quick-sub-title">最近常吃</text>
+				<scroll-view scroll-x class="quick-chips-scroll" :show-scrollbar="false">
+					<view class="quick-chips-row">
+						<view v-for="(ff, idx) in frequentFoods" :key="idx" class="quick-food-chip" @tap="addFrequentFood(ff)">
+							<text class="qfc-name">{{ ff.name }}</text>
+							<text class="qfc-g tabular-nums">{{ ff.grams }}g</text>
+						</view>
+					</view>
+				</scroll-view>
+			</view>
+
+			<!-- 我的常用套餐（Meal Combo） -->
+			<view v-if="mealCombos.length > 0 && !keyword" class="quick-sub-block">
+				<text class="quick-sub-title">常用套餐（点选一键加入）</text>
+				<scroll-view scroll-x class="quick-chips-scroll" :show-scrollbar="false">
+					<view class="quick-chips-row">
+						<view v-for="(cb, idx) in mealCombos" :key="cb.id" class="combo-chip" @tap="applyMealCombo(cb)">
+							<text class="combo-name">{{ cb.name }}</text>
+							<text class="combo-meta tabular-nums">{{ cb.items.length }}项·{{ cb.totalCal }}kcal</text>
+							<text class="combo-del" @tap.stop="deleteMealCombo(idx)">✕</text>
+						</view>
+					</view>
+				</scroll-view>
+			</view>
+
 			<view class="food-list">
 				<view v-for="f in foodList" :key="f.id" class="food-row" @tap="openPortion(f)">
 					<view class="food-info">
-						<text class="food-name">{{ f.name }}</text>
+						<view class="food-name-line">
+							<text class="food-name">{{ f.name }}</text>
+							<text v-if="f.is_custom" class="custom-badge">自定义</text>
+						</view>
 						<text class="food-detail">{{ f.calories }} kcal/100g</text>
 					</view>
-					<view class="food-add-btn">
-						<text class="food-add-icon">+</text>
+					<view class="food-row-right">
+						<text v-if="f.is_custom" class="food-del-link" @tap.stop="confirmDeleteCustomFood(f)">删除</text>
+						<view class="food-add-btn">
+							<text class="food-add-icon">+</text>
+						</view>
 					</view>
 				</view>
 			</view>
@@ -81,7 +114,10 @@
 
 		<!-- 已选食物 -->
 		<view class="card" v-if="selectedFoods.length > 0">
-			<text class="card-label">已选 · {{ selectedFoods.length }} 项</text>
+			<view class="selected-head-row">
+				<text class="card-label">已选 · {{ selectedFoods.length }} 项</text>
+				<text class="save-combo-link" @tap="promptSaveCombo">存为常用套餐</text>
+			</view>
 			<view v-for="(sf, i) in selectedFoods" :key="i" class="selected-row">
 				<view class="sf-info">
 					<text class="sf-name">{{ sf.name }}</text>
@@ -258,10 +294,12 @@
 </template>
 
 <script>
-	import { getFoods, createFood, createDietRecord, getDietRecords, recognizeFood } from '../../api/diet'
+	import { getFoods, createFood, deleteCustomFood, createDietRecord, getDietRecords, recognizeFood } from '../../api/diet'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
 	import { convertToSelectedFood } from '../../utils/foodRecognitionCalc'
 	import AppleIcon from '../../components/AppleIcon.vue'
+
+	const MEAL_COMBOS_KEY = 'vital_meal_combos_v1'
 
 	export default {
 		components: { AppleIcon },
@@ -284,6 +322,8 @@
 				categories: ['全部', '主食', '肉类', '蔬菜', '水果', '奶制品', '零食'],
 				foodList: [],
 				selectedFoods: [],
+				frequentFoods: [],
+				mealCombos: [],
 				// 份量弹窗
 				portionFood: {},
 				portionGrams: '100',
@@ -322,11 +362,114 @@
 		onLoad(opts) {
 			if (opts.meal) this.mealType = opts.meal
 			if (opts.date && /^\d{4}-\d{2}-\d{2}$/.test(opts.date)) this.recordDate = opts.date
+			this.loadMealCombos()
 			this.searchFoods()
+			this.loadFrequentFoods()
 		},
 		methods: {
 			goBack() { uni.navigateBack() },
 			onDateChange(e) { this.recordDate = e.detail.value },
+			loadMealCombos() {
+				try {
+					const raw = uni.getStorageSync(MEAL_COMBOS_KEY)
+					const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw
+					this.mealCombos = Array.isArray(parsed) ? parsed : []
+				} catch (e) {
+					this.mealCombos = []
+				}
+			},
+			persistMealCombos() {
+				try {
+					uni.setStorageSync(MEAL_COMBOS_KEY, JSON.stringify(this.mealCombos))
+				} catch (e) {}
+			},
+			promptSaveCombo() {
+				if (this.selectedFoods.length === 0) return
+				const mealName = (this.meals.find(m => m.type === this.mealType)?.name || '常用') + '套餐'
+				const defaultName = `${mealName} (${this.selectedFoods[0].name}等)`
+				const saveIt = (name) => {
+					const clean = (name || defaultName).trim()
+					if (!clean) return
+					const combo = {
+						id: 'cb_' + Date.now(),
+						name: clean.slice(0, 24),
+						totalCal: Math.round(this.selectedFoods.reduce((s, f) => s + Number(f.calories || 0), 0)),
+						items: this.selectedFoods.map(f => ({ ...f }))
+					}
+					this.mealCombos = [combo, ...this.mealCombos.slice(0, 11)]
+					this.persistMealCombos()
+					uni.showToast({ title: '已存为常用套餐', icon: 'success' })
+				}
+				uni.showModal({
+					title: '存为常用套餐',
+					editable: true,
+					placeholderText: defaultName,
+					content: defaultName,
+					success: (res) => {
+						if (res.confirm) saveIt(res.content || defaultName)
+					}
+				})
+			},
+			applyMealCombo(cb) {
+				if (!cb?.items?.length) return
+				this.selectedFoods.push(...cb.items.map(f => ({ ...f })))
+				uni.showToast({ title: `已加入「${cb.name}」`, icon: 'success' })
+			},
+			deleteMealCombo(idx) {
+				this.mealCombos.splice(idx, 1)
+				this.persistMealCombos()
+			},
+			async loadFrequentFoods() {
+				if (!checkLoggedIn()) return
+				try {
+					const res = await getDietRecords({ page: 1, page_size: 40 })
+					const map = {}
+					for (const r of res?.data || []) {
+						if (!r.food_items) continue
+						try {
+							const arr = JSON.parse(r.food_items)
+							if (!Array.isArray(arr)) continue
+							for (const it of arr) {
+								if (!it?.name) continue
+								if (!map[it.name]) {
+									map[it.name] = { count: 0, sample: it }
+								}
+								map[it.name].count++
+							}
+						} catch {}
+					}
+					this.frequentFoods = Object.values(map)
+						.sort((a, b) => b.count - a.count)
+						.slice(0, 8)
+						.map(x => ({
+							name: x.sample.name,
+							grams: Number(x.sample.grams || 100),
+							calories: Number(x.sample.calories || 0),
+							protein: Number(x.sample.protein || 0),
+							carbs: Number(x.sample.carbs || 0),
+							fat: Number(x.sample.fat || 0)
+						}))
+				} catch (e) {}
+			},
+			addFrequentFood(ff) {
+				this.selectedFoods.push({ ...ff })
+				uni.showToast({ title: `已添加 ${ff.name}`, icon: 'none' })
+			},
+			confirmDeleteCustomFood(f) {
+				uni.showModal({
+					title: '删除自定义食物',
+					content: `确认删除「${f.name}」？`,
+					success: async (res) => {
+						if (res.confirm) {
+							try {
+								await deleteCustomFood(f.id)
+								uni.showToast({ title: '已删除', icon: 'success' })
+								this.searchFoods()
+							} catch (e) {}
+						}
+					}
+				})
+			},
 			async copyRecentSameMeal() {
 				if (!checkLoggedIn()) { requireLogin(); return }
 				try {
@@ -623,6 +766,93 @@
 }
 
 // --- Food List ---
+.quick-sub-block {
+	margin-bottom: $spacing-md;
+}
+
+.quick-sub-title {
+	display: block;
+	font-size: 22rpx;
+	color: $color-label-quaternary;
+	margin-bottom: 10rpx;
+	font-weight: 600;
+}
+
+.quick-chips-scroll {
+	width: 100%;
+	white-space: nowrap;
+}
+
+.quick-chips-row {
+	display: inline-flex;
+	gap: 10rpx;
+}
+
+.quick-food-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 8rpx;
+	padding: 10rpx 18rpx;
+	border-radius: 999rpx;
+	background: $color-fill;
+
+	.qfc-name { font-size: 24rpx; color: $color-label; font-weight: 500; }
+	.qfc-g { font-size: 20rpx; color: $color-label-tertiary; }
+}
+
+.combo-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 8rpx;
+	padding: 10rpx 18rpx;
+	border-radius: 999rpx;
+	background: var(--accent-tint);
+
+	.combo-name { font-size: 24rpx; color: var(--accent-text); font-weight: 600; }
+	.combo-meta { font-size: 20rpx; color: $color-label-tertiary; }
+	.combo-del { font-size: 22rpx; color: $color-label-quaternary; padding-left: 4rpx; }
+}
+
+.food-name-line {
+	display: flex;
+	align-items: center;
+	gap: 8rpx;
+}
+
+.custom-badge {
+	font-size: 18rpx;
+	color: var(--accent-text);
+	background: var(--accent-tint);
+	padding: 2rpx 8rpx;
+	border-radius: 8rpx;
+}
+
+.food-row-right {
+	display: flex;
+	align-items: center;
+	gap: 16rpx;
+}
+
+.food-del-link {
+	font-size: 22rpx;
+	color: $color-red;
+}
+
+.selected-head-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: $spacing-sm;
+
+	.card-label { margin-bottom: 0; }
+}
+
+.save-combo-link {
+	font-size: $font-footnote;
+	color: var(--accent-text);
+	font-weight: 600;
+}
+
 .food-list {
 	max-height: 480rpx;
 	overflow-y: auto;

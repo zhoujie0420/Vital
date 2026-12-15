@@ -31,10 +31,49 @@
 		</view>
 
 		<view class="card">
-			<text class="card-label">体重</text>
+			<text class="card-label">当前体重</text>
 			<view class="input-row">
 				<input v-model="form.weight" type="digit" placeholder="输入体重" class="field-input" />
 				<text class="input-suffix">kg</text>
+			</view>
+		</view>
+
+		<view class="card">
+			<text class="card-label">目标体重</text>
+			<view class="input-row">
+				<input v-model="form.target_weight" type="digit" placeholder="例如 65（选填）" class="field-input" />
+				<text class="input-suffix">kg</text>
+			</view>
+		</view>
+
+		<view class="card">
+			<view class="card-label-row">
+				<text class="card-label">每周训练目标</text>
+				<text class="card-tip">驱动首页训练圆环与周报达标</text>
+			</view>
+			<view class="goal-chips">
+				<text
+					v-for="n in [2, 3, 4, 5, 6, 7]"
+					:key="n"
+					class="goal-chip"
+					:class="{ active: Number(form.weekly_workout_goal) === n }"
+					@tap="form.weekly_workout_goal = n"
+				>{{ n }} 场</text>
+			</view>
+			<view class="input-row">
+				<input v-model="form.weekly_workout_goal" type="number" placeholder="1 - 14" class="field-input" />
+				<text class="input-suffix">场 / 周</text>
+			</view>
+		</view>
+
+		<view class="card">
+			<view class="card-label-row">
+				<text class="card-label">每日饮水目标</text>
+				<text class="recommend-chip" @tap="applyRecommendedWater">按体重推荐 ({{ recommendedWater }}ml)</text>
+			</view>
+			<view class="input-row">
+				<input v-model="form.daily_water_goal" type="number" placeholder="500 - 6000" class="field-input" />
+				<text class="input-suffix">ml / 天</text>
 			</view>
 		</view>
 
@@ -47,8 +86,7 @@
 </template>
 
 <script>
-	import { getProfile } from '../../api/user'
-	import { put } from '../../utils/request'
+	import { getProfile, updateProfile } from '../../api/user'
 	import { useUserStore } from '../../store'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
 
@@ -56,13 +94,26 @@
 		data() {
 			return {
 				saving: false,
-				form: { nickname: '', gender: 0, height: '', weight: '' }
+				form: {
+					nickname: '',
+					gender: 0,
+					height: '',
+					weight: '',
+					target_weight: '',
+					weekly_workout_goal: 4,
+					daily_water_goal: 2000
+				}
 			}
 		},
 		computed: {
 			topPadding() {
 				const app = getApp()
 				return (app.globalData?.customBarHeight || 88) + 8
+			},
+			recommendedWater() {
+				const w = parseFloat(this.form.weight)
+				if (!w || w <= 0) return 2000
+				return Math.max(1500, Math.min(4500, Math.round((w * 35) / 50) * 50))
 			}
 		},
 		onLoad() {
@@ -74,6 +125,10 @@
 		},
 		methods: {
 			goBack() { uni.navigateBack() },
+			applyRecommendedWater() {
+				this.form.daily_water_goal = this.recommendedWater
+				uni.showToast({ title: `已设为 ${this.recommendedWater}ml`, icon: 'none' })
+			},
 			async loadProfile() {
 				try {
 					const res = await getProfile()
@@ -82,24 +137,39 @@
 					this.form.gender = d.gender || 0
 					this.form.height = d.height || ''
 					this.form.weight = d.weight || ''
+					this.form.target_weight = d.target_weight || ''
+					this.form.weekly_workout_goal = d.weekly_workout_goal || 4
+					this.form.daily_water_goal = d.daily_water_goal || (d.weight > 0 ? Math.round((d.weight * 35) / 50) * 50 : 2000)
 				} catch (e) {}
 			},
 			async save() {
 				if (!checkLoggedIn()) { requireLogin(); return }
+				const weeklyGoal = Math.max(1, Math.min(14, parseInt(this.form.weekly_workout_goal, 10) || 4))
+				const waterGoal = Math.max(500, Math.min(6000, parseInt(this.form.daily_water_goal, 10) || 2000))
 				this.saving = true
 				try {
-					await put('/users/profile', {
+					await updateProfile({
 						nickname: this.form.nickname,
 						gender: this.form.gender,
 						height: parseFloat(this.form.height) || 0,
-						weight: parseFloat(this.form.weight) || 0
+						weight: parseFloat(this.form.weight) || 0,
+						target_weight: parseFloat(this.form.target_weight) || 0,
+						weekly_workout_goal: weeklyGoal,
+						daily_water_goal: waterGoal
 					})
 					const userStore = useUserStore()
-					const updated = { ...userStore.userInfo, nickname: this.form.nickname, gender: this.form.gender }
+					const updated = {
+						...userStore.userInfo,
+						nickname: this.form.nickname,
+						gender: this.form.gender,
+						target_weight: parseFloat(this.form.target_weight) || 0,
+						weekly_workout_goal: weeklyGoal,
+						daily_water_goal: waterGoal
+					}
 					userStore.userInfo = updated
 					uni.setStorageSync('userInfo', JSON.stringify(updated))
 					uni.showToast({ title: '保存成功', icon: 'success' })
-					setTimeout(() => uni.navigateBack(), 1000)
+					setTimeout(() => uni.navigateBack(), 900)
 				} catch (e) {} finally { this.saving = false }
 			}
 		}
@@ -127,6 +197,44 @@
 	@include card;
 	margin-bottom: $spacing-md;
 	.card-label { @include card-label; }
+}
+
+.card-label-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12rpx;
+	margin-bottom: $spacing-sm;
+	.card-label { margin-bottom: 0; }
+	.card-tip { font-size: $font-caption1; color: var(--label-2); }
+	.recommend-chip {
+		padding: 6rpx 16rpx;
+		border-radius: 999rpx;
+		background: var(--accent-tint);
+		color: var(--accent-text);
+		font-size: $font-caption1;
+		font-weight: 600;
+	}
+}
+
+.goal-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12rpx;
+	margin-bottom: $spacing-sm;
+}
+
+.goal-chip {
+	padding: 10rpx 20rpx;
+	border-radius: 999rpx;
+	background: var(--fill-2);
+	color: var(--label-2);
+	font-size: $font-footnote;
+	font-weight: 600;
+	&.active {
+		background: var(--accent-fill);
+		color: #ffffff;
+	}
 }
 
 .input-row {

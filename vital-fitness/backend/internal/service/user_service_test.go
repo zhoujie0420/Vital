@@ -35,3 +35,21 @@ func TestHashAndVerifyPassword(t *testing.T) {
 		t.Fatalf("expected empty hash to fail")
 	}
 }
+
+func TestEffectiveGoals(t *testing.T) {
+	if got := EffectiveWeeklyGoal(0); got != 4 {
+		t.Fatalf("expected default weekly goal 4, got %d", got)
+	}
+	if got := EffectiveWeeklyGoal(5); got != 5 {
+		t.Fatalf("expected custom weekly goal 5, got %d", got)
+	}
+	if got := EffectiveWaterGoal(2500, 70); got != 2500 {
+		t.Fatalf("expected custom water goal 2500, got %d", got)
+	}
+	if got := EffectiveWaterGoal(0, 70); got != 2450 {
+		t.Fatalf("expected weight-based water goal 2450 for 70kg, got %d", got)
+	}
+	if got := EffectiveWaterGoal(0, 0); got != 2000 {
+		t.Fatalf("expected default water goal 2000, got %d", got)
+	}
+}

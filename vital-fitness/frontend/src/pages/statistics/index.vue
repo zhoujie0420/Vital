@@ -4,6 +4,53 @@
 			<text class="page-title">数据统计</text>
 		</view>
 
+		<!-- 本周健身复盘卡片 + 一键生成周报海报 -->
+		<view class="weekly-card" v-if="weeklyReport">
+			<view class="wc-top">
+				<view>
+					<text class="wc-title">本周健身复盘</text>
+					<text class="wc-range tabular-nums">{{ weeklyRangeText }}</text>
+				</view>
+				<view class="wc-poster-btn" @tap="showWeeklyPoster = true">
+					<AppleIcon name="share" color="#ffffff" :size="24" />
+					<text>周报海报</text>
+				</view>
+			</view>
+
+			<view class="wc-goal-row">
+				<text class="wc-goal-main tabular-nums">已练 {{ weeklyReport.sessions || 0 }} / {{ weeklyReport.weekly_goal || 4 }} 场</text>
+				<text class="wc-goal-tag" :class="{ done: (weeklyReport.sessions || 0) >= (weeklyReport.weekly_goal || 4) }">
+					{{ (weeklyReport.sessions || 0) >= (weeklyReport.weekly_goal || 4) ? '周目标已达成' : `距目标差 ${(weeklyReport.weekly_goal || 4) - (weeklyReport.sessions || 0)} 场` }}
+				</text>
+			</view>
+			<view class="wc-progress-track">
+				<view class="wc-progress-fill" :style="{ width: weeklyGoalPct }"></view>
+			</view>
+
+			<view class="wc-grid">
+				<view class="wc-cell">
+					<text class="wc-cell-label">本周容量</text>
+					<text class="wc-cell-val tabular-nums">{{ formatVol(weeklyReport.total_volume) }}</text>
+					<text class="wc-cell-sub tabular-nums" :class="weeklyVolumeDeltaClass">{{ weeklyVolumeDeltaText }}</text>
+				</view>
+				<view class="wc-cell">
+					<text class="wc-cell-label">主练肌群</text>
+					<text class="wc-cell-val">{{ weeklyReport.top_muscle || '待开练' }}</text>
+					<text class="wc-cell-sub tabular-nums">{{ weeklyReport.total_sets || 0 }} 组 · {{ weeklyDurationText }}</text>
+				</view>
+				<view class="wc-cell">
+					<text class="wc-cell-label">日均热量</text>
+					<text class="wc-cell-val tabular-nums">{{ weeklyReport.avg_calories > 0 ? Math.round(weeklyReport.avg_calories) + ' kcal' : '--' }}</text>
+					<text class="wc-cell-sub tabular-nums">饮食 {{ weeklyReport.diet_days || 0 }} 天 · 饮水 {{ weeklyReport.water_days || 0 }} 天</text>
+				</view>
+				<view class="wc-cell">
+					<text class="wc-cell-label">本周体重</text>
+					<text class="wc-cell-val tabular-nums">{{ weeklyReport.latest_weight > 0 ? weeklyReport.latest_weight + ' kg' : '--' }}</text>
+					<text class="wc-cell-sub tabular-nums">{{ weeklyWeightDeltaText }}</text>
+				</view>
+			</view>
+		</view>
+
 		<!-- 时间段选择 -->
 		<view class="period-bar">
 			<view v-for="p in periods" :key="p.key" class="segment-item"
@@ -297,21 +344,34 @@
 				<text class="no-data-text">暂无饮食数据</text>
 			</view>
 		</view>
+
+		<!-- 每周复盘分享海报弹窗 -->
+		<WeeklyReportModal
+			:visible="showWeeklyPoster"
+			:report="weeklyReport"
+			:nickname="userNickname"
+			@close="showWeeklyPoster = false"
+		/>
 	</view>
 </template>
 
 <script>
-	import { getStats, getExerciseProgress } from '../../api/stats'
+	import { getStats, getExerciseProgress, getWeeklyReport } from '../../api/stats'
+	import { useUserStore } from '../../store'
 	import { isLoggedIn as checkLoggedIn } from '../../utils/authGuard'
 	import { BODY_MEASUREMENT_FIELDS, formatShortDate, formatVolume, getMuscleColor } from '../../utils/statsChart'
+	import { formatDurationLabel } from '../../utils/workoutSession'
 	import AppleIcon from '../../components/AppleIcon.vue'
 	import TrendLineChart from '../../components/TrendLineChart.vue'
+	import WeeklyReportModal from '../../components/WeeklyReportModal.vue'
 
 	export default {
-		components: { AppleIcon, TrendLineChart },
+		components: { AppleIcon, TrendLineChart, WeeklyReportModal },
 		data() {
 			return {
 				stats: {},
+				weeklyReport: null,
+				showWeeklyPoster: false,
 				currentPeriod: 'week',
 				periods: [
 					{ key: 'week', label: '周' },
@@ -338,6 +398,51 @@
 			}
 		},
 		computed: {
+			userNickname() {
+				try {
+					return useUserStore().userInfo?.nickname || ''
+				} catch (e) {
+					return ''
+				}
+			},
+			weeklyRangeText() {
+				const r = this.weeklyReport
+				if (!r || !r.week_start || !r.week_end) return ''
+				return `${formatShortDate(r.week_start)} ~ ${formatShortDate(r.week_end)}`
+			},
+			weeklyGoalPct() {
+				const r = this.weeklyReport
+				if (!r) return '0%'
+				const goal = Math.max(1, Number(r.weekly_goal || 4))
+				return Math.min(100, Math.round((Number(r.sessions || 0) / goal) * 100)) + '%'
+			},
+			weeklyDurationText() {
+				const sec = Number(this.weeklyReport?.total_duration_seconds || 0)
+				return sec > 0 ? formatDurationLabel(sec) : '0 分钟'
+			},
+			weeklyVolumeDeltaText() {
+				const r = this.weeklyReport
+				if (!r) return ''
+				if (!r.prev_volume) return r.sessions > 0 ? '本周新开启' : '等待开练'
+				const pct = Number(r.volume_change_pct || 0)
+				if (pct === 0) return '较上周持平'
+				return `较上周 ${pct > 0 ? '+' : ''}${pct}%`
+			},
+			weeklyVolumeDeltaClass() {
+				const r = this.weeklyReport
+				if (!r || !r.prev_volume) return ''
+				const pct = Number(r.volume_change_pct || 0)
+				if (pct > 0) return 'delta-up'
+				if (pct < 0) return 'delta-down'
+				return ''
+			},
+			weeklyWeightDeltaText() {
+				const r = this.weeklyReport
+				if (!r || !r.latest_weight) return '本周未记录'
+				const d = Number(r.weight_change || 0)
+				if (d === 0) return '较上周持平'
+				return `较上周 ${d > 0 ? '+' : ''}${d} kg`
+			},
 			topPadding() {
 				const app = getApp()
 				return (app.globalData?.customBarHeight || 88) + 8
@@ -500,13 +605,20 @@
 			async load() {
 				if (!checkLoggedIn()) {
 					this.stats = {}
+					this.weeklyReport = null
 					this.progressData = null
 					this.selectedExerciseId = 0
 					return
 				}
 				try {
-					const res = await getStats(this.currentPeriod)
+					const [res, weeklyRes] = await Promise.all([
+						getStats(this.currentPeriod),
+						getWeeklyReport().catch(() => null)
+					])
 					this.stats = res.data || {}
+					if (weeklyRes?.data) {
+						this.weeklyReport = weeklyRes.data
+					}
 					if (this.availableMeasurementFields.length > 0 &&
 						!this.availableMeasurementFields.some(f => f.key === this.selectedMeasurementKey)) {
 						this.selectedMeasurementKey = this.availableMeasurementFields[0].key
@@ -580,6 +692,121 @@
 .page-header {
 	margin-bottom: $spacing-lg;
 	.page-title { @include page-title; }
+}
+
+// --- Weekly Review Card ---
+.weekly-card {
+	@include card;
+	padding: $spacing-xl;
+	margin-bottom: $spacing-lg;
+}
+
+.wc-top {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	margin-bottom: $spacing-md;
+}
+
+.wc-title {
+	display: block;
+	font-size: $font-headline;
+	font-weight: 700;
+	color: $color-label;
+}
+
+.wc-range {
+	display: block;
+	font-size: $font-caption1;
+	color: $color-label-tertiary;
+	margin-top: 2rpx;
+}
+
+.wc-poster-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 8rpx;
+	padding: 12rpx 22rpx;
+	border-radius: 999rpx;
+	background: var(--accent-fill);
+	color: #ffffff;
+	font-size: $font-caption1;
+	font-weight: 600;
+	@include press-effect;
+}
+
+.wc-goal-row {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	margin-bottom: 10rpx;
+}
+
+.wc-goal-main {
+	font-size: $font-subhead;
+	font-weight: 600;
+	color: $color-label;
+}
+
+.wc-goal-tag {
+	font-size: 22rpx;
+	font-weight: 600;
+	padding: 4rpx 14rpx;
+	border-radius: 999rpx;
+	background: var(--accent-tint);
+	color: var(--accent-text);
+
+	&.done {
+		background: var(--green-tint);
+		color: $color-green;
+	}
+}
+
+.wc-progress-track {
+	height: 12rpx;
+	border-radius: 999rpx;
+	background: $color-fill;
+	overflow: hidden;
+	margin-bottom: $spacing-lg;
+}
+
+.wc-progress-fill {
+	height: 100%;
+	border-radius: 999rpx;
+	background: linear-gradient(90deg, #FA114F, #34C759);
+	min-width: 8rpx;
+	transition: width 0.35s $ease-apple;
+}
+
+.wc-grid {
+	display: grid;
+	grid-template-columns: repeat(2, 1fr);
+	gap: 14rpx;
+}
+
+.wc-cell {
+	background: $color-fill;
+	border-radius: 20rpx;
+	padding: 18rpx 18rpx;
+	display: flex;
+	flex-direction: column;
+	gap: 4rpx;
+}
+
+.wc-cell-label {
+	font-size: 22rpx;
+	color: $color-label-tertiary;
+}
+
+.wc-cell-val {
+	font-size: $font-headline;
+	font-weight: 700;
+	color: $color-label;
+}
+
+.wc-cell-sub {
+	font-size: 22rpx;
+	color: $color-label-secondary;
 }
 
 // --- Period Selector ---

@@ -32,6 +32,23 @@ func (h *StatsHandler) GetDashboard(c *gin.Context) {
 	workoutCount, todayWorkouts, dateCounts := service.ComputeSessionStats(allWorkouts, now)
 	exerciseCount := len(allWorkouts)
 
+	// 本周（周一至周日）训练场次与个性化目标
+	monday, _ := service.WeekBounds(now)
+	nextMonday := monday.AddDate(0, 0, 7)
+	var weekWorkouts []model.Workout
+	for _, w := range allWorkouts {
+		d := time.Date(w.WorkoutDate.Year(), w.WorkoutDate.Month(), w.WorkoutDate.Day(), 0, 0, 0, 0, now.Location())
+		if !d.Before(monday) && d.Before(nextMonday) {
+			weekWorkouts = append(weekWorkouts, w)
+		}
+	}
+	weeklyWorkouts, _, _ := service.ComputeSessionStats(weekWorkouts, now)
+
+	var user model.User
+	_ = db.Select("weight, target_weight, weekly_workout_goal, daily_water_goal").Where("id = ?", userID).First(&user).Error
+	weeklyGoal := service.EffectiveWeeklyGoal(user.WeeklyWorkoutGoal)
+	waterGoal := service.EffectiveWaterGoal(user.DailyWaterGoal, user.Weight)
+
 	var latestWeight float64
 	db.Table("weight_records").Where("user_id = ? AND deleted_at IS NULL", userID).
 		Order("record_date DESC").Limit(1).Pluck("weight", &latestWeight)
@@ -48,16 +65,20 @@ func (h *StatsHandler) GetDashboard(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"code": 200,
 		"data": gin.H{
-			"workout_count":    workoutCount,
-			"exercise_count":   exerciseCount,
-			"today_workouts":   todayWorkouts,
-			"latest_weight":    latestWeight,
-			"today_calories":   todayCalories,
-			"today_diet_count": todayDietCount,
-			"current_streak":   streak.CurrentStreak,
-			"longest_streak":   streak.LongestStreak,
-			"active_days_30":   streak.ActiveDays30,
-			"recent_30_days":   streak.Recent30Days,
+			"workout_count":       workoutCount,
+			"exercise_count":      exerciseCount,
+			"today_workouts":      todayWorkouts,
+			"weekly_workouts":     weeklyWorkouts,
+			"weekly_workout_goal": weeklyGoal,
+			"daily_water_goal":    waterGoal,
+			"target_weight":       user.TargetWeight,
+			"latest_weight":       latestWeight,
+			"today_calories":      todayCalories,
+			"today_diet_count":    todayDietCount,
+			"current_streak":      streak.CurrentStreak,
+			"longest_streak":      streak.LongestStreak,
+			"active_days_30":      streak.ActiveDays30,
+			"recent_30_days":      streak.Recent30Days,
 		},
 	})
 }
@@ -210,5 +231,42 @@ func (h *StatsHandler) GetExerciseProgress(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"code": 200,
 		"data": progress,
+	})
+}
+
+// GetWeeklyReport 每周健身复盘报告（本周 vs 上周）
+func (h *StatsHandler) GetWeeklyReport(c *gin.Context) {
+	userID := c.GetUint("user_id")
+	db := utils.GetDB()
+	now := time.Now()
+	monday, _ := service.WeekBounds(now)
+	prevMonday := monday.AddDate(0, 0, -7)
+
+	var user model.User
+	_ = db.Select("weekly_workout_goal").Where("id = ?", userID).First(&user).Error
+
+	var workouts []model.Workout
+	db.Preload("Exercise").
+		Where("user_id = ? AND workout_date >= ?", userID, prevMonday).
+		Order("workout_date ASC").
+		Find(&workouts)
+
+	var diets []model.DietRecord
+	db.Where("user_id = ? AND record_date >= ?", userID, monday).
+		Find(&diets)
+
+	var weights []model.WeightRecord
+	db.Where("user_id = ? AND record_date >= ?", userID, prevMonday).
+		Order("record_date ASC").
+		Find(&weights)
+
+	var water []model.WaterRecord
+	db.Where("user_id = ? AND record_date >= ?", userID, monday.Format("2006-01-02")).
+		Find(&water)
+
+	report := service.ComputeWeeklyReport(now, user.WeeklyWorkoutGoal, workouts, diets, weights, water)
+	c.JSON(http.StatusOK, gin.H{
+		"code": 200,
+		"data": report,
 	})
 }

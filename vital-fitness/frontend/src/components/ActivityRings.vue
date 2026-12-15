@@ -13,12 +13,12 @@
 				<view class="ring-wrap">
 					<image class="ring-svg" :src="workoutRingSvg" mode="aspectFit" aria-hidden="true" />
 					<view class="ring-center">
-						<text class="ring-value tabular-nums">{{ todayWorkouts }}</text>
-						<text class="ring-unit">次</text>
+						<text class="ring-value tabular-nums">{{ workoutDisplayValue }}</text>
+						<text class="ring-unit">{{ isWeeklyMode ? '场' : '次' }}</text>
 					</view>
 				</view>
-				<text class="ring-title ring-title-move">训练</text>
-				<text class="ring-sub tabular-nums">目标 {{ workoutGoal }} 次</text>
+				<text class="ring-title ring-title-move">{{ isWeeklyMode ? '本周训练' : '训练' }}</text>
+				<text class="ring-sub tabular-nums">{{ workoutSubLabel }}</text>
 			</view>
 
 			<view class="ring-col" @tap="$emit('tap-diet')">
@@ -55,12 +55,24 @@ const props = defineProps({
 	dateLabel: { type: String, default: '' },
 	todayWorkouts: { type: Number, default: 0 },
 	workoutGoal: { type: Number, default: 1 },
+	weeklyWorkouts: { type: Number, default: null },
+	weeklyGoal: { type: Number, default: 0 },
 	todayCalories: { type: Number, default: 0 },
 	calorieGoal: { type: Number, default: 2000 },
 	latestWeight: { type: [Number, String], default: '' }
 })
 
 defineEmits(['tap-workout', 'tap-diet', 'tap-weight'])
+
+const isWeeklyMode = computed(() => props.weeklyWorkouts !== null && props.weeklyGoal > 0)
+const workoutDisplayValue = computed(() => isWeeklyMode.value ? props.weeklyWorkouts : props.todayWorkouts)
+const workoutSubLabel = computed(() => {
+	if (isWeeklyMode.value) {
+		if (props.todayWorkouts > 0) return `今日已练 · 目标 ${props.weeklyGoal}`
+		return `周目标 ${props.weeklyGoal} 场`
+	}
+	return `目标 ${props.workoutGoal} 次`
+})
 
 function buildRingSvg(progress, color, trackColor) {
 	const r = 40
@@ -76,7 +88,9 @@ function buildRingSvg(progress, color, trackColor) {
 }
 
 const workoutRingSvg = computed(() => {
-	const pct = props.workoutGoal > 0 ? props.todayWorkouts / props.workoutGoal : 0
+	const current = isWeeklyMode.value ? props.weeklyWorkouts : props.todayWorkouts
+	const goal = isWeeklyMode.value ? props.weeklyGoal : props.workoutGoal
+	const pct = goal > 0 ? current / goal : 0
 	return buildRingSvg(pct, '#FA114F', 'rgba(250,17,79,0.18)')
 })
 

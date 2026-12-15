@@ -69,3 +69,23 @@ type BodyMeasurementPoint struct {
 	Hip     float64 `json:"hip,omitempty"`
 	Thigh   float64 `json:"thigh,omitempty"`
 }
+
+// WeeklyReportResponse 每周健身复盘报告（本周 vs 上周）
+type WeeklyReportResponse struct {
+	WeekStart            string  `json:"week_start"`              // 本周一起始日期 YYYY-MM-DD
+	WeekEnd              string  `json:"week_end"`                // 本周日结束日期 YYYY-MM-DD
+	Sessions             int     `json:"sessions"`                // 本周训练场次
+	PrevSessions         int     `json:"prev_sessions"`           // 上周训练场次
+	WeeklyGoal           int     `json:"weekly_goal"`             // 每周目标场次
+	TotalVolume          float64 `json:"total_volume"`            // 本周有效容量(kg)
+	PrevVolume           float64 `json:"prev_volume"`             // 上周有效容量(kg)
+	VolumeChangePct      float64 `json:"volume_change_pct"`       // 容量较上周变化(%)
+	TotalSets            int     `json:"total_sets"`              // 本周有效组数
+	TotalDurationSeconds int     `json:"total_duration_seconds"`  // 本周累计训练时长(秒)
+	TopMuscle            string  `json:"top_muscle"`              // 本周主练肌群
+	AvgCalories          float64 `json:"avg_calories"`            // 本周记录日均热量(kcal)
+	DietDays             int     `json:"diet_days"`               // 本周饮食打卡天数
+	WaterDays            int     `json:"water_days"`              // 本周饮水达标/打卡天数
+	LatestWeight         float64 `json:"latest_weight,omitempty"` // 本周最新体重(kg)
+	WeightChange         float64 `json:"weight_change"`           // 体重较上周变化(kg)
+}

@@ -6,9 +6,22 @@
  * type 取值：feature(新增) / improvement(优化) / fix(修复) / security(安全)
  */
 
-export const CURRENT_VERSION = '2.5.0'
+export const CURRENT_VERSION = '2.6.0'
 
 export const CHANGELOG = [
+  {
+    version: '2.6.0',
+    date: '2026-12-15',
+    title: '深度打磨与每周复盘：饮食详情编辑、常用套餐、实时 PR、个性化目标与数据合规',
+    changes: [
+      { type: 'fix', text: '修复饮食详情页凌晨 00:00–08:00 跨时区日期过滤偏差，补全「+ 添加」携带当前日期，并新增单餐逐项克数修改与删食编辑弹窗' },
+      { type: 'feature', text: '饮食记录新增「最近常吃」一键复购、「常用套餐（Meal Combo）」本地保存/一键套用，以及自定义食物删除管理' },
+      { type: 'feature', text: '实时训练升级：完成组实时点亮「PR」破纪录徽章与祝贺提示，休息结束升级长震动提醒，新增「有氧」分类与计时类动作（时长秒 / ±10s 微调）' },
+      { type: 'feature', text: '个性化目标升级：个人资料统一管理目标体重、每周训练目标（1–14 场）与每日饮水目标（支持按体重 35ml/kg 一键推荐），首页训练圆环升级为周目标进度' },
+      { type: 'feature', text: '统计页新增「本周健身复盘」卡片（本周 vs 上周容量环比、目标进度、主练肌群、饮食/饮水打卡与体重变化）及跨端 Canvas 周报海报导出' },
+      { type: 'security', text: '小程序登录页支持「已有 Web 账号？绑定登录」双向账号互通；设置页补全「导出个人数据（JSON）」「隐私保护指引」与二次确认「永久注销账号」' }
+    ]
+  },
   {
     version: '2.5.0',
     date: '2026-12-15',

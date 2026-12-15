@@ -54,3 +54,14 @@ func (d *DietDAO) FindFoods(keyword string, category string, userID uint) ([]mod
 }
 
 func (d *DietDAO) CreateFood(f *model.Food) error { return d.db.Create(f).Error }
+
+func (d *DietDAO) DeleteCustomFood(id, userID uint) error {
+	result := d.db.Where("id = ? AND user_id = ? AND is_custom = ?", id, userID, true).Delete(&model.Food{})
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
+}

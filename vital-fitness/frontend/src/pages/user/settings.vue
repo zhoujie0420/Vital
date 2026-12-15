@@ -24,6 +24,33 @@
 					<AppleIcon name="chevron-right" color="#8E8E93" :size="32" />
 				</view>
 			</view>
+			<view v-if="isLoggedIn" class="menu-row" @tap="handleExportData">
+				<view class="menu-left">
+					<view class="menu-icon icon-green">
+						<AppleIcon name="share" color="#ffffff" :size="32" />
+					</view>
+					<view>
+						<text class="menu-text">导出个人数据</text>
+						<text class="menu-sub">导出训练、饮食、体重与饮水 JSON 备份</text>
+					</view>
+				</view>
+				<view class="menu-row-right">
+					<text class="menu-value">{{ exporting ? '导出中...' : 'JSON' }}</text>
+					<AppleIcon name="chevron-right" color="#8E8E93" :size="32" />
+				</view>
+			</view>
+			<view class="menu-row" @tap="showPrivacyModal = true">
+				<view class="menu-left">
+					<view class="menu-icon icon-teal">
+						<AppleIcon name="alert" color="#ffffff" :size="32" />
+					</view>
+					<view>
+						<text class="menu-text">隐私保护指引</text>
+						<text class="menu-sub">权限说明、数据安全与用户权利</text>
+					</view>
+				</view>
+				<AppleIcon name="chevron-right" color="#8E8E93" :size="32" />
+			</view>
 			<view class="menu-row" @tap="goToChangelog">
 				<view class="menu-left">
 					<view class="menu-icon icon-purple">
@@ -51,6 +78,47 @@
 			<text class="logout-text">退出登录</text>
 		</view>
 
+		<view v-if="isLoggedIn" class="danger-zone">
+			<text class="danger-link" @tap="openDeleteModal">注销账号并清除所有云端数据</text>
+		</view>
+
+		<!-- 隐私保护指引弹窗 -->
+		<view v-if="showPrivacyModal" class="modal-mask" @tap="showPrivacyModal = false">
+			<view class="modal-box" @tap.stop>
+				<text class="modal-title">隐私保护指引</text>
+				<scroll-view scroll-y class="privacy-scroll">
+					<text class="privacy-section-title">1. 我们收集的信息</text>
+					<text class="privacy-p">为提供训练记录、饮食热量计算、体重趋势分析与多端同步服务，我们仅收集您主动录入的昵称、身高、体重、围度、训练记录、饮食与饮水数据。</text>
+					<text class="privacy-section-title">2. 权限使用说明</text>
+					<text class="privacy-p">• 相册与摄像头：仅在您使用「AI 拍照识别食物」功能时调用，用于分析餐食热量，不会在后台静默访问。</text>
+					<text class="privacy-p">• 相册写入权限：仅在您主动点击「保存海报」时用于保存训练战报或周报图片。</text>
+					<text class="privacy-section-title">3. 您的数据权利</text>
+					<text class="privacy-p">您可随时在「设置 → 导出个人数据」导出全部 JSON 备份，或通过「注销账号」永久删除账号及所有关联云端记录。如有疑问可联系：1747364257@qq.com。</text>
+				</scroll-view>
+				<view class="modal-actions">
+					<view class="modal-btn confirm" @tap="showPrivacyModal = false"><text>我知道了</text></view>
+				</view>
+			</view>
+		</view>
+
+		<!-- 注销账号二次确认弹窗 -->
+		<view v-if="showDeleteModal" class="modal-mask" @tap="showDeleteModal = false">
+			<view class="modal-box" @tap.stop>
+				<text class="modal-title danger-title">永久注销账号</text>
+				<text class="modal-desc">注销后将永久清空您在云端的全部训练、饮食、体重、围度、饮水记录与自定义模板，且无法恢复。建议先点击「导出个人数据」做好备份。</text>
+				<view class="modal-field">
+					<text class="field-label">请输入「确认注销」以继续</text>
+					<input v-model="deleteConfirmText" class="field-input" placeholder="请输入 确认注销" />
+				</view>
+				<view class="modal-actions">
+					<view class="modal-btn cancel" @tap="showDeleteModal = false"><text>取消</text></view>
+					<view class="modal-btn danger" @tap="confirmDeleteAccount">
+						<text>{{ deleting ? '注销中...' : '确认注销' }}</text>
+					</view>
+				</view>
+			</view>
+		</view>
+
 		<!-- 绑定 Web 登录账号弹窗 -->
 		<view v-if="showBindModal" class="modal-mask" @tap="showBindModal = false">
 			<view class="modal-box" @tap.stop>
@@ -76,13 +144,15 @@
 <script setup>
 	import { computed, ref, reactive } from 'vue'
 	import { onShow } from '@dcloudio/uni-app'
-	import { logout, getProfile, bindAccount } from '../../api/user'
+	import { logout, getProfile, bindAccount, exportMyData, deleteMyAccount } from '../../api/user'
 	import { useUserStore } from '../../store'
+	import { useDietPlanStore } from '../../store/dietPlan'
 	import { CURRENT_VERSION } from '../../utils/changelog'
 	import AppleIcon from '../../components/AppleIcon.vue'
 
 	const currentVersion = CURRENT_VERSION
 	const userStore = useUserStore()
+	const dietPlanStore = useDietPlanStore()
 	const isLoggedIn = computed(() => userStore.isLoggedIn)
 
 	const hasPassword = ref(false)
@@ -90,6 +160,12 @@
 	const showBindModal = ref(false)
 	const binding = ref(false)
 	const bindForm = reactive({ username: '', password: '' })
+
+	const exporting = ref(false)
+	const showPrivacyModal = ref(false)
+	const showDeleteModal = ref(false)
+	const deleteConfirmText = ref('')
+	const deleting = ref(false)
 
 	const topPadding = computed(() => {
 		const app = getApp()
@@ -142,6 +218,93 @@
 
 	const goBack = () => uni.navigateBack()
 	const goToChangelog = () => uni.navigateTo({ url: '/pages/user/changelog' })
+
+	const handleExportData = async () => {
+		if (exporting.value) return
+		exporting.value = true
+		try {
+			const res = await exportMyData()
+			const payload = res?.data || res
+			const jsonText = JSON.stringify(payload, null, 2)
+			const d = new Date()
+			const dateTag = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+			const fileName = `vital-fitness-export-${dateTag}.json`
+
+			// #ifdef H5
+			const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' })
+			const url = URL.createObjectURL(blob)
+			const link = document.createElement('a')
+			link.href = url
+			link.download = fileName
+			link.click()
+			setTimeout(() => URL.revokeObjectURL(url), 1000)
+			uni.showToast({ title: '已导出 JSON 备份', icon: 'success' })
+			// #endif
+
+			// #ifndef H5
+			let handled = false
+			if (typeof wx !== 'undefined' && wx.getFileSystemManager && wx.env?.USER_DATA_PATH) {
+				try {
+					const fs = wx.getFileSystemManager()
+					const filePath = `${wx.env.USER_DATA_PATH}/${fileName}`
+					fs.writeFileSync(filePath, jsonText, 'utf8')
+					handled = true
+					uni.showModal({
+						title: '个人数据已导出',
+						content: `已生成备份文件 ${fileName}（约 ${Math.max(1, Math.round(jsonText.length / 1024))} KB）。是否同时复制 JSON 内容到剪贴板？`,
+						confirmText: '复制内容',
+						cancelText: '完成',
+						success: (r) => {
+							if (r.confirm) {
+								uni.setClipboardData({ data: jsonText })
+							}
+						}
+					})
+				} catch (e) {}
+			}
+			if (!handled) {
+				uni.setClipboardData({
+					data: jsonText,
+					success: () => uni.showToast({ title: '已复制 JSON 数据', icon: 'success' })
+				})
+			}
+			// #endif
+		} catch (e) {
+			uni.showToast({ title: '导出失败，请稍后重试', icon: 'none' })
+		} finally {
+			exporting.value = false
+		}
+	}
+
+	const openDeleteModal = () => {
+		deleteConfirmText.value = ''
+		showDeleteModal.value = true
+	}
+
+	const confirmDeleteAccount = async () => {
+		if (deleting.value) return
+		if (deleteConfirmText.value.trim() !== '确认注销') {
+			uni.showToast({ title: '请先准确输入「确认注销」', icon: 'none' })
+			return
+		}
+		deleting.value = true
+		try {
+			await deleteMyAccount()
+			userStore.logout()
+			try {
+				uni.clearStorageSync()
+				dietPlanStore.init()
+			} catch (e) {}
+			showDeleteModal.value = false
+			uni.showToast({ title: '账号已永久注销', icon: 'success' })
+			setTimeout(() => {
+				uni.switchTab({ url: '/pages/index/index' })
+			}, 900)
+		} catch (e) {
+		} finally {
+			deleting.value = false
+		}
+	}
 	const clearCache = () => {
 		uni.showModal({
 			title: '清除缓存',
@@ -231,6 +394,8 @@
 				flex-shrink: 0;
 			}
 			.icon-blue { background: var(--accent-fill); }
+			.icon-green { background: #34C759; }
+			.icon-teal { background: #00A8C8; }
 			.icon-purple { background: #AF52DE; }
 			.icon-orange { background: #FF9500; }
 
@@ -273,6 +438,46 @@
 		color: $color-red;
 		font-weight: 500;
 	}
+}
+
+.danger-zone {
+	margin-top: $spacing-lg;
+	padding-bottom: $spacing-2xl;
+	text-align: center;
+
+	.danger-link {
+		font-size: $font-footnote;
+		color: $color-label-quaternary;
+		text-decoration: underline;
+		padding: $spacing-sm;
+	}
+}
+
+.privacy-scroll {
+	max-height: 52vh;
+	margin-top: $spacing-md;
+	margin-bottom: $spacing-sm;
+}
+
+.privacy-section-title {
+	display: block;
+	font-size: $font-subhead;
+	font-weight: 600;
+	color: $color-label;
+	margin-top: $spacing-md;
+	margin-bottom: 6rpx;
+}
+
+.privacy-p {
+	display: block;
+	font-size: $font-footnote;
+	color: $color-label-secondary;
+	line-height: 1.6;
+	margin-bottom: 6rpx;
+}
+
+.danger-title {
+	color: $color-red;
 }
 
 // --- Modal ---
@@ -357,6 +562,10 @@
 	}
 	&.confirm {
 		background: var(--accent-fill);
+		color: #ffffff;
+	}
+	&.danger {
+		background: $color-red;
 		color: #ffffff;
 	}
 }

@@ -118,12 +118,12 @@
 				</view>
 			</view>
 
-			<!-- 训记 5 列表格头：组 | 上次 | 重量 | 次数 | ✓ -->
+			<!-- 训记 5 列表格头：组 | 上次 | 重量 | 次数/时长 | ✓ -->
 			<view class="set-table-head">
 				<text class="col-set">组</text>
 				<text class="col-prev">上次</text>
-				<text class="col-weight">重量({{ unit }})</text>
-				<text class="col-reps">次数</text>
+				<text class="col-weight">{{ isTimed(item.exercise) ? '负重(' + unit + ')' : '重量(' + unit + ')' }}</text>
+				<text class="col-reps">{{ isTimed(item.exercise) ? '时长(秒)' : '次数' }}</text>
 				<text class="col-done">完成</text>
 			</view>
 
@@ -167,16 +167,19 @@
 						/>
 					</view>
 
-					<!-- 次数输入 -->
+					<!-- 次数/时长输入 + 实时 PR 标记 -->
 					<view class="col-reps">
-						<input
-							type="number"
-							v-model="s.reps"
-							class="set-input tabular-nums"
-							placeholder="10"
-							@focus="activateRow(eIdx, sIdx)"
-							@input="persistDraft"
-						/>
+						<view class="reps-wrap">
+							<input
+								type="number"
+								v-model="s.reps"
+								class="set-input tabular-nums"
+								:placeholder="isTimed(item.exercise) ? '60' : '10'"
+								@focus="activateRow(eIdx, sIdx)"
+								@input="persistDraft"
+							/>
+							<text v-if="isRowPR(item, s)" class="live-pr-tag">PR</text>
+						</view>
 					</view>
 
 					<!-- 完成打勾（自动触发本动作专属休息倒计时） -->
@@ -197,9 +200,9 @@
 						<text class="step-btn accent" @tap="adjustWeight(eIdx, sIdx, 5)">+5</text>
 					</view>
 					<view class="stepper-group">
-						<text class="stepper-tag">次数</text>
-						<text class="step-btn" @tap="adjustReps(eIdx, sIdx, -1)">-1</text>
-						<text class="step-btn accent" @tap="adjustReps(eIdx, sIdx, 1)">+1</text>
+						<text class="stepper-tag">{{ isTimed(item.exercise) ? '秒数' : '次数' }}</text>
+						<text class="step-btn" @tap="adjustReps(eIdx, sIdx, isTimed(item.exercise) ? -10 : -1)">{{ isTimed(item.exercise) ? '-10' : '-1' }}</text>
+						<text class="step-btn accent" @tap="adjustReps(eIdx, sIdx, isTimed(item.exercise) ? 10 : 1)">{{ isTimed(item.exercise) ? '+10' : '+1' }}</text>
 						<text class="step-btn" @tap="duplicateSet(eIdx, sIdx)">复制</text>
 						<text v-if="item.sets.length > 1" class="step-btn danger" @tap="removeSet(eIdx, sIdx)">删组</text>
 						<text class="step-btn muted" @tap="clearActiveRow">收起</text>
@@ -422,7 +425,9 @@
 		saveActiveDraft,
 		loadActiveDraft,
 		clearActiveDraft,
-		getDraftElapsedSeconds
+		getDraftElapsedSeconds,
+		isTimedExercise,
+		isSetBeatingPR
 	} from '../../utils/workoutSession'
 	import AppleIcon from '../../components/AppleIcon.vue'
 	import WorkoutPosterModal from '../../components/WorkoutPosterModal.vue'
@@ -462,7 +467,7 @@
 				// 动作选择器
 				showExercisePicker: false,
 				replaceTargetIdx: -1,
-				categories: ['全部', '胸部', '背部', '腿部', '肩部', '手臂', '核心'],
+				categories: ['全部', '胸部', '背部', '腿部', '肩部', '手臂', '核心', '有氧'],
 				pickerCat: '全部',
 				exSearch: '',
 				customExName: '',
@@ -903,22 +908,34 @@
 				this.activeRow = null
 				this.persistDraft()
 			},
+			isTimed(ex) {
+				return isTimedExercise(ex)
+			},
+			isRowPR(item, set) {
+				return isSetBeatingPR(item?.history, set, this.unit)
+			},
 			toggleSetDone(eIdx, sIdx) {
 				const item = this.sessionItems[eIdx]
 				const s = item?.sets?.[sIdx]
 				if (!s) return
 				const r = parseInt(s.reps, 10)
 				if (!s.done && (!r || r <= 0)) {
-					uni.showToast({ title: '请先填写次数', icon: 'none' })
+					uni.showToast({ title: this.isTimed(item.exercise) ? '请先填写时长(秒)' : '请先填写次数', icon: 'none' })
 					return
 				}
 				s.done = !s.done
 				this.persistDraft()
 				if (s.done) {
+					if (this.isRowPR(item, s)) {
+						try {
+							if (typeof uni.vibrateShort === 'function') uni.vibrateShort({})
+						} catch (e) {}
+						uni.showToast({ title: '新 PR 达成！', icon: 'success' })
+					}
 					this.startRestTimer(item.restTime || 90, item.exercise.name)
 				}
 			},
-			// --- 组间休息倒计时 ---
+			// --- 组间休息倒计时（结束时强震动提醒） ---
 			startRestTimer(seconds, exName) {
 				this.stopRestTimer()
 				this.restLeft = seconds
@@ -928,7 +945,16 @@
 						this.restLeft--
 					} else {
 						this.stopRestTimer()
-						if (typeof uni.vibrateShort === 'function') uni.vibrateShort({})
+						try {
+							if (typeof uni.vibrateLong === 'function') {
+								uni.vibrateLong({})
+							} else if (typeof uni.vibrateShort === 'function') {
+								uni.vibrateShort({})
+							}
+							if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+								navigator.vibrate([220, 100, 220])
+							}
+						} catch (e) {}
 						uni.showToast({ title: '休息结束，开始下一组！', icon: 'none' })
 					}
 				}, 1000)
@@ -1423,6 +1449,25 @@
 		text-decoration: underline;
 		text-decoration-style: dotted;
 	}
+}
+
+.reps-wrap {
+	position: relative;
+	width: 100%;
+}
+
+.live-pr-tag {
+	position: absolute;
+	top: -12rpx;
+	right: -8rpx;
+	padding: 2rpx 8rpx;
+	border-radius: 8rpx;
+	background: linear-gradient(135deg, #FF9500, #FF3B30);
+	color: #ffffff;
+	font-size: 16rpx;
+	font-weight: 800;
+	line-height: 1.2;
+	pointer-events: none;
 }
 
 .set-input {

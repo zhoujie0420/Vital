@@ -71,9 +71,10 @@ vital-fitness/
 ## 功能模块
 
 ### 用户认证
-- 微信小程序一键登录（code2session → 自动注册）
+- 微信小程序一键登录（code2session → 自动注册）+ 已有 Web 账号反向绑定登录
 - JWT Token 认证（Bearer 方式）
-- 个人资料管理（昵称、性别、身高、体重）
+- 个人资料与个性化目标（昵称、性别、身高、体重、目标体重、每周训练目标、每日饮水目标）
+- 隐私合规：一键导出个人数据（JSON）、隐私保护指引与永久注销账号
 
 ### 训练记录
 - 动作库管理（按分类：胸/背/腿/肩/手臂/核心）
@@ -158,14 +159,20 @@ docker-compose up -d
 ### 认证（无需 Token）
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| POST | /api/v1/auth/wx-login | 微信登录 |
+| POST | /api/v1/auth/register | Web 注册 |
+| POST | /api/v1/auth/login | Web 登录 |
+| POST | /api/v1/auth/wx-login | 微信一键登录 |
+| POST | /api/v1/auth/wx-bind-login | 微信反向绑定已有 Web 账号并登录 |
 | POST | /api/v1/auth/logout | 登出 |
 
 ### 用户
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | GET | /api/v1/users/profile | 获取个人资料 |
-| PUT | /api/v1/users/profile | 更新个人资料 |
+| PUT | /api/v1/users/profile | 更新个人资料与每周训练/每日饮水目标 |
+| POST | /api/v1/users/bind-account | 微信用户绑定 Web 账号 |
+| GET | /api/v1/users/export | 导出当前用户全部个人数据（JSON） |
+| DELETE | /api/v1/users/account | 永久注销账号并清除全部云端数据 |
 
 ### 训练
 | 方法 | 路径 | 说明 |
@@ -187,6 +194,7 @@ docker-compose up -d
 |------|------|------|
 | GET | /api/v1/foods/ | 搜索食物库（keyword/category） |
 | POST | /api/v1/foods/ | 创建自定义食物 |
+| DELETE | /api/v1/foods/:id | 删除自定义食物 |
 | POST | /api/v1/diets/ | 创建饮食记录 |
 | GET | /api/v1/diets/ | 获取饮食列表 |
 | PUT | /api/v1/diets/:id | 更新饮食记录 |
@@ -205,6 +213,7 @@ docker-compose up -d
 | GET | /api/v1/dashboard | 首页仪表盘数据（含 30 天 Streak 与活跃点阵） |
 | GET | /api/v1/stats?period=week | 统计图表数据（含肌群容量分布与已练动作，week/month/year） |
 | GET | /api/v1/stats/exercise-progress?exercise_id=1&period=quarter | 单动作重量与预估 1RM 进步曲线（month/quarter/year/all） |
+| GET | /api/v1/stats/weekly-report | 每周健身复盘报告（本周 vs 上周） |
 
 ## 设计系统
 
