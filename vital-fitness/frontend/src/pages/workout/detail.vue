@@ -13,9 +13,15 @@
 		<view v-if="workouts.length > 0" class="day-summary-card">
 			<view class="ds-top">
 				<text class="ds-title">{{ daySummary.session_title }}</text>
-				<view class="ds-poster-chip" @tap="showPosterModal = true">
-					<AppleIcon name="image" color="#0062CE" :size="24" />
-					<text>分享海报</text>
+				<view class="ds-top-actions">
+					<view class="ds-repeat-chip" @tap="repeatWorkout">
+						<AppleIcon name="play" color="#ffffff" :size="20" />
+						<text>再练一次</text>
+					</view>
+					<view class="ds-poster-chip" @tap="showPosterModal = true">
+						<AppleIcon name="image" color="#0062CE" :size="24" />
+						<text>海报</text>
+					</view>
 				</view>
 			</view>
 			<view class="ds-kpis">
@@ -89,34 +95,53 @@
 			<text class="empty-desc">点击右上角添加训练</text>
 		</view>
 
-		<!-- 编辑弹窗 -->
+		<!-- 逐组编辑弹窗 -->
 		<view class="mask" v-if="showEdit" @tap="showEdit = false"></view>
 		<view class="edit-sheet" v-if="showEdit">
 			<view class="sheet-handle"></view>
-			<text class="sheet-title">编辑训练</text>
+			<view class="sheet-head-row">
+				<text class="sheet-title">编辑 · {{ editExerciseName }}</text>
+				<text class="sheet-tip">点击组号切换 W热身/D递减/F力竭</text>
+			</view>
 
-			<view class="edit-row-group">
-				<view class="edit-row">
-					<text class="edit-label">重量</text>
-					<view class="edit-input-wrap">
-						<input type="digit" v-model="editForm.weight" class="edit-input" />
-						<text class="edit-suffix">kg</text>
+			<view class="edit-set-head">
+				<text class="esh-col esh-idx">组别</text>
+				<text class="esh-col esh-w">重量 (kg)</text>
+				<text class="esh-col esh-r">次数</text>
+				<text class="esh-col esh-del"></text>
+			</view>
+
+			<scroll-view scroll-y class="edit-set-scroll">
+				<view v-for="(s, idx) in editSets" :key="idx" class="edit-set-row">
+					<view
+						class="edit-set-badge"
+						:class="getSetChipCls(s)"
+						@tap="cycleEditSetType(idx)"
+					>
+						<text>{{ getSetChipPrefix(editSets, idx) }}</text>
 					</view>
+					<input
+						type="digit"
+						v-model="s.weight"
+						class="edit-set-input"
+						placeholder="0"
+					/>
+					<input
+						type="number"
+						v-model="s.reps"
+						class="edit-set-input"
+						placeholder="10"
+					/>
+					<text
+						class="edit-set-del"
+						:class="{ disabled: editSets.length <= 1 }"
+						@tap="removeEditSet(idx)"
+					>✕</text>
 				</view>
-				<view class="edit-row">
-					<text class="edit-label">组数</text>
-					<view class="edit-input-wrap">
-						<input type="number" v-model="editForm.sets" class="edit-input" />
-						<text class="edit-suffix">组</text>
-					</view>
-				</view>
-				<view class="edit-row">
-					<text class="edit-label">次数</text>
-					<view class="edit-input-wrap">
-						<input type="number" v-model="editForm.reps" class="edit-input" />
-						<text class="edit-suffix">次</text>
-					</view>
-				</view>
+			</scroll-view>
+
+			<view class="edit-add-set" @tap="addEditSet">
+				<text>+ 添加一组</text>
 			</view>
 
 			<view class="sheet-field">
@@ -131,7 +156,7 @@
 					<text>取消</text>
 				</view>
 				<view class="sheet-save" @tap="saveEdit">
-					<text>保存</text>
+					<text>保存修改</text>
 				</view>
 			</view>
 		</view>
@@ -147,7 +172,7 @@
 
 <script>
 	import { getWorkouts, updateWorkout, deleteWorkout } from '../../api/workout'
-	import { summarizeWorkoutDay, formatDurationLabel, getSetBadge } from '../../utils/workoutSession'
+	import { summarizeWorkoutDay, formatDurationLabel, getSetBadge, nextSetType, normalizeSetType } from '../../utils/workoutSession'
 	import AppleIcon from '../../components/AppleIcon.vue'
 	import WorkoutPosterModal from '../../components/WorkoutPosterModal.vue'
 
@@ -160,7 +185,9 @@
 				showEdit: false,
 				showPosterModal: false,
 				editingId: null,
-				editForm: { weight: '', sets: '', reps: '', notes: '' }
+				editExerciseName: '',
+				editSets: [],
+				editForm: { notes: '' }
 			}
 		},
 		computed: {
@@ -218,29 +245,92 @@
 				if (s?.set_type === 'failure') return 'chip-failure'
 				return ''
 			},
+			repeatWorkout() {
+				if (!this.workouts || this.workouts.length === 0) return
+				const payload = {
+					sessionTitle: this.daySummary.session_title || '自由训练',
+					items: this.workouts.map(w => {
+						const parsed = this.parseSetDetails(w)
+						const sets = parsed.length > 0
+							? parsed.map(s => ({
+								weight: Number(s.weight || 0),
+								reps: Number(s.reps || 10),
+								set_type: normalizeSetType(s.set_type)
+							}))
+							: Array.from({ length: Math.max(1, w.sets || 1) }, () => ({
+								weight: Number(w.weight || 0),
+								reps: Number(w.reps || 10),
+								set_type: 'normal'
+							}))
+						return {
+							exercise: w.exercise || { id: w.exercise_id, name: '训练动作', category: '' },
+							restTime: w.rest_time || 90,
+							sets
+						}
+					})
+				}
+				try {
+					uni.setStorageSync('vital_repeat_workout_v1', JSON.stringify(payload))
+				} catch (e) {}
+				uni.navigateTo({ url: '/pages/workout/add?repeat=1' })
+			},
 			startEdit(w) {
 				this.editingId = w.id
-				this.editForm = {
-					weight: String(w.weight ?? 0),
-					sets: String(w.sets),
-					reps: String(w.reps),
-					notes: w.notes || ''
+				this.editExerciseName = w.exercise?.name || '训练动作'
+				const parsed = this.parseSetDetails(w)
+				if (parsed.length > 0) {
+					this.editSets = parsed.map(s => ({
+						weight: String(s.weight ?? 0),
+						reps: String(s.reps ?? 10),
+						set_type: normalizeSetType(s.set_type)
+					}))
+				} else {
+					const cnt = Math.max(1, w.sets || 1)
+					this.editSets = Array.from({ length: cnt }, () => ({
+						weight: String(w.weight ?? 0),
+						reps: String(w.reps ?? 10),
+						set_type: 'normal'
+					}))
 				}
+				this.editForm = { notes: w.notes || '' }
 				this.showEdit = true
 			},
+			cycleEditSetType(idx) {
+				if (!this.editSets[idx]) return
+				this.editSets[idx].set_type = nextSetType(this.editSets[idx].set_type)
+			},
+			addEditSet() {
+				const last = this.editSets[this.editSets.length - 1] || { weight: '0', reps: '10', set_type: 'normal' }
+				this.editSets.push({
+					weight: String(last.weight ?? '0'),
+					reps: String(last.reps ?? '10'),
+					set_type: last.set_type === 'warmup' ? 'normal' : last.set_type
+				})
+			},
+			removeEditSet(idx) {
+				if (this.editSets.length <= 1) return
+				this.editSets.splice(idx, 1)
+			},
 			async saveEdit() {
-				const parsedWeight = parseFloat(this.editForm.weight)
-				const parsedSets = parseInt(this.editForm.sets, 10)
-				const parsedReps = parseInt(this.editForm.reps, 10)
-				if (Number.isNaN(parsedWeight) || parsedWeight < 0 || !parsedSets || parsedSets < 1 || !parsedReps || parsedReps < 1) {
-					uni.showToast({ title: '请输入有效的重量、组数和次数', icon: 'none' })
+				const validSets = []
+				for (const s of this.editSets) {
+					const w = s.weight === '' || s.weight === null ? 0 : parseFloat(s.weight)
+					const r = parseInt(s.reps, 10)
+					if (!Number.isNaN(w) && w >= 0 && r > 0) {
+						validSets.push({
+							weight: w,
+							reps: r,
+							set_type: s.set_type === 'normal' ? '' : s.set_type
+						})
+					}
+				}
+				if (validSets.length === 0) {
+					uni.showToast({ title: '请至少保留一组有效的重量和次数', icon: 'none' })
 					return
 				}
 				try {
 					await updateWorkout(this.editingId, {
-						weight: parsedWeight,
-						sets: parsedSets,
-						reps: parsedReps,
+						set_details: validSets,
 						notes: this.editForm.notes
 					})
 					uni.showToast({ title: '更新成功', icon: 'success' })
@@ -304,6 +394,25 @@
 	font-size: $font-headline;
 	font-weight: 700;
 	color: $color-label;
+}
+
+.ds-top-actions {
+	display: flex;
+	align-items: center;
+	gap: 12rpx;
+}
+
+.ds-repeat-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 6rpx;
+	padding: 8rpx 18rpx;
+	border-radius: 999rpx;
+	background: var(--accent-fill);
+	color: #ffffff;
+	font-size: $font-caption1;
+	font-weight: 600;
+	@include press-effect;
 }
 
 .ds-poster-chip {
@@ -493,6 +602,95 @@
 		text-align: center;
 		margin-bottom: $spacing-xl;
 	}
+}
+
+.sheet-head-row {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: $spacing-sm;
+	margin-bottom: $spacing-md;
+}
+
+.sheet-tip {
+	font-size: 22rpx;
+	color: $color-label-quaternary;
+}
+
+.edit-set-head {
+	display: flex;
+	align-items: center;
+	gap: 12rpx;
+	padding: 0 8rpx 10rpx;
+	font-size: 22rpx;
+	color: $color-label-quaternary;
+	font-weight: 600;
+}
+
+.esh-idx { width: 72rpx; text-align: center; }
+.esh-w { flex: 1; text-align: center; }
+.esh-r { flex: 1; text-align: center; }
+.esh-del { width: 52rpx; }
+
+.edit-set-scroll {
+	max-height: 440rpx;
+	margin-bottom: $spacing-sm;
+}
+
+.edit-set-row {
+	display: flex;
+	align-items: center;
+	gap: 12rpx;
+	margin-bottom: 12rpx;
+}
+
+.edit-set-badge {
+	width: 72rpx;
+	height: 68rpx;
+	border-radius: 14rpx;
+	background: $color-fill;
+	color: $color-label;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: $font-footnote;
+	font-weight: 700;
+
+	&.chip-warmup { background: rgba(255, 149, 0, 0.16); color: #D97706; }
+	&.chip-dropset { background: rgba(175, 82, 222, 0.16); color: #9333EA; }
+	&.chip-failure { background: rgba(255, 59, 48, 0.16); color: #DC2626; }
+}
+
+.edit-set-input {
+	flex: 1;
+	height: 68rpx;
+	background: $color-fill;
+	border-radius: 14rpx;
+	text-align: center;
+	font-size: $font-subhead;
+	font-weight: 600;
+	color: $color-label;
+	font-variant-numeric: tabular-nums;
+}
+
+.edit-set-del {
+	width: 52rpx;
+	text-align: center;
+	font-size: 28rpx;
+	color: $color-label-quaternary;
+
+	&.disabled { opacity: 0.25; }
+}
+
+.edit-add-set {
+	text-align: center;
+	padding: 16rpx;
+	border-radius: 16rpx;
+	background: var(--accent-tint);
+	color: var(--accent-text);
+	font-size: $font-footnote;
+	font-weight: 600;
+	margin-bottom: $spacing-md;
 }
 
 .edit-row-group {

@@ -197,3 +197,28 @@ func TestComputeBodyMeasurementTrend(t *testing.T) {
 		t.Fatalf("unexpected second point: %+v", pts[1])
 	}
 }
+
+func TestComputeSessionStats(t *testing.T) {
+	loc := time.Local
+	now := time.Date(2026, 12, 15, 18, 0, 0, 0, loc)
+	workouts := []model.Workout{
+		// 同一 session 下的 2 个动作 -> 计 1 场
+		{ID: 1, WorkoutDate: now, SessionID: "sess_today_am"},
+		{ID: 2, WorkoutDate: now, SessionID: "sess_today_am"},
+		// 同一天晚上的第二场 -> 计第 2 场
+		{ID: 3, WorkoutDate: now, SessionID: "sess_today_pm"},
+		// 昨天无 session_id 的两条旧记录 -> 按日合并为 1 场
+		{ID: 4, WorkoutDate: now.AddDate(0, 0, -1), SessionID: ""},
+		{ID: 5, WorkoutDate: now.AddDate(0, 0, -1), SessionID: ""},
+	}
+	total, todayCnt, byDay := ComputeSessionStats(workouts, now)
+	if total != 3 {
+		t.Fatalf("expected total=3 sessions, got %d", total)
+	}
+	if todayCnt != 2 {
+		t.Fatalf("expected today=2 sessions, got %d", todayCnt)
+	}
+	if byDay["2026-12-15"] != 2 || byDay["2026-12-14"] != 1 {
+		t.Fatalf("unexpected byDay session map: %+v", byDay)
+	}
+}

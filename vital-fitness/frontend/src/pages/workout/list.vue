@@ -100,8 +100,11 @@
 					@tap="startFromCustomTemplate(tpl)"
 				>
 					<view class="tpl-card-top">
-						<text class="tpl-badge">我的模板</text>
-						<text class="tpl-del" @tap.stop="confirmDeleteTemplate(tpl)">✕</text>
+						<text class="tpl-badge">{{ tpl.use_count > 0 ? '已练 ' + tpl.use_count + ' 次' : '我的模板' }}</text>
+						<view class="tpl-card-ops">
+							<text class="tpl-edit" @tap.stop="openEditTemplate(tpl)">编辑</text>
+							<text class="tpl-del" @tap.stop="confirmDeleteTemplate(tpl)">✕</text>
+						</view>
 					</view>
 					<text class="tpl-name">{{ tpl.name }}</text>
 					<text class="tpl-sub">{{ formatTemplatePreview(tpl) }}</text>
@@ -204,11 +207,49 @@
 				<text>{{ isGuest ? '去登录' : '开始训练' }}</text>
 			</view>
 		</view>
+
+		<!-- 编辑自定义训练模板弹窗 -->
+		<view v-if="showEditTplModal" class="tpl-modal-mask" @tap="showEditTplModal = false">
+			<view class="tpl-modal-box" @tap.stop>
+				<text class="tpl-modal-title">编辑训练模板</text>
+				<view class="tpl-field">
+					<text class="tpl-field-label">模板名称</text>
+					<input v-model="editTplForm.name" class="tpl-input" maxlength="40" placeholder="例如 推日分化" />
+				</view>
+				<view class="tpl-field">
+					<text class="tpl-field-label">备注说明（选填）</text>
+					<input v-model="editTplForm.description" class="tpl-input" maxlength="100" placeholder="例如 胸肩三头渐进超负荷" />
+				</view>
+				<view class="tpl-field">
+					<text class="tpl-field-label">动作与默认组数（{{ editTplForm.exercises.length }} 个）</text>
+					<scroll-view scroll-y class="tpl-ex-scroll">
+						<view v-for="(ex, idx) in editTplForm.exercises" :key="ex.exercise_id + '-' + idx" class="tpl-ex-row">
+							<view class="tpl-ex-info">
+								<text class="tpl-ex-name">{{ ex.exercise_name || '动作' }}</text>
+								<text class="tpl-ex-rest tabular-nums">休 {{ ex.rest_time || 90 }}s</text>
+							</view>
+							<view class="tpl-ex-ctrl">
+								<text class="tpl-step-btn" @tap="adjustEditTplSets(idx, -1)">−</text>
+								<text class="tpl-step-val tabular-nums">{{ ex.default_sets }}组</text>
+								<text class="tpl-step-btn" @tap="adjustEditTplSets(idx, 1)">+</text>
+								<text class="tpl-step-btn" :class="{ disabled: idx === 0 }" @tap="moveEditTplExercise(idx, -1)">↑</text>
+								<text class="tpl-step-btn" :class="{ disabled: idx === editTplForm.exercises.length - 1 }" @tap="moveEditTplExercise(idx, 1)">↓</text>
+								<text class="tpl-ex-del" :class="{ disabled: editTplForm.exercises.length <= 1 }" @tap="removeEditTplExercise(idx)">✕</text>
+							</view>
+						</view>
+					</scroll-view>
+				</view>
+				<view class="tpl-modal-actions">
+					<view class="tpl-modal-btn cancel" @tap="showEditTplModal = false"><text>取消</text></view>
+					<view class="tpl-modal-btn confirm" @tap="submitEditTemplate"><text>{{ savingEditTpl ? '保存中...' : '保存修改' }}</text></view>
+				</view>
+			</view>
+		</view>
 	</view>
 </template>
 
 <script>
-	import { getWorkouts, getWorkoutTemplates, deleteWorkoutTemplate } from '../../api/workout'
+	import { getWorkouts, getWorkoutTemplates, updateWorkoutTemplate, deleteWorkoutTemplate } from '../../api/workout'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
 	import {
 		WORKOUT_ROUTINES,
@@ -247,7 +288,11 @@
 				// 进行中草稿恢复条
 				activeDraft: null,
 				draftClock: '00:00',
-				draftTimer: null
+				draftTimer: null,
+				// 编辑自定义模板
+				showEditTplModal: false,
+				savingEditTpl: false,
+				editTplForm: { id: 0, name: '', description: '', exercises: [] }
 			}
 		},
 		onShow() {
@@ -446,6 +491,62 @@
 			startFromCustomTemplate(tpl) {
 				if (!checkLoggedIn()) { requireLogin(); return }
 				uni.navigateTo({ url: '/pages/workout/add?templateId=' + tpl.id })
+			},
+			openEditTemplate(tpl) {
+				this.editTplForm = {
+					id: tpl.id,
+					name: tpl.name || '',
+					description: tpl.description || '',
+					exercises: (tpl.exercises || []).map(e => ({
+						exercise_id: e.exercise_id,
+						exercise_name: e.exercise_name || '',
+						category: e.category || '',
+						default_sets: e.default_sets || 3,
+						rest_time: e.rest_time || 90
+					}))
+				}
+				this.showEditTplModal = true
+			},
+			adjustEditTplSets(idx, delta) {
+				const item = this.editTplForm.exercises[idx]
+				if (!item) return
+				item.default_sets = Math.max(1, Math.min(20, (item.default_sets || 3) + delta))
+			},
+			moveEditTplExercise(idx, dir) {
+				const target = idx + dir
+				if (target < 0 || target >= this.editTplForm.exercises.length) return
+				const list = this.editTplForm.exercises
+				const tmp = list[idx]
+				list.splice(idx, 1)
+				list.splice(target, 0, tmp)
+			},
+			removeEditTplExercise(idx) {
+				if (this.editTplForm.exercises.length <= 1) return
+				this.editTplForm.exercises.splice(idx, 1)
+			},
+			async submitEditTemplate() {
+				const name = (this.editTplForm.name || '').trim()
+				if (!name) {
+					uni.showToast({ title: '请输入模板名称', icon: 'none' })
+					return
+				}
+				if (!this.editTplForm.exercises.length) {
+					uni.showToast({ title: '模板至少需要包含一个动作', icon: 'none' })
+					return
+				}
+				this.savingEditTpl = true
+				try {
+					await updateWorkoutTemplate(this.editTplForm.id, {
+						name,
+						description: (this.editTplForm.description || '').trim(),
+						exercises: this.editTplForm.exercises
+					})
+					this.showEditTplModal = false
+					uni.showToast({ title: '模板已更新', icon: 'success' })
+					this.loadTemplates()
+				} catch (e) {} finally {
+					this.savingEditTpl = false
+				}
 			},
 			confirmDeleteTemplate(tpl) {
 				uni.showModal({
@@ -958,6 +1059,160 @@
 .skeleton-meta { width: 120rpx; }
 .skeleton-tags { display: flex; gap: $spacing-xs; }
 .skeleton-tag { width: 140rpx; height: 48rpx; border-radius: $radius-sm; @include skeleton-shimmer; }
+
+.tpl-card-ops {
+	display: flex;
+	align-items: center;
+	gap: 14rpx;
+}
+
+.tpl-edit {
+	font-size: 22rpx;
+	color: var(--accent-text);
+	font-weight: 600;
+}
+
+.tpl-modal-mask {
+	position: fixed;
+	inset: 0;
+	background: rgba(0, 0, 0, 0.48);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	z-index: 999;
+	padding: $spacing-lg;
+}
+
+.tpl-modal-box {
+	width: 100%;
+	max-width: 640rpx;
+	background: $color-bg-elevated;
+	border-radius: $radius-xl;
+	padding: $spacing-xl;
+}
+
+.tpl-modal-title {
+	display: block;
+	font-size: $font-headline;
+	font-weight: 700;
+	color: $color-label;
+	margin-bottom: $spacing-md;
+}
+
+.tpl-field {
+	margin-bottom: $spacing-md;
+}
+
+.tpl-field-label {
+	display: block;
+	font-size: $font-caption1;
+	color: $color-label-tertiary;
+	margin-bottom: 8rpx;
+	font-weight: 500;
+}
+
+.tpl-input {
+	height: 76rpx;
+	background: $color-fill;
+	border-radius: $radius-md;
+	padding: 0 $spacing-md;
+	font-size: $font-subhead;
+	color: $color-label;
+}
+
+.tpl-ex-scroll {
+	max-height: 360rpx;
+}
+
+.tpl-ex-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12rpx;
+	padding: 14rpx 16rpx;
+	background: $color-fill;
+	border-radius: $radius-md;
+	margin-bottom: 10rpx;
+}
+
+.tpl-ex-info {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	flex: 1;
+}
+
+.tpl-ex-name {
+	font-size: $font-footnote;
+	font-weight: 600;
+	color: $color-label;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.tpl-ex-rest {
+	font-size: 20rpx;
+	color: $color-label-quaternary;
+}
+
+.tpl-ex-ctrl {
+	display: flex;
+	align-items: center;
+	gap: 8rpx;
+	flex-shrink: 0;
+}
+
+.tpl-step-btn {
+	width: 44rpx;
+	height: 44rpx;
+	border-radius: 10rpx;
+	background: $color-bg-elevated;
+	color: $color-label;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 24rpx;
+	font-weight: 700;
+
+	&.disabled { opacity: 0.25; }
+}
+
+.tpl-step-val {
+	font-size: 22rpx;
+	font-weight: 600;
+	color: $color-label;
+	min-width: 56rpx;
+	text-align: center;
+}
+
+.tpl-ex-del {
+	font-size: 24rpx;
+	color: $color-red;
+	padding: 0 6rpx;
+
+	&.disabled { opacity: 0.25; }
+}
+
+.tpl-modal-actions {
+	display: flex;
+	gap: $spacing-sm;
+	margin-top: $spacing-md;
+}
+
+.tpl-modal-btn {
+	flex: 1;
+	height: 82rpx;
+	border-radius: $radius-md;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: $font-subhead;
+	font-weight: 600;
+
+	&.cancel { background: $color-fill; color: $color-label-secondary; }
+	&.confirm { background: var(--accent-fill); color: #ffffff; }
+}
 
 .empty {
 	@include empty-state;

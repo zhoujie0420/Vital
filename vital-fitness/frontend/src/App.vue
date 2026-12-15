@@ -348,6 +348,10 @@
 		}
 
 		.uni-tabbar-bottom {
+			height: 0 !important;
+		}
+
+		.uni-tabbar-bottom .uni-placeholder {
 			display: none !important;
 		}
 

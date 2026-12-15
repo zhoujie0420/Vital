@@ -72,6 +72,7 @@
 				<view class="stat-header-left">
 					<view class="stat-dot dot-blue"></view>
 					<text class="stat-label">动作进步曲线</text>
+					<text class="independent-tag">独立周期</text>
 				</view>
 				<view class="mini-range-tabs" v-if="trainedExercises.length > 0">
 					<text
@@ -168,9 +169,9 @@
 			<view class="stat-header">
 				<view class="stat-header-left">
 					<view class="stat-dot dot-red"></view>
-					<text class="stat-label">训练次数</text>
+					<text class="stat-label">训练场次</text>
 				</view>
-				<text class="stat-summary" v-if="workoutTotal > 0">共 {{ workoutTotal }} 次</text>
+				<text class="stat-summary" v-if="workoutTotal > 0">共 {{ workoutTotal }} 场</text>
 			</view>
 			<view v-if="stats.workout_stats && stats.workout_stats.length > 0" class="chart-area">
 				<view class="bar-chart">
@@ -624,6 +625,14 @@
 			font-weight: 600;
 			color: $color-label;
 			letter-spacing: -0.3rpx;
+		}
+		.independent-tag {
+			font-size: 20rpx;
+			color: $color-label-quaternary;
+			background: $color-fill;
+			padding: 2rpx 10rpx;
+			border-radius: 999rpx;
+			font-weight: 500;
 		}
 		.stat-summary {
 			font-size: $font-caption1;

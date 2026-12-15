@@ -12,6 +12,13 @@
 			</view>
 		</view>
 
+		<!-- 新用户 3 步快速建档引导（资料未完善时显示） -->
+		<OnboardingCard
+			v-if="showOnboarding"
+			@completed="onOnboardingCompleted"
+			@dismiss="dismissOnboarding"
+		/>
+
 		<!-- Signature Element: Apple Fitness Activity Trio SVG Rings -->
 		<ActivityRings
 			:date-label="todayStr"
@@ -103,6 +110,25 @@
 			</view>
 		</view>
 
+		<!-- 今日饮水快捷打卡条 -->
+		<view class="section">
+			<view class="home-water-card">
+				<view class="hw-left">
+					<view class="hw-icon">
+						<AppleIcon name="droplet" color="#ffffff" :size="26" />
+					</view>
+					<view class="hw-info">
+						<text class="hw-title">今日饮水</text>
+						<text class="hw-val tabular-nums">{{ waterTotal }} / {{ waterGoal }} ml</text>
+					</view>
+				</view>
+				<view class="hw-actions">
+					<text v-if="waterRecords.length > 0" class="hw-undo" @tap="undoWater">撤销</text>
+					<text class="hw-add" @tap="quickAddWater(250)">+250ml</text>
+				</view>
+			</view>
+		</view>
+
 		<!-- Apple Health Inset Grouped Categories -->
 		<view class="section">
 			<text class="section-title">健康分类</text>
@@ -114,7 +140,7 @@
 						</view>
 						<view class="row-info">
 							<text class="row-title">训练记录</text>
-							<text class="row-sub tabular-nums">累计 {{ dashboard.workout_count || 0 }} 次训练</text>
+							<text class="row-sub tabular-nums">累计 {{ dashboard.workout_count || 0 }} 场训练</text>
 						</view>
 					</view>
 					<AppleIcon name="chevron-right" color="#8E8E93" :size="32" />
@@ -170,17 +196,33 @@
 	import { useDietPlanStore } from '../../store/dietPlan'
 	import { getDashboard } from '../../api/stats'
 	import { getDietRecords } from '../../api/diet'
+	import { getDailyWater, addWaterRecord, deleteWaterRecord } from '../../api/water'
+	import { getProfile } from '../../api/user'
 	import { getTodayTargets } from '../../utils/dietPlanCalc'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
 	import AppleIcon from '../../components/AppleIcon.vue'
 	import ActivityRings from '../../components/ActivityRings.vue'
 	import StreakCard from '../../components/StreakCard.vue'
+	import OnboardingCard from '../../components/OnboardingCard.vue'
+
+	const ONBOARDING_DISMISS_KEY = 'vital_onboarding_dismissed_v1'
+
+	function getLocalTodayKey() {
+		const d = new Date()
+		return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+	}
 
 	const userStore = useUserStore()
 	const dietPlanStore = useDietPlanStore()
 	const dashboard = ref({})
 	const todayDietRecords = ref([])
+	const waterTotal = ref(0)
+	const waterGoal = ref(2000)
+	const waterRecords = ref([])
+	const profileIncomplete = ref(false)
+	const onboardingDismissed = ref(false)
 	const isLoggedIn = computed(() => !!userStore.token)
+	const showOnboarding = computed(() => isLoggedIn.value && profileIncomplete.value && !onboardingDismissed.value)
 
 	const todayTargets = computed(() => {
 		if (!dietPlanStore.activePlan) return { calories: 0, protein: 0, carbs: 0, fat: 0 }
@@ -248,11 +290,77 @@
 		} catch (e) {}
 	}
 
+	const loadTodayWater = async () => {
+		if (!checkLoggedIn()) {
+			waterTotal.value = 0
+			waterRecords.value = []
+			return
+		}
+		try {
+			const res = await getDailyWater(getLocalTodayKey())
+			if (res?.data) {
+				waterTotal.value = res.data.total_ml || 0
+				waterGoal.value = res.data.goal_ml || 2000
+				waterRecords.value = res.data.records || []
+			}
+		} catch (e) {}
+	}
+
+	const quickAddWater = async (ml) => {
+		if (!checkLoggedIn()) { requireLogin(); return }
+		try {
+			const res = await addWaterRecord({ amount_ml: ml, record_date: getLocalTodayKey() })
+			if (res?.data) {
+				waterTotal.value = res.data.total_ml || (waterTotal.value + ml)
+				waterRecords.value = res.data.records || waterRecords.value
+			}
+			uni.showToast({ title: `+${ml}ml 已打卡`, icon: 'success' })
+		} catch (e) {}
+	}
+
+	const undoWater = async () => {
+		if (!checkLoggedIn() || !waterRecords.value.length) return
+		const last = waterRecords.value[waterRecords.value.length - 1]
+		if (!last?.id) return
+		try {
+			await deleteWaterRecord(last.id)
+			await loadTodayWater()
+			uni.showToast({ title: `已撤销 ${last.amount_ml}ml`, icon: 'none' })
+		} catch (e) {}
+	}
+
+	const checkOnboardingProfile = async () => {
+		if (!checkLoggedIn()) {
+			profileIncomplete.value = false
+			return
+		}
+		try {
+			onboardingDismissed.value = !!uni.getStorageSync(ONBOARDING_DISMISS_KEY)
+		} catch (e) {}
+		try {
+			const res = await getProfile()
+			const p = res?.data
+			profileIncomplete.value = !p || !p.height || !p.weight
+		} catch (e) {}
+	}
+
+	const dismissOnboarding = () => {
+		onboardingDismissed.value = true
+		try { uni.setStorageSync(ONBOARDING_DISMISS_KEY, '1') } catch (e) {}
+	}
+
+	const onOnboardingCompleted = async () => {
+		profileIncomplete.value = false
+		await Promise.all([loadDashboard(), loadTodayDiet(), dietPlanStore.syncFromServer()])
+	}
+
 	onShow(() => {
 		loadDashboard()
 		dietPlanStore.init()
 		dietPlanStore.syncFromServer()
 		loadTodayDiet()
+		loadTodayWater()
+		checkOnboardingProfile()
 	})
 
 	const loadTodayDiet = async () => {
@@ -260,10 +368,11 @@
 		try {
 			const res = await getDietRecords({ page: 1, page_size: 50 })
 			const all = res.data || []
-			const todayKey = new Date().toISOString().split('T')[0]
+			const todayKey = getLocalTodayKey()
 			todayDietRecords.value = all.filter(r => {
 				const d = new Date(r.record_date)
-				return d.toISOString().split('T')[0] === todayKey
+				const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+				return key === todayKey
 			})
 		} catch (e) {}
 	}
@@ -345,6 +454,71 @@
 		padding: $spacing-xs 0;
 		cursor: pointer;
 	}
+}
+
+// --- Home Water Card ---
+.home-water-card {
+	@include card;
+	padding: $spacing-md $spacing-lg;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: $spacing-sm;
+}
+
+.hw-left {
+	display: flex;
+	align-items: center;
+	gap: $spacing-md;
+}
+
+.hw-icon {
+	width: 56rpx;
+	height: 56rpx;
+	border-radius: 16rpx;
+	background: linear-gradient(135deg, #32ADE6, #007AFF);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+}
+
+.hw-title {
+	display: block;
+	font-size: $font-footnote;
+	color: var(--label-2);
+	font-weight: 500;
+}
+
+.hw-val {
+	display: block;
+	font-size: $font-subhead;
+	font-weight: 700;
+	color: var(--label);
+}
+
+.hw-actions {
+	display: flex;
+	align-items: center;
+	gap: 10rpx;
+}
+
+.hw-undo {
+	padding: 10rpx 16rpx;
+	border-radius: 999rpx;
+	background: var(--fill-2);
+	color: var(--label-2);
+	font-size: 22rpx;
+	font-weight: 600;
+}
+
+.hw-add {
+	padding: 10rpx 20rpx;
+	border-radius: 999rpx;
+	background: var(--accent-tint);
+	color: var(--accent-text);
+	font-size: 24rpx;
+	font-weight: 600;
 }
 
 // --- Diet Plan Card ---

@@ -9,6 +9,37 @@ import (
 	"vital-fitness/backend/internal/model"
 )
 
+// WorkoutSessionKey 计算训练记录所属的场次标识（优先 session_id，旧记录按日期兜底）
+func WorkoutSessionKey(w model.Workout) string {
+	if sid := strings.TrimSpace(w.SessionID); sid != "" {
+		return sid
+	}
+	return w.WorkoutDate.Format("2006-01-02")
+}
+
+// ComputeSessionStats 按训练场次（而非动作条数）统计总场次、今日场次与按天场次映射
+func ComputeSessionStats(workouts []model.Workout, now time.Time) (totalSessions int, todaySessions int, daySessionCounts map[string]int) {
+	todayKey := now.Format("2006-01-02")
+	allKeys := make(map[string]struct{})
+	byDayKeys := make(map[string]map[string]struct{})
+
+	for _, w := range workouts {
+		day := w.WorkoutDate.Format("2006-01-02")
+		sKey := WorkoutSessionKey(w)
+		allKeys[sKey] = struct{}{}
+		if byDayKeys[day] == nil {
+			byDayKeys[day] = make(map[string]struct{})
+		}
+		byDayKeys[day][sKey] = struct{}{}
+	}
+
+	daySessionCounts = make(map[string]int, len(byDayKeys))
+	for day, set := range byDayKeys {
+		daySessionCounts[day] = len(set)
+	}
+	return len(allKeys), daySessionCounts[todayKey], daySessionCounts
+}
+
 // ComputeWorkoutStreak 根据训练日期计数映射计算当前连续打卡、历史最长连胜与近 30 天点阵
 // dateCounts 的 key 为 "YYYY-MM-DD"，value 为当日训练记录数
 func ComputeWorkoutStreak(dateCounts map[string]int, now time.Time) model.StreakSummary {

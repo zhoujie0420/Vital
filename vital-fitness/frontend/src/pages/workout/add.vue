@@ -477,6 +477,7 @@
 				sessionSummary: null,
 				showPosterModal: false,
 				// 启动参数
+				sourceTemplateId: 0,
 				pendingOpts: {}
 			}
 		},
@@ -558,6 +559,7 @@
 						this.workoutDate = draft.workoutDate || this.todayStr
 						this.unit = draft.unit || 'kg'
 						this.notes = draft.notes || ''
+						this.sourceTemplateId = draft.sourceTemplateId || 0
 						this.sessionItems = draft.sessionItems || []
 						this.isPaused = !!draft.isPaused
 						this.accumulatedSeconds = getDraftElapsedSeconds(draft)
@@ -567,12 +569,51 @@
 					}
 				}
 
+				// 1.5 从历史训练「再练一次」快速复用
+				if (opts.repeat === '1') {
+					try {
+						const raw = uni.getStorageSync('vital_repeat_workout_v1')
+						uni.removeStorageSync('vital_repeat_workout_v1')
+						const data = typeof raw === 'string' ? JSON.parse(raw) : raw
+						if (data && Array.isArray(data.items) && data.items.length > 0) {
+							this.sessionTitle = data.sessionTitle || '自由训练'
+							for (const it of data.items) {
+								const ex = this.allExercises.find(e => e.id === it.exercise?.id) || it.exercise
+								if (!ex || !ex.id) continue
+								let history = null
+								if (checkLoggedIn()) {
+									try {
+										const res = await getExerciseHistory(ex.id)
+										history = res?.data || null
+									} catch (e) {}
+								}
+								const sets = (it.sets || []).map(s => ({
+									weight: s.weight > 0 ? String(kgToDisplay(s.weight, this.unit)) : '',
+									reps: String(s.reps || 10),
+									set_type: s.set_type || 'normal',
+									done: false
+								}))
+								this.sessionItems.push({
+									uid: `${ex.id}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+									exercise: ex,
+									restTime: it.restTime || 90,
+									history,
+									sets: sets.length > 0 ? sets : [{ weight: '', reps: '10', set_type: 'normal', done: false }]
+								})
+							}
+							this.persistDraft()
+							return
+						}
+					} catch (e) {}
+				}
+
 				// 2. 从云端自定义模板启动
 				if (opts.templateId) {
 					try {
 						const res = await getWorkoutTemplates()
 						const tpl = (res?.data || []).find(t => String(t.id) === String(opts.templateId))
 						if (tpl) {
+							this.sourceTemplateId = tpl.id
 							this.sessionTitle = tpl.name
 							for (const te of tpl.exercises || []) {
 								const matched = this.allExercises.find(e => e.id === te.exercise_id) || {
@@ -633,6 +674,7 @@
 					sessionTitle: this.sessionTitle,
 					workoutDate: this.workoutDate,
 					unit: this.unit,
+					sourceTemplateId: this.sourceTemplateId,
 					notes: this.notes,
 					sessionItems: this.sessionItems,
 					isPaused: this.isPaused,
@@ -994,6 +1036,7 @@
 						session_title: (this.sessionTitle || '').trim() || '自由训练',
 						workout_date: workoutISO,
 						duration_seconds: Math.max(1, this.elapsedSeconds),
+						template_id: this.sourceTemplateId || undefined,
 						notes: (this.notes || '').trim(),
 						items: payloadItems
 					})

@@ -321,6 +321,7 @@
 		},
 		onLoad(opts) {
 			if (opts.meal) this.mealType = opts.meal
+			if (opts.date && /^\d{4}-\d{2}-\d{2}$/.test(opts.date)) this.recordDate = opts.date
 			this.searchFoods()
 		},
 		methods: {

@@ -92,6 +92,7 @@ type CreateWorkoutSessionRequest struct {
 	SessionTitle    string               `json:"session_title,omitempty"`
 	WorkoutDate     time.Time            `json:"workout_date" binding:"required"`
 	DurationSeconds int                  `json:"duration_seconds"`
+	TemplateID      uint                 `json:"template_id,omitempty"`
 	Notes           string               `json:"notes,omitempty"`
 	Items           []WorkoutSessionItem `json:"items" binding:"required,min=1"`
 }

@@ -6,9 +6,22 @@
  * type 取值：feature(新增) / improvement(优化) / fix(修复) / security(安全)
  */
 
-export const CURRENT_VERSION = '2.4.1'
+export const CURRENT_VERSION = '2.5.0'
 
 export const CHANGELOG = [
+  {
+    version: '2.5.0',
+    date: '2026-12-15',
+    title: '全流程体验精修：场次口径统一、逐组编辑、快速建档与饮食日期切换',
+    changes: [
+      { type: 'fix', text: '统一训练场次统计口径：首页三环、30 天热力图与统计柱状图按完整训练会话（Session）统计，不再因单场多动作重复计数' },
+      { type: 'feature', text: '训练详情页升级为完整「逐组编辑」（支持单组改重量/次数/W/D/F组类型与增删组），新增「再练一次」一键复用历史训练' },
+      { type: 'feature', text: '新增自定义训练模板编辑（改名、改组数、动作调序与删减），并自动统计模板使用次数（use_count）按常用度排序' },
+      { type: 'feature', text: '饮食记录新增顶部日期切换栏与饮水「撤销上次」按钮，首页摘要同步展示今日饮水快捷打卡条' },
+      { type: 'feature', text: '首页新增新用户 3 步快速建档引导（身体数据 → 阶段目标 → 自动记录体重/BMI 并激活匹配饮食方案）' },
+      { type: 'fix', text: '修复统计页肌群完整分类配色、周/月/年分段控件样式，修复 Web 桌面端（≥900px）macOS 风格左侧边栏展示' }
+    ]
+  },
   {
     version: '2.4.1',
     date: '2026-12-15',

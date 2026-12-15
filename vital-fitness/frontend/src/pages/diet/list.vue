@@ -8,6 +8,20 @@
 			</view>
 		</view>
 
+		<!-- 日期切换条 -->
+		<view class="date-switcher">
+			<view class="ds-btn" @tap="shiftSelectedDate(-1)"><text>‹ 前一天</text></view>
+			<picker mode="date" :value="selectedDate" :end="todayKey" @change="onPickDate">
+				<view class="ds-center">
+					<AppleIcon name="calendar" color="#0062CE" :size="26" />
+					<text class="ds-label tabular-nums">{{ selectedDateLabel }}</text>
+				</view>
+			</picker>
+			<view class="ds-btn" :class="{ disabled: isTodaySelected }" @tap="shiftSelectedDate(1)">
+				<text>后一天 ›</text>
+			</view>
+		</view>
+
 		<!-- 今日概览 — 有方案时显示饼图 -->
 		<view class="today-card" v-if="hasPlan">
 			<view class="pie-area">
@@ -44,7 +58,7 @@
 					<text class="simple-val">{{ todayCal }}</text>
 					<text class="simple-unit">千卡</text>
 				</view>
-				<text class="simple-label">今日已摄入</text>
+				<text class="simple-label">{{ isTodaySelected ? '今日已摄入' : selectedDateLabel + '已摄入' }}</text>
 				<view class="simple-macros">
 					<text class="simple-macro">蛋白{{ todayProtein }}g</text>
 					<text class="simple-sep">·</text>
@@ -59,7 +73,7 @@
 			</view>
 		</view>
 
-		<!-- 今日饮水打卡卡片 -->
+		<!-- 饮水打卡卡片（支持撤销上次） -->
 		<view class="water-card">
 			<view class="water-top">
 				<view class="water-left">
@@ -67,11 +81,12 @@
 						<AppleIcon name="droplet" color="#ffffff" :size="28" />
 					</view>
 					<view>
-						<text class="water-title">今日饮水</text>
+						<text class="water-title">{{ isTodaySelected ? '今日饮水' : selectedDateLabel + '饮水' }}</text>
 						<text class="water-val tabular-nums">{{ waterTotal }} / {{ waterGoal }} ml</text>
 					</view>
 				</view>
 				<view class="water-btns">
+					<text v-if="waterRecords.length > 0" class="water-undo" @tap="undoLastWater">撤销</text>
 					<text class="water-pill" @tap="logWater(250)">+250ml</text>
 					<text class="water-pill" @tap="logWater(500)">+500ml</text>
 				</view>
@@ -146,19 +161,28 @@
 
 <script>
 	import { getDietRecords } from '../../api/diet'
-	import { getDailyWater, addWaterRecord } from '../../api/water'
+	import { getDailyWater, addWaterRecord, deleteWaterRecord } from '../../api/water'
 	import { useDietPlanStore } from '../../store/dietPlan'
 	import { getTodayTargets } from '../../utils/dietPlanCalc'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
 	import AppleIcon from '../../components/AppleIcon.vue'
 
+	function toLocalDateKey(input = new Date()) {
+		const d = input instanceof Date ? input : new Date(input)
+		if (Number.isNaN(d.getTime())) return ''
+		return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+	}
+
 	export default {
 		components: { AppleIcon },
 		data() {
+			const today = toLocalDateKey()
 			return {
 				dietList: [], page: 1, pageSize: 50, total: 0, loading: false,
 				showHistory: false,
-				waterTotal: 0, waterGoal: 2000,
+				todayKey: today,
+				selectedDate: today,
+				waterTotal: 0, waterGoal: 2000, waterRecords: [],
 				mealSections: [
 					{ type: 'breakfast', name: '早餐' },
 					{ type: 'lunch', name: '午餐' },
@@ -172,15 +196,25 @@
 				const app = getApp()
 				return (app.globalData?.customBarHeight || 88) + 8
 			},
-			todayKey() { return new Date().toISOString().split('T')[0] },
+			isTodaySelected() {
+				return this.selectedDate === this.todayKey
+			},
+			selectedDateLabel() {
+				if (this.selectedDate === this.todayKey) return '今天'
+				const d = new Date(this.selectedDate + 'T00:00:00')
+				const yesterday = new Date()
+				yesterday.setDate(yesterday.getDate() - 1)
+				if (this.selectedDate === toLocalDateKey(yesterday)) return '昨天'
+				return `${d.getMonth() + 1}月${d.getDate()}日`
+			},
 			todayRecords() {
-				return this.dietList.filter(r => new Date(r.record_date).toISOString().split('T')[0] === this.todayKey)
+				return this.dietList.filter(r => this.getRecordDate(r) === this.selectedDate)
 			},
 			todayCal() { return this.todayRecords.reduce((s, r) => s + (r.total_calories || 0), 0).toFixed(0) },
 			todayProtein() { return this.todayRecords.reduce((s, r) => s + (r.protein || 0), 0).toFixed(0) },
 			todayCarbs() { return this.todayRecords.reduce((s, r) => s + (r.carbs || 0), 0).toFixed(0) },
 			todayFat() { return this.todayRecords.reduce((s, r) => s + (r.fat || 0), 0).toFixed(0) },
-			// 从饮食规划获取目标
+			// 从饮食规划获取所选日期的目标
 			hasPlan() {
 				const store = useDietPlanStore()
 				store.init()
@@ -188,7 +222,7 @@
 			},
 			planTargets() {
 				const store = useDietPlanStore()
-				if (store.activePlan) return getTodayTargets(store.activePlan, new Date())
+				if (store.activePlan) return getTodayTargets(store.activePlan, new Date(this.selectedDate + 'T12:00:00'))
 				return null
 			},
 			targetCal() { return this.planTargets?.calories || 2000 },
@@ -208,8 +242,8 @@
 			historyDays() {
 				const map = {}
 				this.dietList.forEach(r => {
-					const key = new Date(r.record_date).toISOString().split('T')[0]
-					if (key === this.todayKey) return
+					const key = this.getRecordDate(r)
+					if (!key || key === this.selectedDate) return
 					if (!map[key]) map[key] = { date: key, records: [] }
 					map[key].records.push(r)
 				})
@@ -234,34 +268,64 @@
 		methods: {
 			getMealRecords(type) { return this.todayRecords.filter(r => r.meal_type === type) },
 			getMealCal(type) { return this.getMealRecords(type).reduce((s, r) => s + (r.total_calories || 0), 0).toFixed(0) },
-			getRecordDate(r) { return new Date(r.record_date).toISOString().split('T')[0] },
+			getRecordDate(r) { return toLocalDateKey(r?.record_date) },
+			shiftSelectedDate(delta) {
+				if (delta > 0 && this.isTodaySelected) return
+				const d = new Date(this.selectedDate + 'T00:00:00')
+				d.setDate(d.getDate() + delta)
+				const next = toLocalDateKey(d)
+				if (next > this.todayKey) return
+				this.selectedDate = next
+				this.loadWater()
+			},
+			onPickDate(e) {
+				const val = e.detail?.value
+				if (val && val <= this.todayKey) {
+					this.selectedDate = val
+					this.loadWater()
+				}
+			},
 			macroPct(val, target) {
 				if (!target || target <= 0) return '0%'
 				return Math.min(Math.round((parseFloat(val) / target) * 100), 100) + '%'
 			},
 			async refresh() {
+				this.todayKey = toLocalDateKey()
+				if (this.selectedDate > this.todayKey) this.selectedDate = this.todayKey
 				this.page = 1
 				this.dietList = []
 				await Promise.all([this.load(), this.loadWater()])
 			},
 			async loadWater() {
-				if (!checkLoggedIn()) { this.waterTotal = 0; return }
+				if (!checkLoggedIn()) { this.waterTotal = 0; this.waterRecords = []; return }
 				try {
-					const res = await getDailyWater(this.todayKey)
+					const res = await getDailyWater(this.selectedDate)
 					if (res?.data) {
 						this.waterTotal = res.data.total_ml || 0
 						this.waterGoal = res.data.goal_ml || 2000
+						this.waterRecords = res.data.records || []
 					}
 				} catch (e) {}
 			},
 			async logWater(ml) {
 				if (!checkLoggedIn()) { requireLogin(); return }
 				try {
-					const res = await addWaterRecord({ amount_ml: ml, record_date: this.todayKey })
+					const res = await addWaterRecord({ amount_ml: ml, record_date: this.selectedDate })
 					if (res?.data) {
 						this.waterTotal = res.data.total_ml || (this.waterTotal + ml)
+						this.waterRecords = res.data.records || this.waterRecords
 					}
 					uni.showToast({ title: `+${ml}ml 已打卡`, icon: 'success' })
+				} catch (e) {}
+			},
+			async undoLastWater() {
+				if (!checkLoggedIn() || !this.waterRecords.length) return
+				const last = this.waterRecords[this.waterRecords.length - 1]
+				if (!last?.id) return
+				try {
+					await deleteWaterRecord(last.id)
+					await this.loadWater()
+					uni.showToast({ title: `已撤销 ${last.amount_ml}ml`, icon: 'none' })
 				} catch (e) {}
 			},
 			async loadMore() {
@@ -283,7 +347,7 @@
 			},
 			addDiet(mealType) {
 				if (!checkLoggedIn()) { requireLogin(); return }
-				uni.navigateTo({ url: '/pages/diet/add?meal=' + (mealType || '') })
+				uni.navigateTo({ url: `/pages/diet/add?meal=${mealType || ''}&date=${this.selectedDate}` })
 			},
 			goToPlan() { uni.navigateTo({ url: '/pages/diet/plan' }) },
 			goToDetail(date) {
@@ -314,6 +378,52 @@
 		@include press-effect;
 	}
 	.header-action { font-size: $font-footnote; color: var(--accent-text); font-weight: 600; }
+}
+
+// ========== Date Switcher ==========
+.date-switcher {
+	@include card;
+	padding: 14rpx $spacing-md;
+	margin-bottom: $spacing-md;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.ds-btn {
+	font-size: $font-footnote;
+	color: var(--accent-text);
+	font-weight: 600;
+	padding: 8rpx 12rpx;
+
+	&.disabled {
+		color: $color-label-quaternary;
+		opacity: 0.45;
+	}
+}
+
+.ds-center {
+	display: inline-flex;
+	align-items: center;
+	gap: 8rpx;
+	padding: 8rpx 20rpx;
+	border-radius: $radius-full;
+	background: $color-fill;
+}
+
+.ds-label {
+	font-size: $font-footnote;
+	font-weight: 600;
+	color: $color-label;
+}
+
+.water-undo {
+	padding: 10rpx 16rpx;
+	border-radius: $radius-full;
+	background: $color-fill;
+	color: $color-label-secondary;
+	font-size: 22rpx;
+	font-weight: 600;
 }
 
 // ========== Today Card ==========

@@ -23,11 +23,14 @@ func (h *StatsHandler) GetDashboard(c *gin.Context) {
 	now := time.Now()
 	today := now.Format("2006-01-02")
 
-	var workoutCount int64
-	db.Table("workouts").Where("user_id = ? AND deleted_at IS NULL", userID).Count(&workoutCount)
+	// 按训练场次（Session）统计总次数、今日次数与近 30 天点阵（避免单场多动作导致次数虚高）
+	var allWorkouts []model.Workout
+	db.Select("id, workout_date, session_id").
+		Where("user_id = ?", userID).
+		Find(&allWorkouts)
 
-	var todayWorkouts int64
-	db.Table("workouts").Where("user_id = ? AND DATE(workout_date) = ? AND deleted_at IS NULL", userID, today).Count(&todayWorkouts)
+	workoutCount, todayWorkouts, dateCounts := service.ComputeSessionStats(allWorkouts, now)
+	exerciseCount := len(allWorkouts)
 
 	var latestWeight float64
 	db.Table("weight_records").Where("user_id = ? AND deleted_at IS NULL", userID).
@@ -40,32 +43,13 @@ func (h *StatsHandler) GetDashboard(c *gin.Context) {
 	var todayDietCount int64
 	db.Table("diet_records").Where("user_id = ? AND DATE(record_date) = ? AND deleted_at IS NULL", userID, today).Count(&todayDietCount)
 
-	// 聚合历史所有训练日，用于计算当前连续天数、历史最长连胜与近 30 天点阵
-	type dayCountRow struct {
-		Day   string `gorm:"column:day"`
-		Count int    `gorm:"column:count"`
-	}
-	var dayRows []dayCountRow
-	db.Raw(`SELECT DATE_FORMAT(workout_date, '%Y-%m-%d') as day, COUNT(*) as count
-		FROM workouts WHERE user_id = ? AND deleted_at IS NULL
-		GROUP BY DATE_FORMAT(workout_date, '%Y-%m-%d')`, userID).Scan(&dayRows)
-
-	dateCounts := make(map[string]int, len(dayRows))
-	for _, r := range dayRows {
-		dayKey := r.Day
-		if len(dayKey) >= 10 {
-			dayKey = dayKey[:10]
-		}
-		if dayKey != "" {
-			dateCounts[dayKey] += r.Count
-		}
-	}
 	streak := service.ComputeWorkoutStreak(dateCounts, now)
 
 	c.JSON(http.StatusOK, gin.H{
 		"code": 200,
 		"data": gin.H{
 			"workout_count":    workoutCount,
+			"exercise_count":   exerciseCount,
 			"today_workouts":   todayWorkouts,
 			"latest_weight":    latestWeight,
 			"today_calories":   todayCalories,
@@ -98,13 +82,14 @@ func (h *StatsHandler) GetStats(c *gin.Context) {
 		days = 7
 	}
 
-	// 训练次数
+	// 训练场次（按 session_id 去重，无 session_id 的旧记录按日聚合）
 	type DayStat struct {
 		Day   string `json:"day"`
 		Count int    `json:"count"`
 	}
 	var workoutStats []DayStat
-	db.Raw(`SELECT DATE_FORMAT(workout_date, '%Y-%m-%d') as day, COUNT(*) as count
+	db.Raw(`SELECT DATE_FORMAT(workout_date, '%Y-%m-%d') as day,
+		COUNT(DISTINCT COALESCE(NULLIF(session_id, ''), DATE_FORMAT(workout_date, '%Y-%m-%d'))) as count
 		FROM workouts WHERE user_id = ? AND deleted_at IS NULL
 		AND workout_date >= DATE_SUB(CURDATE(), INTERVAL `+interval+`)
 		GROUP BY DATE_FORMAT(workout_date, '%Y-%m-%d') ORDER BY day`, userID).Scan(&workoutStats)

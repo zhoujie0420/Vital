@@ -13,11 +13,15 @@ import (
 )
 
 type WorkoutService struct {
-	workoutDAO *dao.WorkoutDAO
+	workoutDAO  *dao.WorkoutDAO
+	templateDAO *dao.WorkoutTemplateDAO
 }
 
 func NewWorkoutService() *WorkoutService {
-	return &WorkoutService{workoutDAO: dao.NewWorkoutDAO()}
+	return &WorkoutService{
+		workoutDAO:  dao.NewWorkoutDAO(),
+		templateDAO: dao.NewWorkoutTemplateDAO(),
+	}
 }
 
 // NormalizeSetType 规范化组类型（normal / warmup / dropset / failure）
@@ -304,6 +308,10 @@ func (s *WorkoutService) CreateWorkoutSession(userID uint, req *model.CreateWork
 
 	if summary.ExerciseCount == 0 {
 		return nil, errors.New("请至少填写一组有效训练数据")
+	}
+
+	if req.TemplateID > 0 && s.templateDAO != nil {
+		_ = s.templateDAO.IncrementUseCount(req.TemplateID, userID)
 	}
 
 	return summary, nil
