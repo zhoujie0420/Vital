@@ -271,7 +271,7 @@
 			const today = `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`
 			return {
 				saving: false, showCustom: false, showPortion: false,
-				enablePhotoRecognition: false,
+				enablePhotoRecognition: true,
 				showRecognition: false, recognizing: false, recognizedFoods: [], recognitionError: '',
 				todayStr: today, recordDate: today,
 				mealType: 'lunch', keyword: '', currentCat: '全部',
