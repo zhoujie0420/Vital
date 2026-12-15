@@ -23,7 +23,7 @@
 			</view>
 			<view class="profile-info">
 				<text class="profile-name">登录 Vital Fitness</text>
-				<text class="profile-sub">登录后可多端同步训练与饮食数据</text>
+				<text class="profile-sub">多端同步训练与饮食数据</text>
 			</view>
 			<view class="login-btn-small"><text>登录</text></view>
 		</view>
@@ -127,7 +127,7 @@
 
 .page {
 	padding: 0 $spacing-lg;
-	padding-bottom: 160rpx;
+	padding-bottom: calc(220rpx + env(safe-area-inset-bottom));
 	min-height: 100vh;
 	background: $color-bg;
 }

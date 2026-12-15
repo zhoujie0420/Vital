@@ -211,6 +211,10 @@ export default {
 
 .plate-mask {
 	position: fixed;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
 	inset: 0;
 	background: rgba(0, 0, 0, 0.52);
 	z-index: 1250;
@@ -423,6 +427,7 @@ export default {
 	width: 16rpx;
 	height: 16rpx;
 	border-radius: 50%;
+	border: 1rpx solid rgba(0, 0, 0, 0.16);
 }
 
 .pc-weight {
@@ -497,6 +502,8 @@ export default {
 
 .orm-row {
 	display: inline-flex;
+	flex-wrap: nowrap;
+	width: max-content;
 	gap: 10rpx;
 }
 
@@ -507,6 +514,8 @@ export default {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
+	flex-shrink: 0;
+	white-space: nowrap;
 	min-width: 104rpx;
 	@include press-effect;
 }

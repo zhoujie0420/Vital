@@ -2,10 +2,6 @@
 	<view class="page" :style="{ paddingTop: topPadding + 'px' }">
 		<view class="page-header">
 			<text class="page-title">训练</text>
-			<view class="header-pill" @tap="startBlankWorkout">
-				<AppleIcon name="plus" color="#0062CE" :size="26" />
-				<text class="header-action">快速开练</text>
-			</view>
 		</view>
 
 		<!-- 进行中训练防丢恢复条 -->
@@ -614,7 +610,7 @@
 
 .page {
 	padding: 0 $spacing-lg;
-	padding-bottom: 180rpx;
+	padding-bottom: calc(220rpx + env(safe-area-inset-bottom));
 	min-height: 100vh;
 	background: $color-bg;
 }
@@ -888,6 +884,8 @@
 
 .tpl-row {
 	display: inline-flex;
+	flex-wrap: nowrap;
+	width: max-content;
 	gap: $spacing-sm;
 	padding-bottom: 8rpx;
 }
@@ -973,20 +971,30 @@
 
 // --- Filter Pills ---
 .filter-scroll {
+	width: 100%;
 	white-space: nowrap;
 	margin-bottom: $spacing-md;
 }
 
 .filter-bar {
 	display: inline-flex;
+	flex-wrap: nowrap;
+	width: max-content;
 	gap: $spacing-xs;
+	padding: 4rpx 0;
 }
 
 .filter-pill {
-	padding: $spacing-xs $spacing-lg;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	white-space: nowrap;
+	padding: 12rpx 28rpx;
 	border-radius: $radius-full;
 	font-size: $font-footnote;
 	font-weight: 500;
+	line-height: 1.25;
 	color: $color-label-tertiary;
 	background: $color-bg-elevated;
 	transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);

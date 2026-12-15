@@ -6,9 +6,20 @@
  * type 取值：feature(新增) / improvement(优化) / fix(修复) / security(安全)
  */
 
-export const CURRENT_VERSION = '2.7.0'
+export const CURRENT_VERSION = '2.7.1'
 
 export const CHANGELOG = [
+  {
+    version: '2.7.1',
+    date: '2026-12-15',
+    title: '全端 UI 视觉精修：修复横向标签折行、底部安全留白与深色模式细节',
+    changes: [
+      { type: 'fix', text: '全面修复训练日志筛选、训练动作选择器与饮食分类等横向标签条文字折行挤扁问题（同步加固全站 10 处横向滚动条）' },
+      { type: 'fix', text: '提升全部 5 个 Tab 页面底部安全留白，彻底解决悬浮 Liquid Glass 导航栏遮挡空状态按钮与底部卡片的问题' },
+      { type: 'fix', text: '修复动作历史抽屉在 0 记录时「历史最重」误显示为「自重」的问题（现统一显示 --）' },
+      { type: 'improvement', text: '精修实时训练卡片工具栏配色与超级组内嵌圆角指示条，去掉训练主页重复的顶部「快速开练」入口，并优化深色模式备忘标签对比度与 5kg 配重圆点描边' }
+    ]
+  },
   {
     version: '2.7.0',
     date: '2026-12-15',

@@ -355,13 +355,13 @@ export default {
 	}
 	&.done {
 		flex: 1;
-		background: $color-green;
+		background: #34C759;
 		text { font-size: 28rpx; font-weight: 700; color: #ffffff; }
 	}
 	&.done-wide {
 		width: 100%;
 		height: 84rpx;
-		background: $color-green;
+		background: #34C759;
 		text { font-size: 28rpx; font-weight: 700; color: #ffffff; }
 	}
 }

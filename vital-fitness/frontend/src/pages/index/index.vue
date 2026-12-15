@@ -388,7 +388,7 @@
 .page {
 	min-height: 100vh;
 	background: var(--bg-grouped);
-	padding-bottom: 160rpx;
+	padding-bottom: calc(220rpx + env(safe-area-inset-bottom));
 }
 
 .header {

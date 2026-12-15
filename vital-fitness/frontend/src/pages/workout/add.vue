@@ -75,8 +75,13 @@
 			v-for="(item, eIdx) in sessionItems"
 			:key="item.uid"
 			class="card exercise-card"
-			:style="getSupersetCardStyle(item.supersetGroup)"
+			:class="{ 'has-superset': !!item.supersetGroup }"
 		>
+			<view
+				v-if="item.supersetGroup"
+				class="superset-rail"
+				:style="getSupersetRailStyle(item.supersetGroup)"
+			></view>
 			<!-- 动作卡片头：点击动作名/PR 直达历史档案抽屉 -->
 			<view class="ex-header">
 				<view class="ex-title-wrap" @tap.stop="openHistoryDrawer(item)">
@@ -117,12 +122,12 @@
 				<input
 					v-model="item.notes"
 					class="ex-note-input"
-					placeholder="记一句动作备忘（如 座椅第4档 / 下次加2.5kg），下次自动置顶"
+					placeholder="记一句动作备忘（如 座椅4档 / 下次+2.5kg）"
 					@input="persistDraft"
 				/>
 			</view>
 
-			<!-- 快捷动作管理条：备忘 / 超级组 / 配重 / 调序 / 替换 / 删除 -->
+			<!-- 快捷动作管理条：中性克制，仅激活态与移除点缀语义色 -->
 			<view class="ex-toolbar">
 				<view class="tool-btn" :class="{ active: item.showNoteInput || !!item.notes }" @tap.stop="toggleItemNote(eIdx)">
 					<text>备忘</text>
@@ -131,18 +136,18 @@
 					<text>{{ item.supersetGroup ? '解绑' + item.supersetGroup : '超级组' }}</text>
 				</view>
 				<view class="tool-btn" @tap.stop="openPlateCalcForItem(eIdx)">
-					<text class="purple">配重</text>
+					<text>配重</text>
 				</view>
-				<view class="tool-btn" :class="{ disabled: eIdx === 0 }" @tap.stop="moveExercise(eIdx, -1)">
+				<view class="tool-btn icon-only" :class="{ disabled: eIdx === 0 }" @tap.stop="moveExercise(eIdx, -1)">
 					<text>↑</text>
 				</view>
-				<view class="tool-btn" :class="{ disabled: eIdx === sessionItems.length - 1 }" @tap.stop="moveExercise(eIdx, 1)">
+				<view class="tool-btn icon-only" :class="{ disabled: eIdx === sessionItems.length - 1 }" @tap.stop="moveExercise(eIdx, 1)">
 					<text>↓</text>
 				</view>
 				<view class="tool-btn" @tap.stop="openReplacePicker(eIdx)">
-					<text class="accent">替换</text>
+					<text>替换</text>
 				</view>
-				<view class="tool-btn" @tap.stop="removeExerciseItem(eIdx)">
+				<view class="tool-btn push-right" @tap.stop="removeExerciseItem(eIdx)">
 					<text class="danger">移除</text>
 				</view>
 			</view>
@@ -902,10 +907,10 @@
 				}
 				uni.showToast({ title: this.showRpe ? '已开启 RPE 强度记录' : '已隐藏 RPE 列', icon: 'none' })
 			},
-			getSupersetCardStyle(group) {
+			getSupersetRailStyle(group) {
 				const st = getSupersetStyle(group)
 				if (!st) return {}
-				return { borderLeft: `8rpx solid ${st.border}` }
+				return { backgroundColor: st.border }
 			},
 			getSupersetBadgeStyle(group) {
 				const st = getSupersetStyle(group)
@@ -1753,7 +1758,20 @@
 
 // --- Exercise Card (训记风核心) ---
 .exercise-card {
+	position: relative;
 	padding: $spacing-md $spacing-md $spacing-md;
+	&.has-superset {
+		padding-left: 30rpx;
+	}
+}
+
+.superset-rail {
+	position: absolute;
+	left: 10rpx;
+	top: 26rpx;
+	bottom: 26rpx;
+	width: 6rpx;
+	border-radius: 999rpx;
 }
 
 .ex-header {
@@ -2220,13 +2238,19 @@
 	.picker-search-input { flex: 1; font-size: $font-subhead; color: $color-label; }
 }
 
-.cat-scroll { white-space: nowrap; margin-bottom: $spacing-sm; }
-.cat-row { display: inline-flex; gap: 10rpx; }
+.cat-scroll { width: 100%; white-space: nowrap; margin-bottom: $spacing-sm; }
+.cat-row { display: inline-flex; flex-wrap: nowrap; width: max-content; gap: 10rpx; padding: 4rpx 0; }
 .cat-pill {
-	padding: 8rpx 20rpx;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	white-space: nowrap;
+	padding: 10rpx 24rpx;
 	border-radius: $radius-full;
 	background: $color-fill;
 	font-size: $font-caption1;
+	line-height: 1.25;
 	color: $color-label-secondary;
 	&.active { background: var(--accent-fill); color: #ffffff; font-weight: 600; }
 }
@@ -2409,8 +2433,8 @@
 	display: flex;
 	align-items: flex-start;
 	gap: 10rpx;
-	background: rgba(255, 204, 0, 0.14);
-	border-left: 6rpx solid #FFCC00;
+	background: var(--yellow-tint);
+	border-left: 6rpx solid var(--yellow);
 	border-radius: 12rpx;
 	padding: 10rpx 14rpx;
 	margin-bottom: 10rpx;
@@ -2419,8 +2443,8 @@
 .pinned-memo-tag {
 	font-size: 18rpx;
 	font-weight: 700;
-	color: #A66E00;
-	background: rgba(255, 204, 0, 0.28);
+	color: var(--yellow);
+	background: var(--yellow-tint);
 	padding: 2rpx 8rpx;
 	border-radius: 8rpx;
 	flex-shrink: 0;
@@ -2448,20 +2472,25 @@
 }
 
 .ex-toolbar {
-	flex-wrap: wrap;
+	flex-wrap: nowrap;
 	gap: 8rpx;
 }
 
 .tool-btn {
+	&.icon-only {
+		padding: 6rpx 12rpx;
+	}
+	&.push-right {
+		margin-left: auto;
+	}
 	&.active {
-		background: rgba(255, 204, 0, 0.18);
-		text { color: #A66E00; font-weight: 600; }
+		background: var(--yellow-tint);
+		text { color: var(--yellow); font-weight: 600; }
 	}
 	&.superset {
-		background: rgba(175, 82, 222, 0.14);
-		text { color: #AF52DE; font-weight: 600; }
+		background: var(--purple-tint);
+		text { color: var(--purple); font-weight: 600; }
 	}
-	text.purple { color: #AF52DE; }
 }
 
 .col-rpe {
@@ -2533,15 +2562,23 @@
 }
 
 .recent-ex-scroll {
+	width: 100%;
 	white-space: nowrap;
 }
 
 .recent-ex-row {
 	display: inline-flex;
+	flex-wrap: nowrap;
+	width: max-content;
 	gap: 8rpx;
+	padding: 2rpx 0;
 }
 
 .recent-ex-chip {
+	display: inline-flex;
+	align-items: center;
+	flex-shrink: 0;
+	white-space: nowrap;
 	padding: 8rpx 18rpx;
 	border-radius: 999rpx;
 	background: var(--accent-tint);

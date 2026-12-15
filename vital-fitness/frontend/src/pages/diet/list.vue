@@ -361,7 +361,7 @@
 <style lang="scss" scoped>
 @import '../../styles/variables.scss';
 
-.page { padding: 0 $spacing-lg; padding-bottom: 160rpx; min-height: 100vh; background: $color-bg; }
+.page { padding: 0 $spacing-lg; padding-bottom: calc(220rpx + env(safe-area-inset-bottom)); min-height: 100vh; background: $color-bg; }
 
 .page-header {
 	display: flex; justify-content: space-between; align-items: center; margin-bottom: $spacing-lg;

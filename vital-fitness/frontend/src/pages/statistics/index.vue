@@ -684,7 +684,7 @@
 
 .page {
 	padding: 0 $spacing-lg;
-	padding-bottom: 160rpx;
+	padding-bottom: calc(220rpx + env(safe-area-inset-bottom));
 	min-height: 100vh;
 	background: $color-bg;
 }
@@ -980,6 +980,8 @@
 
 .exercise-chips {
 	display: inline-flex;
+	flex-wrap: nowrap;
+	width: max-content;
 	gap: 12rpx;
 	padding-bottom: 4rpx;
 }
@@ -987,6 +989,8 @@
 .ex-chip {
 	display: inline-flex;
 	align-items: center;
+	flex-shrink: 0;
+	white-space: nowrap;
 	gap: 8rpx;
 	padding: 10rpx 20rpx;
 	border-radius: 999rpx;

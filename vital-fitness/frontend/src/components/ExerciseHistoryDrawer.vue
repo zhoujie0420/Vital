@@ -81,7 +81,8 @@ export default {
 	emits: ['close'],
 	computed: {
 		maxWeightText() {
-			const w = Number(this.history?.max_weight || 0)
+			if (!this.history || !this.history.total_sessions) return '--'
+			const w = Number(this.history.max_weight || 0)
 			return w > 0 ? `${kgToDisplay(w, this.unit)} ${this.unit}` : '自重'
 		},
 		est1RMText() {
@@ -117,6 +118,10 @@ export default {
 
 .drawer-mask {
 	position: fixed;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
 	inset: 0;
 	background: rgba(0, 0, 0, 0.5);
 	z-index: 1200;
@@ -200,8 +205,8 @@ export default {
 }
 
 .memo-banner {
-	background: rgba(255, 204, 0, 0.14);
-	border-left: 6rpx solid #FFCC00;
+	background: var(--yellow-tint);
+	border-left: 6rpx solid var(--yellow);
 	border-radius: 14rpx;
 	padding: 12rpx 16rpx;
 	margin-bottom: $spacing-md;
@@ -211,7 +216,7 @@ export default {
 	display: block;
 	font-size: 20rpx;
 	font-weight: 700;
-	color: #B27B00;
+	color: var(--yellow);
 	margin-bottom: 4rpx;
 }
 

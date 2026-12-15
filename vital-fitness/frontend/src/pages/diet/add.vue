@@ -743,19 +743,32 @@
 
 // --- Category Scroll ---
 .cat-scroll {
+	width: calc(100% + #{$spacing-xl} * 2);
 	white-space: nowrap;
 	margin: 0 -#{$spacing-xl};
 	padding: 0 $spacing-xl;
 	margin-bottom: $spacing-md;
+	box-sizing: border-box;
 
-	.cat-bar { display: inline-flex; gap: $spacing-sm; }
+	.cat-bar {
+		display: inline-flex;
+		flex-wrap: nowrap;
+		width: max-content;
+		gap: $spacing-sm;
+		padding: 4rpx 0;
+	}
 
 	.cat-pill {
-		display: inline-block;
-		padding: $spacing-xs $spacing-lg;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+		white-space: nowrap;
+		padding: 12rpx 28rpx;
 		border-radius: $radius-full;
 		background: $color-fill;
 		font-size: $font-footnote;
+		line-height: 1.25;
 		color: $color-label-tertiary;
 		font-weight: 500;
 		transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
@@ -785,12 +798,17 @@
 
 .quick-chips-row {
 	display: inline-flex;
+	flex-wrap: nowrap;
+	width: max-content;
 	gap: 10rpx;
+	padding: 2rpx 0;
 }
 
 .quick-food-chip {
 	display: inline-flex;
 	align-items: center;
+	flex-shrink: 0;
+	white-space: nowrap;
 	gap: 8rpx;
 	padding: 10rpx 18rpx;
 	border-radius: 999rpx;
@@ -803,6 +821,8 @@
 .combo-chip {
 	display: inline-flex;
 	align-items: center;
+	flex-shrink: 0;
+	white-space: nowrap;
 	gap: 8rpx;
 	padding: 10rpx 18rpx;
 	border-radius: 999rpx;
@@ -1191,7 +1211,9 @@
 	align-items: center;
 	justify-content: center;
 	gap: $spacing-xl;
+	margin-top: $spacing-sm;
 	padding: $spacing-md 0 4rpx;
+	border-top: 0.5rpx solid $color-separator;
 }
 
 .custom-link {
