@@ -3,7 +3,37 @@
 		<view class="nav-bar">
 			<text class="nav-back" @tap="goBack">‹ 返回</text>
 			<text class="nav-title">{{ dayLabel }}</text>
-			<text class="nav-action" @tap="goAdd">+ 添加</text>
+			<view class="nav-actions">
+				<text v-if="workouts.length > 0" class="nav-poster-btn" @tap="showPosterModal = true">战报海报</text>
+				<text class="nav-action" @tap="goAdd">+ 添加</text>
+			</view>
+		</view>
+
+		<!-- 当日汇总概览条（训记风） -->
+		<view v-if="workouts.length > 0" class="day-summary-card">
+			<view class="ds-top">
+				<text class="ds-title">{{ daySummary.session_title }}</text>
+				<view class="ds-poster-chip" @tap="showPosterModal = true">
+					<AppleIcon name="image" color="#0062CE" :size="24" />
+					<text>分享海报</text>
+				</view>
+			</view>
+			<view class="ds-kpis">
+				<view class="ds-kpi">
+					<text class="ds-val tabular-nums">{{ daySummary.duration_seconds > 0 ? formatDuration(daySummary.duration_seconds) : '—' }}</text>
+					<text class="ds-label">训练时长</text>
+				</view>
+				<view class="ds-divider"></view>
+				<view class="ds-kpi">
+					<text class="ds-val tabular-nums">{{ Math.round(daySummary.total_volume) }} kg</text>
+					<text class="ds-label">有效容量</text>
+				</view>
+				<view class="ds-divider"></view>
+				<view class="ds-kpi">
+					<text class="ds-val tabular-nums">{{ daySummary.total_sets }} 组</text>
+					<text class="ds-label">{{ daySummary.exercise_count }} 个动作</text>
+				</view>
+			</view>
 		</view>
 
 		<view class="workout-list">
@@ -34,8 +64,13 @@
 					</view>
 				</view>
 				<view v-if="parseSetDetails(w).length > 0" class="set-chips">
-					<text v-for="(s, idx) in parseSetDetails(w)" :key="idx" class="set-chip">
-						{{ idx + 1 }}: {{ s.weight > 0 ? s.weight + 'kg' : '自重' }}×{{ s.reps }}
+					<text
+						v-for="(s, idx) in parseSetDetails(w)"
+						:key="idx"
+						class="set-chip"
+						:class="getSetChipCls(s)"
+					>
+						{{ getSetChipPrefix(parseSetDetails(w), idx) }}: {{ s.weight > 0 ? s.weight + 'kg' : '自重' }}×{{ s.reps }}
 					</text>
 				</view>
 				<text v-if="w.notes" class="card-notes">{{ w.notes }}</text>
@@ -100,20 +135,30 @@
 				</view>
 			</view>
 		</view>
+
+		<!-- 战报海报弹窗 -->
+		<WorkoutPosterModal
+			:visible="showPosterModal"
+			:summary="daySummary"
+			@close="showPosterModal = false"
+		/>
 	</view>
 </template>
 
 <script>
 	import { getWorkouts, updateWorkout, deleteWorkout } from '../../api/workout'
+	import { summarizeWorkoutDay, formatDurationLabel, getSetBadge } from '../../utils/workoutSession'
 	import AppleIcon from '../../components/AppleIcon.vue'
+	import WorkoutPosterModal from '../../components/WorkoutPosterModal.vue'
 
 	export default {
-		components: { AppleIcon },
+		components: { AppleIcon, WorkoutPosterModal },
 		data() {
 			return {
 				date: '',
 				workouts: [],
 				showEdit: false,
+				showPosterModal: false,
 				editingId: null,
 				editForm: { weight: '', sets: '', reps: '', notes: '' }
 			}
@@ -132,13 +177,17 @@
 				if (d.toDateString() === today.toDateString()) return '今天的训练'
 				if (d.toDateString() === yesterday.toDateString()) return '昨天的训练'
 				return (d.getMonth() + 1) + '月' + d.getDate() + '日训练'
+			},
+			daySummary() {
+				return summarizeWorkoutDay(this.date, this.workouts)
 			}
 		},
 		onLoad(opts) { this.date = opts.date || '' },
 		onShow() { this.load() },
 		methods: {
+			formatDuration(sec) { return formatDurationLabel(sec) },
 			goBack() { uni.navigateBack() },
-			goAdd() { uni.navigateTo({ url: '/pages/workout/add' }) },
+			goAdd() { uni.navigateTo({ url: '/pages/workout/add' + (this.date ? '?date=' + this.date : '') }) },
 			async load() {
 				if (!this.date) return
 				try {
@@ -146,7 +195,8 @@
 					const all = res.data || []
 					this.workouts = all.filter(w => {
 						const d = new Date(w.workout_date)
-						return d.toISOString().split('T')[0] === this.date
+						const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+						return key === this.date
 					})
 				} catch (e) {}
 			},
@@ -158,6 +208,15 @@
 				} catch (e) {
 					return []
 				}
+			},
+			getSetChipPrefix(sets, idx) {
+				return getSetBadge(sets, idx).text
+			},
+			getSetChipCls(s) {
+				if (s?.set_type === 'warmup') return 'chip-warmup'
+				if (s?.set_type === 'dropset') return 'chip-dropset'
+				if (s?.set_type === 'failure') return 'chip-failure'
+				return ''
 			},
 			startEdit(w) {
 				this.editingId = w.id
@@ -222,7 +281,64 @@
 	@include nav-bar;
 	.nav-back { font-size: $font-callout; color: $color-primary; font-weight: 500; }
 	.nav-title { font-size: $font-headline; font-weight: 600; color: $color-label; }
+	.nav-actions { display: flex; align-items: center; gap: $spacing-sm; }
+	.nav-poster-btn { font-size: $font-footnote; color: var(--accent-text); font-weight: 600; }
 	.nav-action { font-size: $font-subhead; color: $color-primary; font-weight: 600; }
+}
+
+// --- Day Summary Card ---
+.day-summary-card {
+	@include card;
+	padding: $spacing-lg;
+	margin-bottom: $spacing-md;
+}
+
+.ds-top {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	margin-bottom: $spacing-md;
+}
+
+.ds-title {
+	font-size: $font-headline;
+	font-weight: 700;
+	color: $color-label;
+}
+
+.ds-poster-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 6rpx;
+	background: var(--accent-tint);
+	padding: 8rpx 18rpx;
+	border-radius: $radius-full;
+	@include press-effect;
+	text {
+		font-size: $font-caption1;
+		font-weight: 600;
+		color: var(--accent-text);
+	}
+}
+
+.ds-kpis {
+	display: flex;
+	align-items: center;
+	padding-top: $spacing-sm;
+	border-top: 0.5rpx solid $color-separator;
+}
+
+.ds-kpi {
+	flex: 1;
+	text-align: center;
+	.ds-val { display: block; font-size: $font-subhead; font-weight: 700; color: $color-label; }
+	.ds-label { display: block; font-size: 20rpx; color: $color-label-quaternary; margin-top: 2rpx; }
+}
+
+.ds-divider {
+	width: 1rpx;
+	height: 36rpx;
+	background: $color-separator;
 }
 
 // --- Workout Card ---
@@ -305,6 +421,10 @@
 			font-size: $font-caption2;
 			font-weight: 500;
 			font-variant-numeric: tabular-nums;
+
+			&.chip-warmup { background: rgba(255, 149, 0, 0.14); color: $color-orange; }
+			&.chip-dropset { background: rgba(175, 82, 222, 0.14); color: #AF52DE; }
+			&.chip-failure { background: rgba(255, 59, 48, 0.14); color: $color-red; }
 		}
 	}
 
@@ -336,12 +456,6 @@
 
 .empty {
 	@include empty-state;
-
-	.empty-icon-letter {
-		font-size: 44rpx;
-		font-weight: 700;
-		color: $color-label-quaternary;
-	}
 }
 
 // --- Edit Sheet ---
@@ -381,7 +495,6 @@
 	}
 }
 
-// --- Edit Row Group ---
 .edit-row-group {
 	display: flex;
 	gap: $spacing-sm;
@@ -432,7 +545,6 @@
 	}
 }
 
-// --- Notes & Actions ---
 .sheet-field {
 	margin-bottom: $spacing-md;
 

@@ -6,9 +6,20 @@
  * type 取值：feature(新增) / improvement(优化) / fix(修复) / security(安全)
  */
 
-export const CURRENT_VERSION = '2.1.0'
+export const CURRENT_VERSION = '2.2.0'
 
 export const CHANGELOG = [
+  {
+    version: '2.2.0',
+    date: '2026-12-14',
+    title: '训记风训练控制台、进阶表格与高清战报海报',
+    changes: [
+      { type: 'feature', text: '训练主页升级为控制台视图：新增周/月训练打卡日历、进行中训练防丢恢复条、云端自定义训练模板与含时长/有效容量/组数的历史日志卡片' },
+      { type: 'feature', text: '训练记录表格新增「上次」对照列（点击一键填入上次重量与次数）、组类型标签（正式组/W热身/D递减/F力竭，热身组自动不计入有效容量）' },
+      { type: 'feature', text: '新增单手防出汗快捷微调条（-5/-2.5/+2.5/+5、次数 ±1、复制/删组）、kg/lbs 一键切换、单动作独立休息计时、动作调序与替换' },
+      { type: 'feature', text: '支持把任意训练一键存为云端自定义模板，并新增跨端 Canvas 高清训练战报海报（训练完成弹窗与历史详情页均可保存分享）' }
+    ]
+  },
   {
     version: '2.1.0',
     date: '2026-12-14',

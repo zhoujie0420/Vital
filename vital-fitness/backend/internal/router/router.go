@@ -36,6 +36,7 @@ func SetupRouter(mode string, wxCfg config.WeChat, dsCfg config.DashScope) *gin.
 	// 初始化 handler
 	authHandler := handler.NewAuthHandler(wxCfg)
 	workoutHandler := handler.NewWorkoutHandler()
+	workoutTemplateHandler := handler.NewWorkoutTemplateHandler()
 	weightHandler := handler.NewWeightHandler()
 	// moodHandler := handler.NewMoodHandler() // 心情模块暂时关闭
 	dietHandler := handler.NewDietHandler()
@@ -82,6 +83,15 @@ func SetupRouter(mode string, wxCfg config.WeChat, dsCfg config.DashScope) *gin.
 				workouts.GET("/:id", workoutHandler.GetWorkout)
 				workouts.PUT("/:id", workoutHandler.UpdateWorkout)
 				workouts.DELETE("/:id", workoutHandler.DeleteWorkout)
+			}
+
+			// 自定义训练模板接口
+			workoutTemplates := authorized.Group("/workout-templates")
+			{
+				workoutTemplates.GET("/", workoutTemplateHandler.List)
+				workoutTemplates.POST("/", workoutTemplateHandler.Create)
+				workoutTemplates.PUT("/:id", workoutTemplateHandler.Update)
+				workoutTemplates.DELETE("/:id", workoutTemplateHandler.Delete)
 			}
 
 			// 动作库接口

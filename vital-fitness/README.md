@@ -78,7 +78,10 @@ vital-fitness/
 
 ### 训练记录
 - 动作库管理（按分类：胸/背/腿/肩/手臂/核心）
-- Hevy/Strong 风格组表格记录（逐组填写重量和次数）
+- 训练日历、训练模板和按上次训练数据快速开练
+- 训练中自动保存草稿、计时、组类型标记和重量/次数快捷微调
+- 组表格显示上次训练数据；热身组不计入有效训练容量
+- Canvas 训练战报海报生成与分享
 - 按日期分组展示、按分类筛选
 - 训练详情编辑（重量/组数/次数并排输入）和删除
 - 分页加载 + 骨架屏
@@ -176,6 +179,10 @@ docker-compose up -d
 | GET | /api/v1/workouts/:id | 获取训练详情 |
 | PUT | /api/v1/workouts/:id | 更新训练记录 |
 | DELETE | /api/v1/workouts/:id | 删除训练记录 |
+| GET | /api/v1/workout-templates/ | 获取当前用户的训练模板 |
+| POST | /api/v1/workout-templates/ | 创建训练模板 |
+| PUT | /api/v1/workout-templates/:id | 更新训练模板 |
+| DELETE | /api/v1/workout-templates/:id | 删除训练模板 |
 
 ### 饮食
 | 方法 | 路径 | 说明 |

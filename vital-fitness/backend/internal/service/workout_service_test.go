@@ -99,8 +99,9 @@ func TestComputeExerciseHistory(t *testing.T) {
 
 func TestComputeSetsVolume(t *testing.T) {
 	sets := []model.SetItem{
+		{Weight: 40, Reps: 12, SetType: "warmup"}, // 热身组不计入有效容量
 		{Weight: 60, Reps: 10},
-		{Weight: 72.5, Reps: 8},
+		{Weight: 72.5, Reps: 8, SetType: "failure"},
 		{Weight: 0, Reps: 12},
 		{Weight: -5, Reps: 5},
 		{Weight: 50, Reps: 0},
@@ -111,6 +112,21 @@ func TestComputeSetsVolume(t *testing.T) {
 	}
 	if reps != 30 {
 		t.Fatalf("totalReps: got %d, want 30", reps)
+	}
+}
+
+func TestNormalizeSetType(t *testing.T) {
+	if got := NormalizeSetType("WARMUP"); got != "warmup" {
+		t.Fatalf("got %q, want warmup", got)
+	}
+	if got := NormalizeSetType("dropset"); got != "dropset" {
+		t.Fatalf("got %q, want dropset", got)
+	}
+	if got := NormalizeSetType("failure"); got != "failure" {
+		t.Fatalf("got %q, want failure", got)
+	}
+	if got := NormalizeSetType("normal"); got != "" {
+		t.Fatalf("got %q, want empty", got)
 	}
 }
 

@@ -26,3 +26,9 @@ export const updateWorkout = (id, data) => put(`/workouts/${id}`, data)
 
 // 删除训练记录
 export const deleteWorkout = (id) => del(`/workouts/${id}`)
+
+// 自定义训练模板
+export const getWorkoutTemplates = () => get('/workout-templates/', {}, { silent: true })
+export const createWorkoutTemplate = (data) => post('/workout-templates/', data)
+export const updateWorkoutTemplate = (id, data) => put(`/workout-templates/${id}`, data)
+export const deleteWorkoutTemplate = (id) => del(`/workout-templates/${id}`)

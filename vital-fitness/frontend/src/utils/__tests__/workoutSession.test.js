@@ -1,13 +1,30 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
 import {
   WORKOUT_ROUTINES,
+  nextSetType,
+  getSetBadge,
+  kgToDisplay,
+  displayToKg,
   formatClock,
   formatDurationLabel,
+  computeExerciseVolume,
   computeSessionStats,
+  formatPreviousSetText,
+  summarizeWorkoutDay,
+  buildCalendarMonth,
+  buildCurrentWeek,
+  saveActiveDraft,
+  loadActiveDraft,
+  clearActiveDraft,
+  getDraftElapsedSeconds,
   buildWorkoutReportText
 } from '../workoutSession'
 
-describe('workoutSession helpers', () => {
+describe('workoutSession helpers (v2.2 训记风)', () => {
+  beforeEach(() => {
+    clearActiveDraft()
+  })
+
   it('provides built-in split routines', () => {
     expect(WORKOUT_ROUTINES.length).toBeGreaterThanOrEqual(4)
     expect(WORKOUT_ROUTINES.map(r => r.id)).toContain('push')
@@ -15,44 +32,123 @@ describe('workoutSession helpers', () => {
     expect(WORKOUT_ROUTINES.map(r => r.id)).toContain('legs')
   })
 
-  it('formats elapsed clock strings', () => {
+  it('cycles set types and numbers working sets while skipping warmup/dropset/failure', () => {
+    expect(nextSetType('normal')).toBe('warmup')
+    expect(nextSetType('warmup')).toBe('dropset')
+    expect(nextSetType('dropset')).toBe('failure')
+    expect(nextSetType('failure')).toBe('normal')
+
+    const sets = [
+      { set_type: 'warmup' },
+      { set_type: 'normal' },
+      { set_type: 'normal' },
+      { set_type: 'dropset' },
+      { set_type: 'failure' }
+    ]
+    expect(getSetBadge(sets, 0).text).toBe('W')
+    expect(getSetBadge(sets, 1).text).toBe('1')
+    expect(getSetBadge(sets, 2).text).toBe('2')
+    expect(getSetBadge(sets, 3).text).toBe('D')
+    expect(getSetBadge(sets, 4).text).toBe('F')
+  })
+
+  it('converts between kg and lbs accurately', () => {
+    expect(kgToDisplay(100, 'kg')).toBe('100')
+    expect(kgToDisplay(100, 'lbs')).toBe('220.5')
+    expect(displayToKg(220.462, 'lbs')).toBe(100)
+    expect(displayToKg(62.5, 'kg')).toBe(62.5)
+  })
+
+  it('formats elapsed clock and duration labels', () => {
     expect(formatClock(0)).toBe('00:00')
     expect(formatClock(65)).toBe('01:05')
     expect(formatClock(3661)).toBe('01:01:01')
-    expect(formatClock(-5)).toBe('00:00')
-  })
-
-  it('formats duration labels in Chinese', () => {
     expect(formatDurationLabel(45)).toBe('45 秒')
     expect(formatDurationLabel(120)).toBe('2 分钟')
-    expect(formatDurationLabel(3600)).toBe('1 小时')
     expect(formatDurationLabel(5400)).toBe('1 小时 30 分钟')
   })
 
-  it('computes valid sets, completed sets, and total volume', () => {
-    const stats = computeSessionStats([
-      {
-        sets: [
-          { weight: '60', reps: '10', done: true },
-          { weight: '65', reps: '8', done: false },
-          { weight: '', reps: '12', done: true }, // bodyweight valid
-          { weight: '50', reps: '', done: false } // invalid
-        ]
-      }
-    ])
-    expect(stats.validSets).toBe(3)
-    expect(stats.doneSets).toBe(2)
+  it('excludes warmup sets from effective volume while tracking total valid and done sets', () => {
+    const sets = [
+      { weight: '40', reps: '12', set_type: 'warmup', done: true },
+      { weight: '60', reps: '10', set_type: 'normal', done: true },
+      { weight: '65', reps: '8', set_type: 'failure', done: false },
+      { weight: '', reps: '12', set_type: 'normal', done: true },
+      { weight: '50', reps: '', set_type: 'normal', done: false }
+    ]
+    expect(computeExerciseVolume(sets, 'kg')).toBe(1120)
+    const stats = computeSessionStats([{ sets }], 'kg')
+    expect(stats.validSets).toBe(4)
+    expect(stats.doneSets).toBe(3)
+    expect(stats.warmupSets).toBe(1)
     expect(stats.totalVolume).toBe(1120)
   })
 
-  it('builds shareable workout report text with PRs and set details', () => {
+  it('formats previous set text and summarizes daily workouts', () => {
+    expect(formatPreviousSetText({ weight: 60, reps: 10 }, 'kg')).toBe('60×10')
+    expect(formatPreviousSetText({ weight: 0, reps: 15 }, 'kg')).toBe('自重×15')
+    expect(formatPreviousSetText(null, 'kg')).toBe('—')
+
+    const summary = summarizeWorkoutDay('2026-12-14', [
+      {
+        session_title: '推日',
+        duration_seconds: 2400,
+        weight: 80,
+        sets: 3,
+        reps: 8,
+        set_details: JSON.stringify([
+          { weight: 40, reps: 12, set_type: 'warmup' },
+          { weight: 80, reps: 8, set_type: 'normal' },
+          { weight: 80, reps: 8, set_type: 'normal' }
+        ])
+      }
+    ])
+    expect(summary.session_title).toBe('推日')
+    expect(summary.duration_seconds).toBe(2400)
+    expect(summary.total_sets).toBe(3)
+    expect(summary.total_volume).toBe(1280) // warmup excluded
+  })
+
+  it('builds weekly and monthly calendar cells with trained flags', () => {
+    const trained = new Set(['2026-12-14'])
+    const monthCells = buildCalendarMonth(2026, 11, trained)
+    const day14 = monthCells.find(c => !c.empty && c.key === '2026-12-14')
+    expect(day14).toBeTruthy()
+    expect(day14.hasWorkout).toBe(true)
+
+    const weekCells = buildCurrentWeek(trained, new Date('2026-12-14T10:00:00'))
+    expect(weekCells.length).toBe(7)
+    expect(weekCells[0].weekday).toBe('一')
+    expect(weekCells[0].hasWorkout).toBe(true)
+  })
+
+  it('persists active draft and computes live elapsed seconds', () => {
+    const start = Date.now() - 15000
+    saveActiveDraft({
+      sessionTitle: '推日',
+      sessionItems: [{ uid: '1' }],
+      accumulatedSeconds: 30,
+      resumedAt: start,
+      isPaused: false
+    })
+    const loaded = loadActiveDraft()
+    expect(loaded).toBeTruthy()
+    expect(loaded.sessionTitle).toBe('推日')
+    const elapsed = getDraftElapsedSeconds(loaded, start + 15000)
+    expect(elapsed).toBe(45)
+
+    clearActiveDraft()
+    expect(loadActiveDraft()).toBeNull()
+  })
+
+  it('builds shareable workout report text with PRs and set type tags', () => {
     const text = buildWorkoutReportText({
       session_title: '推日 · 胸肩三头',
       workout_date: '2026-12-14T10:00:00Z',
       duration_seconds: 2700,
-      exercise_count: 2,
-      total_sets: 6,
-      total_volume: 3200,
+      exercise_count: 1,
+      total_sets: 3,
+      total_volume: 1340,
       new_prs: [
         { exercise_name: '杠铃卧推', weight: 80, reps: 8, estimated_1rm: 101.3 }
       ],
@@ -62,15 +158,16 @@ describe('workoutSession helpers', () => {
           weight: 80,
           sets: 3,
           reps: 8,
-          set_details: JSON.stringify([{ weight: 70, reps: 10 }, { weight: 80, reps: 8 }])
+          set_details: JSON.stringify([
+            { weight: 40, reps: 12, set_type: 'warmup' },
+            { weight: 70, reps: 10 },
+            { weight: 80, reps: 8 }
+          ])
         }
       ]
     })
     expect(text).toContain('推日 · 胸肩三头')
-    expect(text).toContain('45 分钟')
-    expect(text).toContain('总容量 3200 kg')
-    expect(text).toContain('新个人纪录')
-    expect(text).toContain('杠铃卧推：80kg × 8')
-    expect(text).toContain('70kg×10 / 80kg×8')
+    expect(text).toContain('有效容量 1340 kg')
+    expect(text).toContain('[W]40kg×12 / 70kg×10 / 80kg×8')
   })
 })

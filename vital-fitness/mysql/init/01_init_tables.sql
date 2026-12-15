@@ -214,6 +214,25 @@ CREATE TABLE IF NOT EXISTS water_records (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 自定义训练模板表
+CREATE TABLE IF NOT EXISTS workout_templates (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted_at TIMESTAMP NULL,
+
+    user_id BIGINT UNSIGNED NOT NULL,
+    name VARCHAR(100) NOT NULL,
+    description VARCHAR(255) DEFAULT '',
+    exercises_json TEXT NOT NULL COMMENT '模板动作列表(JSON)',
+    use_count INT DEFAULT 0,
+
+    INDEX idx_wt_user_id (user_id),
+    INDEX idx_wt_deleted_at (deleted_at),
+
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- 插入一些基础动作数据（后端启动时也会幂等补齐完整动作库和常见食物库）
 INSERT INTO exercises (name, category, description) VALUES
 ('杠铃卧推', '胸部', '经典的胸部训练动作，主要锻炼胸大肌'),

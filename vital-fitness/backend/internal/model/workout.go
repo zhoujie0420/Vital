@@ -22,8 +22,9 @@ type Exercise struct {
 
 // SetItem 单组训练明细
 type SetItem struct {
-	Weight float64 `json:"weight"`
-	Reps   int     `json:"reps"`
+	Weight  float64 `json:"weight"`
+	Reps    int     `json:"reps"`
+	SetType string  `json:"set_type,omitempty"` // "", "normal", "warmup", "dropset", "failure"
 }
 
 // Workout 训练记录模型

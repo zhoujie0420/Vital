@@ -1,11 +1,11 @@
 # Vital Fitness 版本规划
 
-## 当前进度（v2.1.0）
+## 当前进度（v2.2.0）
 
 ### ✅ 已完成
 
 **基础设施、安全与 CI/CD**
-- ✅ 数据库设计（9 张表：`users`, `exercises`, `workouts`, `weight_records`, `mood_records`, `diet_records`, `diet_plans`, `foods`, `water_records`）
+- ✅ 数据库设计（10 张表：`users`, `exercises`, `workouts`, `workout_templates`, `weight_records`, `mood_records`, `diet_records`, `diet_plans`, `foods`, `water_records`）
 - ✅ Docker Compose 编排（MySQL 仅绑定 `127.0.0.1` + API + Web），敏感配置统一通过 `.env` / GitHub Secrets 注入（提供 `.env.example`）
 - ✅ GitHub Actions 自动测试、服务器增量构建部署 + GHCR 镜像归档
 - ✅ 宿主机 Nginx + Let's Encrypt HTTPS 自动续期（`https://api.bodysynclab.fun/`）
@@ -23,10 +23,12 @@
 - ✅ 设置页支持「绑定 Web 登录账号」（`POST /api/v1/users/bind-account`），彻底打通小程序与 Web 端数据
 - ✅ 用户资料查看 / 更新接口（白名单字段过滤，含 `target_weight`）
 
-**实时训练会话与动作库（v2.1.0）**
+**实时训练会话与训记风升级（v2.1.0 - v2.2.0）**
 - ✅ Exercise 动作库查询 / 搜索 / 自定义创建（6 大分类：胸/背/腿/肩/手臂/核心）
 - ✅ 实时训练会话模式（`POST /api/v1/workouts/session`）：全程计时器（暂停/继续）、推拉腿快捷分化模板、多动作同页记录、历史上次数据自动带入、勾选完成自动启动组间休息倒计时（-15s/+15s/跳过）
-- ✅ 训练结束自动生成训练战报（总时长、总容量、动作与组数、自动检测打破历史 PR），支持一键复制分享
+- ✅ 训练主页控制台（v2.2.0）：周/月训练打卡日历、进行中训练草稿防丢恢复条、云端自定义训练模板（`GET/POST/PUT/DELETE /api/v1/workout-templates`）与历史日志卡片
+- ✅ 训记风进阶表格（v2.2.0）：「上次」对照列一键复用、组类型标签（正式组/W热身/D递减/F力竭，热身组不计入有效容量）、单手快捷微调、kg/lbs 切换、单动作独立休息计时、动作调序与替换
+- ✅ 训练结束自动生成训练战报（总时长、总容量、动作与组数、自动检测打破历史 PR），支持一键复制与跨端 Canvas 高清战报海报导出（完成弹窗与详情页均可保存）
 - ✅ 支持按日期补录训练、单次训练逐组明细与自重动作（`weight >= 0`）、PR 摘要栏（最高重量/预估 1RM）
 
 **饮食记录、饮水打卡与 AI 识别**
@@ -47,10 +49,9 @@
 
 ---
 
-### 📋 后续可选迭代（v2.2+）
+### 📋 后续可选迭代（v2.3+）
 
-- ⏳ 自定义训练分化模板云端保存与历史训练日历热力图
 - ⏳ 单动作重量 / 预估 1RM 长期进步折线图与肌群周容量分布
+- ⏳ 首页 30 天连续打卡（Streak）与活跃日历点阵
 - ⏳ 身体围度追踪（腰围/臂围/体脂率）与体重目标趋势线
-- ⏳ 首页 30 天连续打卡（Streak）与训练战报分享长图生成（Canvas）
 - ⏳ 心情模块决定重新启用或彻底清理，Swagger 文档同步更新

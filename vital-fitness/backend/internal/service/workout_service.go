@@ -20,6 +20,20 @@ func NewWorkoutService() *WorkoutService {
 	return &WorkoutService{workoutDAO: dao.NewWorkoutDAO()}
 }
 
+// NormalizeSetType 规范化组类型（normal / warmup / dropset / failure）
+func NormalizeSetType(st string) string {
+	switch strings.ToLower(strings.TrimSpace(st)) {
+	case "warmup":
+		return "warmup"
+	case "dropset":
+		return "dropset"
+	case "failure":
+		return "failure"
+	default:
+		return ""
+	}
+}
+
 // SummarizeSets 校验并从逐组明细中汇总最大重量、组数和对应次数
 func SummarizeSets(sets []model.SetItem) (maxWeight float64, totalSets int, bestReps int, encoded string, err error) {
 	valid := make([]model.SetItem, 0, len(sets))
@@ -27,6 +41,7 @@ func SummarizeSets(sets []model.SetItem) (maxWeight float64, totalSets int, best
 		if s.Weight < 0 || s.Reps <= 0 {
 			continue
 		}
+		s.SetType = NormalizeSetType(s.SetType)
 		valid = append(valid, s)
 	}
 	if len(valid) == 0 {
@@ -109,10 +124,13 @@ func ComputeExerciseHistory(exerciseID uint, workouts []model.Workout) *model.Ex
 	return resp
 }
 
-// ComputeSetsVolume 计算逐组总容量 (Σ weight × reps) 与总次数
+// ComputeSetsVolume 计算逐组有效总容量 (Σ weight × reps，自动排除热身组 warmup) 与总次数
 func ComputeSetsVolume(sets []model.SetItem) (volume float64, totalReps int) {
 	for _, s := range sets {
 		if s.Reps <= 0 || s.Weight < 0 {
+			continue
+		}
+		if NormalizeSetType(s.SetType) == "warmup" {
 			continue
 		}
 		totalReps += s.Reps
@@ -121,10 +139,10 @@ func ComputeSetsVolume(sets []model.SetItem) (volume float64, totalReps int) {
 	return math.Round(volume*10) / 10, totalReps
 }
 
-// DetectNewPR 判断本次某动作的组数据是否打破了历史最高重量或预估 1RM（自重动作则比较单组最多次数）
+// DetectNewPR 判断本次某动作的正式组数据是否打破了历史最高重量或预估 1RM（自重动作比较单组最多次数，自动跳过热身组）
 func DetectNewPR(prev *model.ExerciseHistoryResponse, sets []model.SetItem) (isPR bool, bestWeight float64, bestReps int, best1RM float64) {
 	for _, s := range sets {
-		if s.Reps <= 0 || s.Weight < 0 {
+		if s.Reps <= 0 || s.Weight < 0 || NormalizeSetType(s.SetType) == "warmup" {
 			continue
 		}
 		if s.Weight > bestWeight || (s.Weight == bestWeight && s.Reps > bestReps) {
@@ -150,6 +168,9 @@ func DetectNewPR(prev *model.ExerciseHistoryResponse, sets []model.SetItem) (isP
 	// 自重动作：按单组最多次数判定 PR
 	maxRepsThis := 0
 	for _, s := range sets {
+		if NormalizeSetType(s.SetType) == "warmup" {
+			continue
+		}
 		if s.Reps > maxRepsThis {
 			maxRepsThis = s.Reps
 		}
