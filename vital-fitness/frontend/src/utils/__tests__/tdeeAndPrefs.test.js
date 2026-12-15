@@ -1,0 +1,72 @@
+import { describe, it, expect, beforeEach } from 'vitest'
+import { loadWorkoutPrefs, saveWorkoutPrefs, WORKOUT_PREFS_KEY } from '../workoutPrefs'
+import { calculateTDEE, buildPRHallOfFame } from '../tdeeCalc'
+
+describe('workoutPrefs', () => {
+  beforeEach(() => {
+    uni.removeStorageSync(WORKOUT_PREFS_KEY)
+  })
+
+  it('returns sensible defaults and sanitizes updates', () => {
+    const def = loadWorkoutPrefs()
+    expect(def).toEqual({
+      unit: 'kg',
+      defaultRestSeconds: 90,
+      autoStartRest: true,
+      restVibrate: true
+    })
+
+    const saved = saveWorkoutPrefs({ unit: 'lbs', defaultRestSeconds: 120, autoStartRest: false })
+    expect(saved.unit).toBe('lbs')
+    expect(saved.defaultRestSeconds).toBe(120)
+    expect(saved.autoStartRest).toBe(false)
+    expect(saved.restVibrate).toBe(true)
+
+    const clamped = saveWorkoutPrefs({ unit: 'invalid', defaultRestSeconds: 999 })
+    expect(clamped.unit).toBe('kg')
+    expect(clamped.defaultRestSeconds).toBe(300)
+  })
+})
+
+describe('tdeeCalc & PR Hall of Fame', () => {
+  it('computes realistic BMR, TDEE, and macros for male cut vs bulk', () => {
+    const cut = calculateTDEE({
+      gender: 1,
+      weightKg: 75,
+      heightCm: 178,
+      age: 28,
+      activityMultiplier: 1.55,
+      goalMode: 'cut'
+    })
+    const bulk = calculateTDEE({
+      gender: 1,
+      weightKg: 75,
+      heightCm: 178,
+      age: 28,
+      activityMultiplier: 1.55,
+      goalMode: 'bulk'
+    })
+    expect(cut.bmr).toBeGreaterThan(1650)
+    expect(cut.tdee).toBeGreaterThan(2500)
+    expect(cut.targetCalories).toBeLessThan(cut.tdee)
+    expect(bulk.targetCalories).toBeGreaterThan(bulk.tdee)
+    expect(cut.proteinPct + cut.carbsPct + cut.fatPct).toBe(100)
+    expect(cut.proteinG).toBeGreaterThanOrEqual(140)
+  })
+
+  it('builds Big 3 total, bodyweight ratios, and top 6 PR list', () => {
+    const trained = [
+      { exercise_id: 1, name: '平板杠铃卧推', category: '胸', sessions: 12, max_weight: 90, estimated_1rm: 105 },
+      { exercise_id: 2, name: '杠铃深蹲', category: '腿', sessions: 10, max_weight: 120, estimated_1rm: 140 },
+      { exercise_id: 3, name: '传统硬拉', category: '背', sessions: 8, max_weight: 150, estimated_1rm: 170 },
+      { exercise_id: 4, name: '杠铃推举', category: '肩', sessions: 6, max_weight: 55, estimated_1rm: 64 }
+    ]
+    const hall = buildPRHallOfFame(trained, 75)
+    expect(hall.totalTrackedPRs).toBe(4)
+    expect(hall.bigThree.count).toBe(3)
+    expect(hall.bigThree.total1RM).toBe(415)
+    expect(hall.bigThree.bwRatio).toBeCloseTo(5.53, 1)
+    expect(hall.topPRs[0].name).toBe('传统硬拉')
+    expect(hall.topPRs[0].bw_ratio).toBeCloseTo(2.27, 1)
+  })
+})

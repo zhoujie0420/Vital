@@ -235,6 +235,7 @@ func (s *UserService) ExportUserData(userID uint) (map[string]interface{}, error
 	var dietPlans []model.DietPlan
 	var water []model.WaterRecord
 	var customFoods []model.Food
+	var customExercises []model.Exercise
 	var mealCombos []model.MealCombo
 
 	db.Preload("Exercise").Where("user_id = ?", userID).Order("workout_date DESC").Find(&workouts)
@@ -244,6 +245,7 @@ func (s *UserService) ExportUserData(userID uint) (map[string]interface{}, error
 	db.Where("user_id = ?", userID).Order("id DESC").Find(&dietPlans)
 	db.Where("user_id = ?", userID).Order("record_date DESC").Find(&water)
 	db.Where("user_id = ? AND is_custom = ?", userID, true).Order("id DESC").Find(&customFoods)
+	db.Where("user_id = ? AND is_custom = ?", userID, true).Order("id DESC").Find(&customExercises)
 	db.Where("user_id = ?", userID).Order("id DESC").Find(&mealCombos)
 
 	return map[string]interface{}{
@@ -258,6 +260,7 @@ func (s *UserService) ExportUserData(userID uint) (map[string]interface{}, error
 		"meal_combos":       mealCombos,
 		"water_records":     water,
 		"custom_foods":      customFoods,
+		"custom_exercises":  customExercises,
 	}, nil
 }
 
@@ -287,6 +290,9 @@ func (s *UserService) DeleteAccount(userID uint) error {
 			return err
 		}
 		if err := tx.Where("user_id = ? AND is_custom = ?", userID, true).Delete(&model.Food{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("user_id = ? AND is_custom = ?", userID, true).Delete(&model.Exercise{}).Error; err != nil {
 			return err
 		}
 		// 解除 open_id / username 唯一占用后再软删除账号，允许用户日后重新注册

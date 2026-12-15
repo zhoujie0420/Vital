@@ -162,6 +162,8 @@
 						...userStore.userInfo,
 						nickname: this.form.nickname,
 						gender: this.form.gender,
+						height: parseFloat(this.form.height) || 0,
+						weight: parseFloat(this.form.weight) || 0,
 						target_weight: parseFloat(this.form.target_weight) || 0,
 						weekly_workout_goal: weeklyGoal,
 						daily_water_goal: waterGoal

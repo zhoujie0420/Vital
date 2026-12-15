@@ -6,9 +6,22 @@
  * type 取值：feature(新增) / improvement(优化) / fix(修复) / security(安全)
  */
 
-export const CURRENT_VERSION = '2.8.0'
+export const CURRENT_VERSION = '2.9.0'
 
 export const CHANGELOG = [
+  {
+    version: '2.9.0',
+    date: '2026-12-15',
+    title: '铁馆弱网容灾、PR 荣誉墙、训练偏好与 TDEE 工具箱',
+    changes: [
+      { type: 'security', text: '动作库支持多租户隔离（系统预置公共动作 + 用户私有自定义动作）与删除自定义动作（DELETE /api/v1/exercises/:id），彻底隔离用户私有数据' },
+      { type: 'feature', text: '新增铁馆断网离线同步队列：完成训练遭遇弱网/断网时自动安全暂存本地，联网后在首页或训练页自动静默上传或一键补传' },
+      { type: 'feature', text: '统计页新增「个人最佳 PR 荣誉墙 & 三大项推估 1RM 总和」（含相对体重倍率 ×BW），点击任意 PR 卡直达该动作进步曲线' },
+      { type: 'feature', text: '「我的」页面升级：新增个人训练概览数据条与「健身工具箱」，内置「TDEE 热量与营养计算器」（一键应用为云端饮食方案）和「杠铃片配重 & 1RM 速查」' },
+      { type: 'feature', text: '设置页新增「训练偏好」持久化配置：默认重量单位（kg/lbs）、默认组间休息时长（60–180s）、完成自动启动休息与震动提醒开关' },
+      { type: 'improvement', text: '饮食记录页新增今日剩余热量额度与三大营养素进度条，并修复个人资料保存身高体重后本地状态未即时同步的问题' }
+    ]
+  },
   {
     version: '2.8.0',
     date: '2026-12-15',

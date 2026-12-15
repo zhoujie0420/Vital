@@ -6,6 +6,59 @@
 			<view class="nav-placeholder"></view>
 		</view>
 
+		<!-- 训练偏好设置 -->
+		<text class="section-label">训练偏好（实时生效）</text>
+		<view class="menu-card prefs-card">
+			<view class="pref-row">
+				<view>
+					<text class="menu-text">默认重量单位</text>
+					<text class="menu-sub">新建训练与杠铃片工具默认使用</text>
+				</view>
+				<view class="unit-seg">
+					<text class="us-item" :class="{ active: prefs.unit === 'kg' }" @tap="updatePref({ unit: 'kg' })">kg</text>
+					<text class="us-item" :class="{ active: prefs.unit === 'lbs' }" @tap="updatePref({ unit: 'lbs' })">lbs</text>
+				</view>
+			</view>
+			<view class="pref-row col">
+				<view class="pref-head-row">
+					<text class="menu-text">默认组间休息时长</text>
+					<text class="menu-value tabular-nums">{{ prefs.defaultRestSeconds }} 秒</text>
+				</view>
+				<view class="rest-chips">
+					<text
+						v-for="sec in restPresetOptions"
+						:key="sec"
+						class="rest-chip tabular-nums"
+						:class="{ active: prefs.defaultRestSeconds === sec }"
+						@tap="updatePref({ defaultRestSeconds: sec })"
+					>{{ sec }}s</text>
+				</view>
+			</view>
+			<view class="pref-row">
+				<view>
+					<text class="menu-text">完成单组自动开启休息计时</text>
+					<text class="menu-sub">勾选 ✓ 后自动弹出底部休息倒计时</text>
+				</view>
+				<switch
+					:checked="prefs.autoStartRest"
+					color="#007AFF"
+					@change="(e) => updatePref({ autoStartRest: !!e.detail.value })"
+				/>
+			</view>
+			<view class="pref-row last">
+				<view>
+					<text class="menu-text">休息结束震动提醒</text>
+					<text class="menu-sub">倒计时归零时手机震动提示开下一组</text>
+				</view>
+				<switch
+					:checked="prefs.restVibrate"
+					color="#007AFF"
+					@change="(e) => updatePref({ restVibrate: !!e.detail.value })"
+				/>
+			</view>
+		</view>
+
+		<text class="section-label">账号与数据</text>
 		<view class="menu-card">
 			<view v-if="isLoggedIn" class="menu-row" @tap="openBindModal">
 				<view class="menu-left">
@@ -148,9 +201,17 @@
 	import { useUserStore } from '../../store'
 	import { useDietPlanStore } from '../../store/dietPlan'
 	import { CURRENT_VERSION } from '../../utils/changelog'
+	import { loadWorkoutPrefs, saveWorkoutPrefs, REST_PRESET_OPTIONS } from '../../utils/workoutPrefs'
 	import AppleIcon from '../../components/AppleIcon.vue'
 
 	const currentVersion = CURRENT_VERSION
+	const restPresetOptions = REST_PRESET_OPTIONS
+	const prefs = reactive(loadWorkoutPrefs())
+	const updatePref = (patch) => {
+		const next = saveWorkoutPrefs(patch)
+		Object.assign(prefs, next)
+		uni.showToast({ title: '训练偏好已保存', icon: 'none' })
+	}
 	const userStore = useUserStore()
 	const dietPlanStore = useDietPlanStore()
 	const isLoggedIn = computed(() => userStore.isLoggedIn)
@@ -566,6 +627,90 @@
 	}
 	&.danger {
 		background: $color-red;
+		color: #ffffff;
+	}
+}
+
+.section-label {
+	display: block;
+	font-size: $font-footnote;
+	font-weight: 600;
+	color: $color-label-tertiary;
+	margin: 0 0 12rpx 8rpx;
+}
+
+.prefs-card {
+	margin-bottom: $spacing-lg;
+}
+
+.pref-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16rpx;
+	padding: $spacing-md $spacing-xl;
+	position: relative;
+
+	&::after {
+		content: '';
+		position: absolute;
+		bottom: 0;
+		left: $spacing-xl;
+		right: $spacing-xl;
+		height: 0.5rpx;
+		background: $color-separator;
+	}
+	&.last::after { display: none; }
+	&.col {
+		flex-direction: column;
+		align-items: stretch;
+		gap: 14rpx;
+	}
+}
+
+.pref-head-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.unit-seg {
+	display: inline-flex;
+	background: $color-fill;
+	border-radius: 14rpx;
+	padding: 4rpx;
+	gap: 4rpx;
+	flex-shrink: 0;
+}
+
+.us-item {
+	padding: 8rpx 22rpx;
+	border-radius: 10rpx;
+	font-size: 24rpx;
+	font-weight: 600;
+	color: $color-label-secondary;
+	&.active {
+		background: $color-bg-elevated;
+		color: $color-label;
+		box-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.08);
+	}
+}
+
+.rest-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10rpx;
+}
+
+.rest-chip {
+	padding: 10rpx 22rpx;
+	border-radius: 999rpx;
+	background: $color-fill;
+	color: $color-label-secondary;
+	font-size: 24rpx;
+	font-weight: 600;
+	&.active {
+		background: var(--accent-fill);
 		color: #ffffff;
 	}
 }

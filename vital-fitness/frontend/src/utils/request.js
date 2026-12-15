@@ -50,7 +50,9 @@ const request = (options) => {
               }
             })
           }
-          reject(new Error('登录已过期'))
+          const authErr = new Error('登录已过期')
+          authErr.statusCode = 401
+          reject(authErr)
           return
         }
 
@@ -61,14 +63,19 @@ const request = (options) => {
           if (!options.silent) {
             uni.showToast({ title: msg, icon: 'none' })
           }
-          reject(new Error(msg))
+          const httpErr = new Error(msg)
+          httpErr.statusCode = res.statusCode
+          reject(httpErr)
         }
       },
       fail: (err) => {
         if (!options.silent) {
           uni.showToast({ title: '网络异常，请稍后重试', icon: 'none' })
         }
-        reject(err)
+        const netErr = err instanceof Error ? err : new Error((err && err.errMsg) || '网络异常')
+        netErr.isNetworkError = true
+        netErr.raw = err
+        reject(netErr)
       }
     })
   })

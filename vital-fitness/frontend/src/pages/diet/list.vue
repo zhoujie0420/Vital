@@ -22,7 +22,7 @@
 			</view>
 		</view>
 
-		<!-- 今日概览 — 有方案时显示饼图 -->
+		<!-- 今日概览 — 有方案时显示饼图 + 剩余额度 + 三大营养素进度条 -->
 		<view class="today-card" v-if="hasPlan">
 			<view class="pie-area">
 				<view class="pie-chart" :style="pieStyle">
@@ -31,22 +31,40 @@
 						<text class="pie-unit">kcal</text>
 					</view>
 				</view>
+				<text class="pie-sub" :class="{ over: remainingCal < 0 }">
+					{{ remainingCal >= 0 ? `还剩 ${remainingCal}` : `超出 ${Math.abs(remainingCal)}` }} kcal
+				</text>
 			</view>
 			<view class="legend-area">
-				<view class="legend-row">
-					<view class="legend-dot lg-teal"></view>
-					<text class="legend-name">蛋白质</text>
-					<text class="legend-val">{{ todayProtein }}<text class="legend-target"> / {{ targetProtein }}g</text></text>
+				<view class="legend-block">
+					<view class="legend-row">
+						<view class="legend-dot lg-teal"></view>
+						<text class="legend-name">蛋白质</text>
+						<text class="legend-val">{{ todayProtein }}<text class="legend-target"> / {{ targetProtein }}g</text></text>
+					</view>
+					<view class="legend-track">
+						<view class="legend-fill lg-teal" :style="{ width: macroPct(todayProtein, targetProtein) }"></view>
+					</view>
 				</view>
-				<view class="legend-row">
-					<view class="legend-dot lg-orange"></view>
-					<text class="legend-name">碳水</text>
-					<text class="legend-val">{{ todayCarbs }}<text class="legend-target"> / {{ targetCarbs }}g</text></text>
+				<view class="legend-block">
+					<view class="legend-row">
+						<view class="legend-dot lg-orange"></view>
+						<text class="legend-name">碳水</text>
+						<text class="legend-val">{{ todayCarbs }}<text class="legend-target"> / {{ targetCarbs }}g</text></text>
+					</view>
+					<view class="legend-track">
+						<view class="legend-fill lg-orange" :style="{ width: macroPct(todayCarbs, targetCarbs) }"></view>
+					</view>
 				</view>
-				<view class="legend-row">
-					<view class="legend-dot lg-yellow"></view>
-					<text class="legend-name">脂肪</text>
-					<text class="legend-val">{{ todayFat }}<text class="legend-target"> / {{ targetFat }}g</text></text>
+				<view class="legend-block">
+					<view class="legend-row">
+						<view class="legend-dot lg-yellow"></view>
+						<text class="legend-name">脂肪</text>
+						<text class="legend-val">{{ todayFat }}<text class="legend-target"> / {{ targetFat }}g</text></text>
+					</view>
+					<view class="legend-track">
+						<view class="legend-fill lg-yellow" :style="{ width: macroPct(todayFat, targetFat) }"></view>
+					</view>
 				</view>
 			</view>
 		</view>
@@ -226,6 +244,7 @@
 				return null
 			},
 			targetCal() { return this.planTargets?.calories || 2000 },
+			remainingCal() { return Math.round(this.targetCal - (parseFloat(this.todayCal) || 0)) },
 			targetProtein() { return this.planTargets?.protein || 120 },
 			targetCarbs() { return this.planTargets?.carbs || 250 },
 			targetFat() { return this.planTargets?.fat || 65 },
@@ -445,10 +464,30 @@
 		display: block;
 		font-size: $font-caption2;
 		color: $color-primary;
-		font-weight: 500;
+		font-weight: 600;
 		margin-top: $spacing-sm;
 		font-variant-numeric: tabular-nums;
+		&.over { color: $color-red; }
 	}
+}
+
+.legend-block {
+	display: flex;
+	flex-direction: column;
+	gap: 8rpx;
+}
+
+.legend-track {
+	height: 8rpx;
+	background: $color-fill;
+	border-radius: 999rpx;
+	overflow: hidden;
+}
+
+.legend-fill {
+	height: 100%;
+	border-radius: 999rpx;
+	transition: width 0.35s ease;
 }
 
 .pie-chart {

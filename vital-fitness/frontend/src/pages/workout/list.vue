@@ -19,6 +19,20 @@
 			</view>
 		</view>
 
+		<!-- 离线待同步训练队列提示条 -->
+		<view v-if="pendingOfflineSessions.length > 0" class="offline-banner">
+			<view class="offline-left">
+				<view class="offline-dot"></view>
+				<view>
+					<text class="offline-title">待同步离线训练（{{ pendingOfflineSessions.length }} 场）</text>
+					<text class="offline-sub">{{ pendingOfflineSessions[0].title }} · {{ pendingOfflineSessions[0].exerciseCount }}动作/{{ pendingOfflineSessions[0].totalSets }}组</text>
+				</view>
+			</view>
+			<view class="offline-btn" :class="{ loading: syncingOffline }" @tap="handleManualSyncOffline">
+				<text>{{ syncingOffline ? '同步中...' : '立即同步' }}</text>
+			</view>
+		</view>
+
 		<!-- 训记风训练打卡日历 -->
 		<view class="calendar-card">
 			<view class="cal-header">
@@ -334,9 +348,10 @@
 </template>
 
 <script>
-	import { getWorkouts, getWorkoutTemplates, updateWorkoutTemplate, deleteWorkoutTemplate } from '../../api/workout'
+	import { getWorkouts, createWorkoutSession, getWorkoutTemplates, updateWorkoutTemplate, deleteWorkoutTemplate } from '../../api/workout'
 	import { getProfile, updateProfile } from '../../api/user'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
+	import { getPendingWorkoutSessions, syncPendingWorkoutSessions } from '../../utils/offlineSync'
 	import {
 		WORKOUT_ROUTINES,
 		SCHEDULE_WEEKDAYS,
@@ -386,11 +401,15 @@
 				scheduleWeekdays: SCHEDULE_WEEKDAYS,
 				workoutSchedule: {},
 				showScheduleModal: false,
-				activeScheduleDay: null
+				activeScheduleDay: null,
+				// 离线待同步队列
+				pendingOfflineSessions: [],
+				syncingOffline: false
 			}
 		},
 		onShow() {
 			this.syncActiveDraft()
+			this.refreshOfflineQueue(true)
 			this.refresh()
 		},
 		onHide() {
@@ -521,6 +540,34 @@
 					const res = await getProfile()
 					this.workoutSchedule = parseWorkoutSchedule(res?.data?.workout_schedule)
 				} catch (e) {}
+			},
+			async refreshOfflineQueue(autoTry = false) {
+				this.pendingOfflineSessions = getPendingWorkoutSessions()
+				if (autoTry && this.pendingOfflineSessions.length > 0 && checkLoggedIn() && !this.syncingOffline) {
+					await this.runOfflineSync(false)
+				}
+			},
+			async handleManualSyncOffline() {
+				if (!checkLoggedIn()) { requireLogin(); return }
+				await this.runOfflineSync(true)
+			},
+			async runOfflineSync(showFeedback = true) {
+				if (this.syncingOffline) return
+				this.syncingOffline = true
+				try {
+					const result = await syncPendingWorkoutSessions((payload) =>
+						createWorkoutSession(payload, { silent: true })
+					)
+					this.pendingOfflineSessions = getPendingWorkoutSessions()
+					if (result.synced > 0) {
+						uni.showToast({ title: `已自动同步 ${result.synced} 场离线训练`, icon: 'success' })
+						this.refresh()
+					} else if (showFeedback && result.remaining > 0) {
+						uni.showToast({ title: '当前网络仍未恢复，请稍后重试', icon: 'none' })
+					}
+				} finally {
+					this.syncingOffline = false
+				}
 			},
 			syncActiveDraft() {
 				this.stopDraftTicker()
@@ -1533,6 +1580,65 @@
 		font-size: 22rpx;
 		color: $color-label-tertiary;
 		margin-top: 4rpx;
+	}
+}
+
+.offline-banner {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16rpx;
+	background: var(--orange-tint);
+	border: 1rpx solid rgba(255, 149, 0, 0.3);
+	border-radius: $radius-lg;
+	padding: 20rpx 22rpx;
+	margin-bottom: $spacing-md;
+}
+
+.offline-left {
+	display: flex;
+	align-items: center;
+	gap: 14rpx;
+	min-width: 0;
+	flex: 1;
+}
+
+.offline-dot {
+	width: 16rpx;
+	height: 16rpx;
+	border-radius: 50%;
+	background: #FF9500;
+	flex-shrink: 0;
+}
+
+.offline-title {
+	display: block;
+	font-size: $font-subhead;
+	font-weight: 700;
+	color: $color-label;
+}
+
+.offline-sub {
+	display: block;
+	font-size: 22rpx;
+	color: $color-label-secondary;
+	margin-top: 2rpx;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.offline-btn {
+	flex-shrink: 0;
+	padding: 12rpx 22rpx;
+	border-radius: 999rpx;
+	background: #FF9500;
+	@include press-effect;
+	&.loading { opacity: 0.65; }
+	text {
+		font-size: 24rpx;
+		font-weight: 700;
+		color: #ffffff;
 	}
 }
 </style>

@@ -42,9 +42,12 @@ CREATE TABLE IF NOT EXISTS exercises (
     description TEXT,
     video_url VARCHAR(255),
     image_url VARCHAR(255),
+    user_id BIGINT UNSIGNED DEFAULT 0 COMMENT '0 表示系统预置动作，>0 为用户自定义动作',
+    is_custom TINYINT(1) DEFAULT 0,
 
     INDEX idx_name (name),
     INDEX idx_category (category),
+    INDEX idx_user_id (user_id),
     INDEX idx_deleted_at (deleted_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

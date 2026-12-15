@@ -61,17 +61,22 @@ func (d *WorkoutDAO) FindAllByExercise(userID uint, exerciseID uint) ([]model.Wo
 	return workouts, err
 }
 
-// Exercise 相关
-func (d *WorkoutDAO) FindAllExercises(category string) ([]model.Exercise, error) {
+// Exercise 相关（仅返回系统公共动作与当前用户的自定义动作）
+func (d *WorkoutDAO) FindAllExercises(userID uint, category string) ([]model.Exercise, error) {
 	var exercises []model.Exercise
-	query := d.db.Model(&model.Exercise{})
+	query := d.db.Model(&model.Exercise{}).Where("user_id = 0 OR user_id = ?", userID)
 	if category != "" && category != "全部" {
 		query = query.Where("category = ?", category)
 	}
-	err := query.Order("category, name").Find(&exercises).Error
+	err := query.Order("is_custom DESC, category, name").Find(&exercises).Error
 	return exercises, err
 }
 
 func (d *WorkoutDAO) CreateExercise(exercise *model.Exercise) error {
 	return d.db.Create(exercise).Error
+}
+
+func (d *WorkoutDAO) DeleteCustomExercise(id uint, userID uint) (int64, error) {
+	res := d.db.Where("id = ? AND user_id = ? AND is_custom = ?", id, userID, true).Delete(&model.Exercise{})
+	return res.RowsAffected, res.Error
 }

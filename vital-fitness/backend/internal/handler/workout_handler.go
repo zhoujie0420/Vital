@@ -115,8 +115,9 @@ func (h *WorkoutHandler) DeleteWorkout(c *gin.Context) {
 }
 
 func (h *WorkoutHandler) GetExercises(c *gin.Context) {
+	userID := c.GetUint("user_id")
 	category := c.Query("category")
-	exercises, err := h.workoutService.GetExercises(category)
+	exercises, err := h.workoutService.GetExercises(userID, category)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "查询失败"})
 		return
@@ -125,14 +126,29 @@ func (h *WorkoutHandler) GetExercises(c *gin.Context) {
 }
 
 func (h *WorkoutHandler) CreateExercise(c *gin.Context) {
+	userID := c.GetUint("user_id")
 	var exercise model.Exercise
 	if err := c.ShouldBindJSON(&exercise); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "参数错误"})
 		return
 	}
-	if err := h.workoutService.CreateExercise(&exercise); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "创建失败"})
+	if err := h.workoutService.CreateExercise(userID, &exercise); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "创建成功", "data": exercise})
+}
+
+func (h *WorkoutHandler) DeleteExercise(c *gin.Context) {
+	userID := c.GetUint("user_id")
+	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil || id == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "无效的动作 ID"})
+		return
+	}
+	if err := h.workoutService.DeleteExercise(uint(id), userID); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "删除成功"})
 }

@@ -3,7 +3,7 @@
   "info": {
     "title": "Vital Fitness API",
     "description": "Vital Fitness 身体状态与健身训练全栈系统 REST API（支持微信小程序与 Web 端）",
-    "version": "2.8.0",
+    "version": "2.9.0",
     "contact": {
       "name": "Vital Fitness Support",
       "url": "https://api.bodysynclab.fun/"
@@ -379,9 +379,18 @@
       },
       "post": {
         "tags": ["Exercises"],
-        "summary": "创建自定义动作",
+        "summary": "创建当前用户私有自定义动作",
         "security": [{ "BearerAuth": [] }],
         "responses": { "200": { "description": "创建成功" } }
+      }
+    },
+    "/exercises/{id}": {
+      "delete": {
+        "tags": ["Exercises"],
+        "summary": "删除当前用户的自定义动作（不可删除系统预置动作）",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "type": "integer", "required": true }],
+        "responses": { "200": { "description": "删除成功" } }
       }
     },
     "/weights/": {

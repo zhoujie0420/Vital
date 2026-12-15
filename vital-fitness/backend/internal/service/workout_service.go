@@ -432,10 +432,34 @@ func (s *WorkoutService) DeleteWorkout(id uint, userID uint) error {
 	return s.workoutDAO.Delete(id, userID)
 }
 
-func (s *WorkoutService) GetExercises(category string) ([]model.Exercise, error) {
-	return s.workoutDAO.FindAllExercises(category)
+func (s *WorkoutService) GetExercises(userID uint, category string) ([]model.Exercise, error) {
+	return s.workoutDAO.FindAllExercises(userID, category)
 }
 
-func (s *WorkoutService) CreateExercise(req *model.Exercise) error {
+func (s *WorkoutService) CreateExercise(userID uint, req *model.Exercise) error {
+	req.Name = strings.TrimSpace(req.Name)
+	req.Category = strings.TrimSpace(req.Category)
+	if req.Name == "" {
+		return errors.New("动作名称不能为空")
+	}
+	if len([]rune(req.Name)) > 60 {
+		return errors.New("动作名称不能超过 60 个字符")
+	}
+	if req.Category == "" {
+		req.Category = "其他"
+	}
+	req.UserID = userID
+	req.IsCustom = true
 	return s.workoutDAO.CreateExercise(req)
+}
+
+func (s *WorkoutService) DeleteExercise(id uint, userID uint) error {
+	affected, err := s.workoutDAO.DeleteCustomExercise(id, userID)
+	if err != nil {
+		return errors.New("删除动作失败")
+	}
+	if affected == 0 {
+		return errors.New("动作不存在或无权删除系统预置动作")
+	}
+	return nil
 }

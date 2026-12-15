@@ -365,14 +365,20 @@
 						@tap="onPickerExerciseTap(ex)"
 					>
 						<view class="pi-main">
-							<text class="pi-name">{{ ex.name }}</text>
+							<view class="pi-name-row">
+								<text class="pi-name">{{ ex.name }}</text>
+								<text v-if="ex.is_custom" class="pi-custom-tag">自定义</text>
+							</view>
 							<text class="pi-cat">{{ ex.category }}{{ ex.description ? ' · ' + ex.description.slice(0, 18) : '' }}</text>
 						</view>
-						<view v-if="replaceTargetIdx >= 0">
-							<text class="pi-add">选择</text>
-						</view>
-						<view v-else class="pi-check" :class="{ checked: isPickerSelected(ex.id) }">
-							<text class="tabular-nums">{{ getPickerSelectedOrder(ex.id) || '+' }}</text>
+						<view class="pi-right-actions">
+							<text v-if="ex.is_custom" class="pi-del-btn" @tap.stop="confirmDeleteCustomExercise(ex)">删除</text>
+							<view v-if="replaceTargetIdx >= 0">
+								<text class="pi-add">选择</text>
+							</view>
+							<view v-else class="pi-check" :class="{ checked: isPickerSelected(ex.id) }">
+								<text class="tabular-nums">{{ getPickerSelectedOrder(ex.id) || '+' }}</text>
+							</view>
 						</view>
 					</view>
 
@@ -524,12 +530,15 @@
 	import {
 		getExercises,
 		createExercise,
+		deleteExercise,
 		getExerciseHistory,
 		createWorkoutSession,
 		getWorkoutTemplates,
 		createWorkoutTemplate,
 		updateWorkoutTemplate
 	} from '../../api/workout'
+	import { loadWorkoutPrefs, saveWorkoutPrefs } from '../../utils/workoutPrefs'
+	import { isRetryableSyncError, enqueueOfflineWorkoutSession } from '../../utils/offlineSync'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
 	import {
 		WORKOUT_ROUTINES,
@@ -572,6 +581,7 @@
 		components: { AppleIcon, WorkoutPosterModal, WorkoutKeypad, PlateCalculatorModal, ExerciseHistoryDrawer },
 		data() {
 			const today = getTodayStr()
+			const prefs = loadWorkoutPrefs()
 			let savedRpe = false
 			try { savedRpe = uni.getStorageSync(RPE_PREF_KEY) === '1' } catch (e) {}
 			return {
@@ -579,7 +589,10 @@
 				workoutDate: today,
 				sessionTitle: '自由训练',
 				notes: '',
-				unit: 'kg',
+				unit: prefs.unit,
+				defaultRestSeconds: prefs.defaultRestSeconds,
+				autoStartRest: prefs.autoStartRest,
+				restVibrate: prefs.restVibrate,
 				showRpe: savedRpe,
 				routines: WORKOUT_ROUTINES.filter(r => r.id !== 'free'),
 				allExercises: [],
@@ -896,6 +909,7 @@
 					})
 				})
 				this.unit = newUnit
+				saveWorkoutPrefs({ unit: newUnit })
 				this.persistDraft()
 				uni.showToast({ title: `已切换为 ${newUnit}`, icon: 'none' })
 			},
@@ -986,17 +1000,18 @@
 				for (const name of routine.exerciseNames || []) {
 					const found = this.allExercises.find(e => e.name === name)
 					if (found) {
-						await this.appendExerciseItem(found, 3, 90)
+						await this.appendExerciseItem(found, 3, this.defaultRestSeconds)
 					}
 				}
 				this.persistDraft()
 			},
-			async appendExerciseItem(exercise, defaultSets = 3, restTime = 90) {
+			async appendExerciseItem(exercise, defaultSets = 3, restTime) {
+				const effectiveRest = restTime || this.defaultRestSeconds || 90
 				const uid = `ex_${exercise.id}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
 				const item = {
 					uid,
 					exercise,
-					restTime,
+					restTime: effectiveRest,
 					supersetGroup: '',
 					notes: '',
 					showNoteInput: false,
@@ -1073,7 +1088,7 @@
 				for (const id of ids) {
 					const ex = map.get(id)
 					if (ex) {
-						await this.appendExerciseItem(ex, 3, 90)
+						await this.appendExerciseItem(ex, 3, this.defaultRestSeconds)
 					}
 				}
 				recordRecentExerciseIds(ids)
@@ -1091,8 +1106,25 @@
 					this.persistDraft()
 					return
 				}
-				await this.appendExerciseItem(ex, 3, 90)
+				await this.appendExerciseItem(ex, 3, this.defaultRestSeconds)
 				recordRecentExerciseIds([ex.id])
+			},
+			confirmDeleteCustomExercise(ex) {
+				if (!ex || !ex.is_custom) return
+				uni.showModal({
+					title: '删除自定义动作',
+					content: `确认删除「${ex.name}」吗？（不影响已保存的历史训练记录）`,
+					confirmColor: '#FF3B30',
+					success: async (res) => {
+						if (!res.confirm) return
+						try {
+							await deleteExercise(ex.id)
+							this.allExercises = this.allExercises.filter(item => item.id !== ex.id)
+							this.pickerSelectedIds = this.pickerSelectedIds.filter(id => id !== ex.id)
+							uni.showToast({ title: '已删除动作', icon: 'success' })
+						} catch (e) {}
+					}
+				})
 			},
 			async createAndSelectExercise() {
 				const name = (this.customExName || '').trim()
@@ -1329,7 +1361,9 @@
 						}
 					}
 
-					this.startRestTimer(item.restTime || 90, item.exercise.name)
+					if (this.autoStartRest) {
+						this.startRestTimer(item.restTime || this.defaultRestSeconds || 90, item.exercise.name)
+					}
 					// 若本动作还有下一组，自动收起或切到下一组
 					if (sIdx + 1 < item.sets.length) {
 						this.closeKeypad()
@@ -1348,16 +1382,18 @@
 						this.restLeft--
 					} else {
 						this.stopRestTimer()
-						try {
-							if (typeof uni.vibrateLong === 'function') {
-								uni.vibrateLong({})
-							} else if (typeof uni.vibrateShort === 'function') {
-								uni.vibrateShort({})
-							}
-							if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-								navigator.vibrate([220, 100, 220])
-							}
-						} catch (e) {}
+						if (this.restVibrate) {
+							try {
+								if (typeof uni.vibrateLong === 'function') {
+									uni.vibrateLong({})
+								} else if (typeof uni.vibrateShort === 'function') {
+									uni.vibrateShort({})
+								}
+								if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+									navigator.vibrate([220, 100, 220])
+								}
+							} catch (e) {}
+						}
 						uni.showToast({ title: '休息结束，开始下一组！', icon: 'none' })
 					}
 				}, 1000)
@@ -1507,25 +1543,47 @@
 				this.templateSynced = false
 
 				this.saving = true
+				const workoutISO = this.workoutDate === this.todayStr
+					? new Date().toISOString()
+					: new Date(this.workoutDate + 'T12:00:00').toISOString()
+				const sessionPayload = {
+					session_title: (this.sessionTitle || '').trim() || '自由训练',
+					workout_date: workoutISO,
+					duration_seconds: Math.max(1, this.elapsedSeconds),
+					template_id: this.sourceTemplateId || undefined,
+					notes: (this.notes || '').trim(),
+					items: payloadItems
+				}
 				try {
-					const workoutISO = this.workoutDate === this.todayStr
-						? new Date().toISOString()
-						: new Date(this.workoutDate + 'T12:00:00').toISOString()
-					const res = await createWorkoutSession({
-						session_title: (this.sessionTitle || '').trim() || '自由训练',
-						workout_date: workoutISO,
-						duration_seconds: Math.max(1, this.elapsedSeconds),
-						template_id: this.sourceTemplateId || undefined,
-						notes: (this.notes || '').trim(),
-						items: payloadItems
-					})
+					const res = await createWorkoutSession(sessionPayload, { silent: true })
 					recordRecentExerciseIds(payloadItems.map(it => it.exercise_id))
 					clearActiveDraft()
 					this.stopClock()
 					this.stopRestTimer()
 					this.sessionSummary = res?.data || null
 					this.showSummaryModal = true
-				} catch (e) {} finally {
+				} catch (err) {
+					if (isRetryableSyncError(err)) {
+						const queued = enqueueOfflineWorkoutSession(sessionPayload, {
+							title: sessionPayload.session_title
+						})
+						recordRecentExerciseIds(payloadItems.map(it => it.exercise_id))
+						clearActiveDraft()
+						this.stopClock()
+						this.stopRestTimer()
+						uni.showModal({
+							title: '已离线安全暂存',
+							content: `当前网络不稳定，本场训练（${queued?.exerciseCount || payloadItems.length} 个动作 · ${queued?.totalSets || 0} 组）已暂存至本地待同步队列。联网后进入首页或训练页将自动上传，不会丢失任何数据。`,
+							showCancel: false,
+							confirmText: '好的',
+							success: () => {
+								uni.navigateBack()
+							}
+						})
+					} else if (Number(err?.statusCode) !== 401) {
+						uni.showToast({ title: err?.message || '保存失败，请重试', icon: 'none' })
+					}
+				} finally {
 					this.saving = false
 				}
 			},
@@ -2602,6 +2660,38 @@
 	flex: 1;
 	min-width: 0;
 	padding-right: 12rpx;
+}
+
+.pi-name-row {
+	display: flex;
+	align-items: center;
+	gap: 10rpx;
+}
+
+.pi-custom-tag {
+	padding: 2rpx 10rpx;
+	border-radius: 999rpx;
+	background: var(--accent-tint);
+	color: var(--accent-text);
+	font-size: 20rpx;
+	font-weight: 600;
+	flex-shrink: 0;
+}
+
+.pi-right-actions {
+	display: flex;
+	align-items: center;
+	gap: 14rpx;
+	flex-shrink: 0;
+}
+
+.pi-del-btn {
+	font-size: 22rpx;
+	font-weight: 600;
+	color: $color-red;
+	padding: 6rpx 12rpx;
+	border-radius: 999rpx;
+	background: rgba(255, 59, 48, 0.1);
 }
 
 .pi-check {

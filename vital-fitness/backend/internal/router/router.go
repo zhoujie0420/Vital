@@ -109,6 +109,7 @@ func SetupRouter(mode string, wxCfg config.WeChat, dsCfg config.DashScope) *gin.
 			{
 				exercises.GET("/", workoutHandler.GetExercises)
 				exercises.POST("/", workoutHandler.CreateExercise)
+				exercises.DELETE("/:id", workoutHandler.DeleteExercise)
 			}
 
 			// 体重与身体围度记录接口

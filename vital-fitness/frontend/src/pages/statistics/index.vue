@@ -137,6 +137,65 @@
 			</view>
 		</view>
 
+		<!-- 1.5 个人最佳 PR 荣誉墙 & 三大项总和 -->
+		<view class="stat-card" v-if="prHall.totalTrackedPRs > 0">
+			<view class="stat-header">
+				<view class="stat-header-left">
+					<view class="stat-dot dot-gold"></view>
+					<text class="stat-label">个人最佳 PR 荣誉墙</text>
+				</view>
+				<text class="stat-summary tabular-nums">{{ prHall.totalTrackedPRs }} 项纪录</text>
+			</view>
+
+			<!-- 三大项总和条（已记录任一大项时展示） -->
+			<view v-if="prHall.bigThree.count > 0" class="big3-box">
+				<view class="big3-head">
+					<text class="big3-title">三大项预估 1RM 总和</text>
+					<view class="big3-total-wrap">
+						<text class="big3-total tabular-nums">{{ prHall.bigThree.total1RM }} kg</text>
+						<text v-if="prHall.bigThree.bwRatio > 0" class="big3-bw tabular-nums">{{ prHall.bigThree.bwRatio }}× 体重</text>
+					</view>
+				</view>
+				<view class="big3-cols">
+					<view
+						v-for="entry in prHall.bigThree.items"
+						:key="entry.key"
+						class="big3-col"
+						:class="{ empty: !entry.item }"
+						@tap="entry.item && selectExercise(entry.item.exercise_id)"
+					>
+						<text class="big3-col-label">{{ entry.label }}</text>
+						<text class="big3-col-val tabular-nums">{{ entry.item ? entry.item.estimated_1rm + 'kg' : '待记录' }}</text>
+						<text v-if="entry.item && entry.item.bw_ratio > 0" class="big3-col-bw tabular-nums">{{ entry.item.bw_ratio }}×BW</text>
+					</view>
+				</view>
+			</view>
+
+			<!-- Top 6 PR 卡片网格（点击直接切换下方进步曲线） -->
+			<view class="pr-wall-grid">
+				<view
+					v-for="pr in prHall.topPRs"
+					:key="'pr-' + pr.exercise_id"
+					class="pr-wall-item"
+					:class="{ active: selectedExerciseId === pr.exercise_id }"
+					@tap="selectExercise(pr.exercise_id)"
+				>
+					<view class="pr-wall-top">
+						<view class="pr-wall-dot" :style="{ backgroundColor: muscleColor(pr.category) }"></view>
+						<text class="pr-wall-name">{{ pr.name }}</text>
+					</view>
+					<view class="pr-wall-mid">
+						<text class="pr-wall-1rm tabular-nums">{{ pr.estimated_1rm }}</text>
+						<text class="pr-wall-unit">kg 1RM</text>
+					</view>
+					<view class="pr-wall-foot">
+						<text class="pr-wall-sub tabular-nums">最重 {{ pr.max_weight }}kg</text>
+						<text v-if="pr.bw_ratio > 0" class="pr-wall-bw tabular-nums">{{ pr.bw_ratio }}×BW</text>
+					</view>
+				</view>
+			</view>
+		</view>
+
 		<!-- 2. 单动作重量 / 预估 1RM 长期进步曲线 -->
 		<view class="stat-card">
 			<view class="stat-header">
@@ -385,6 +444,7 @@
 	import { isLoggedIn as checkLoggedIn } from '../../utils/authGuard'
 	import { BODY_MEASUREMENT_FIELDS, formatShortDate, formatVolume, getMuscleColor } from '../../utils/statsChart'
 	import { formatDurationLabel } from '../../utils/workoutSession'
+	import { buildPRHallOfFame } from '../../utils/tdeeCalc'
 	import AppleIcon from '../../components/AppleIcon.vue'
 	import TrendLineChart from '../../components/TrendLineChart.vue'
 	import WeeklyReportModal from '../../components/WeeklyReportModal.vue'
@@ -430,6 +490,10 @@
 				} catch (e) {
 					return ''
 				}
+			},
+			prHall() {
+				const bw = Number(this.latestWeightVal || this.weeklyReport?.latest_weight || useUserStore().userInfo?.weight || 0)
+				return buildPRHallOfFame(this.trainedExercises, bw)
 			},
 			weeklyRangeText() {
 				const r = this.weeklyReport
@@ -1328,5 +1392,163 @@
 			font-weight: 500;
 		}
 	}
+}
+
+.dot-gold { background: #FF9500; }
+
+.big3-box {
+	background: var(--fill-1);
+	border-radius: 18rpx;
+	padding: 20rpx;
+	margin-bottom: 18rpx;
+}
+
+.big3-head {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 12rpx;
+	margin-bottom: 14rpx;
+}
+
+.big3-title {
+	font-size: 24rpx;
+	font-weight: 600;
+	color: $color-label-secondary;
+}
+
+.big3-total-wrap {
+	display: flex;
+	align-items: baseline;
+	gap: 10rpx;
+}
+
+.big3-total {
+	font-size: 36rpx;
+	font-weight: 700;
+	color: $color-label;
+}
+
+.big3-bw {
+	padding: 3rpx 12rpx;
+	border-radius: 999rpx;
+	background: var(--accent-tint);
+	color: var(--accent-text);
+	font-size: 20rpx;
+	font-weight: 700;
+}
+
+.big3-cols {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 10rpx;
+}
+
+.big3-col {
+	background: $color-bg-elevated;
+	border-radius: 14rpx;
+	padding: 12rpx 10rpx;
+	text-align: center;
+	@include press-effect;
+	&.empty { opacity: 0.55; }
+}
+
+.big3-col-label {
+	display: block;
+	font-size: 21rpx;
+	color: $color-label-tertiary;
+}
+
+.big3-col-val {
+	display: block;
+	font-size: 26rpx;
+	font-weight: 700;
+	color: $color-label;
+	margin-top: 4rpx;
+}
+
+.big3-col-bw {
+	display: block;
+	font-size: 19rpx;
+	font-weight: 600;
+	color: var(--accent-text);
+	margin-top: 2rpx;
+}
+
+.pr-wall-grid {
+	display: grid;
+	grid-template-columns: repeat(2, 1fr);
+	gap: 12rpx;
+}
+
+.pr-wall-item {
+	background: var(--fill-1);
+	border: 1.5rpx solid transparent;
+	border-radius: 16rpx;
+	padding: 16rpx 18rpx;
+	@include press-effect;
+	&.active {
+		border-color: var(--accent-fill);
+		background: var(--accent-tint);
+	}
+}
+
+.pr-wall-top {
+	display: flex;
+	align-items: center;
+	gap: 8rpx;
+}
+
+.pr-wall-dot {
+	width: 12rpx;
+	height: 12rpx;
+	border-radius: 50%;
+	flex-shrink: 0;
+}
+
+.pr-wall-name {
+	font-size: 24rpx;
+	font-weight: 600;
+	color: $color-label;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.pr-wall-mid {
+	display: flex;
+	align-items: baseline;
+	gap: 6rpx;
+	margin-top: 8rpx;
+}
+
+.pr-wall-1rm {
+	font-size: 34rpx;
+	font-weight: 700;
+	color: $color-label;
+}
+
+.pr-wall-unit {
+	font-size: 20rpx;
+	color: $color-label-tertiary;
+}
+
+.pr-wall-foot {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8rpx;
+	margin-top: 6rpx;
+}
+
+.pr-wall-sub {
+	font-size: 21rpx;
+	color: $color-label-tertiary;
+}
+
+.pr-wall-bw {
+	font-size: 20rpx;
+	font-weight: 700;
+	color: var(--accent-text);
 }
 </style>

@@ -14,10 +14,12 @@ type Exercise struct {
 	DeletedAt gorm.DeletedAt `gorm:"index" json:"deleted_at,omitempty"`
 
 	Name        string `gorm:"size:100;not null;index" json:"name"`
-	Category    string `gorm:"size:50;index" json:"category"` // 动作分类: 胸、背、腿、肩、手臂、核心等
+	Category    string `gorm:"size:50;index" json:"category"` // 动作分类: 胸、背、腿、肩、手臂、核心、有氧等
 	Description string `gorm:"type:text" json:"description,omitempty"`
 	VideoURL    string `gorm:"size:255" json:"video_url,omitempty"`
 	ImageURL    string `gorm:"size:255" json:"image_url,omitempty"`
+	UserID      uint   `gorm:"default:0;index" json:"user_id,omitempty"` // 0 表示系统预置公共动作
+	IsCustom    bool   `gorm:"default:false" json:"is_custom"`
 }
 
 // SetItem 单组训练明细

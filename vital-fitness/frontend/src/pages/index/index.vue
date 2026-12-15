@@ -33,6 +33,20 @@
 			@tap-weight="goTo('/pages/weight/add')"
 		/>
 
+		<!-- 离线待同步训练提示条 -->
+		<view class="section" v-if="pendingOfflineCount > 0">
+			<view class="offline-sync-bar" @tap="syncOfflineWorkouts">
+				<view class="osb-left">
+					<view class="osb-dot"></view>
+					<view>
+						<text class="osb-title">有 {{ pendingOfflineCount }} 场离线训练待上传</text>
+						<text class="osb-sub">点击立即同步至云端并更新圆环</text>
+					</view>
+				</view>
+				<text class="osb-cta">{{ syncingOffline ? '同步中...' : '同步' }}</text>
+			</view>
+		</view>
+
 		<!-- 今日训练计划推荐卡（基于每周训练排程） -->
 		<view class="section" v-if="todaySchedule">
 			<view class="today-plan-card" :class="{ rest: todaySchedule.type === 'rest' }" @tap="startTodaySchedule">
@@ -214,11 +228,13 @@
 	import { useUserStore } from '../../store'
 	import { useDietPlanStore } from '../../store/dietPlan'
 	import { getDashboard } from '../../api/stats'
+	import { createWorkoutSession } from '../../api/workout'
 	import { getDietRecords } from '../../api/diet'
 	import { getDailyWater, addWaterRecord, deleteWaterRecord } from '../../api/water'
 	import { getProfile } from '../../api/user'
 	import { getTodayTargets } from '../../utils/dietPlanCalc'
 	import { getTodaySchedulePlan } from '../../utils/workoutSession'
+	import { getPendingWorkoutSessions, syncPendingWorkoutSessions } from '../../utils/offlineSync'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
 	import AppleIcon from '../../components/AppleIcon.vue'
 	import ActivityRings from '../../components/ActivityRings.vue'
@@ -241,6 +257,8 @@
 	const waterRecords = ref([])
 	const profileIncomplete = ref(false)
 	const onboardingDismissed = ref(false)
+	const pendingOfflineCount = ref(0)
+	const syncingOffline = ref(false)
 	const isLoggedIn = computed(() => !!userStore.token)
 	const showOnboarding = computed(() => isLoggedIn.value && profileIncomplete.value && !onboardingDismissed.value)
 	const todaySchedule = computed(() => getTodaySchedulePlan(dashboard.value?.workout_schedule))
@@ -396,8 +414,29 @@
 		await Promise.all([loadDashboard(), loadTodayDiet(), dietPlanStore.syncFromServer()])
 	}
 
+	const syncOfflineWorkouts = async (silentIfFailed = false) => {
+		pendingOfflineCount.value = getPendingWorkoutSessions().length
+		if (pendingOfflineCount.value === 0 || !checkLoggedIn() || syncingOffline.value) return
+		syncingOffline.value = true
+		try {
+			const res = await syncPendingWorkoutSessions((payload) =>
+				createWorkoutSession(payload, { silent: true })
+			)
+			pendingOfflineCount.value = getPendingWorkoutSessions().length
+			if (res.synced > 0) {
+				uni.showToast({ title: `已同步 ${res.synced} 场离线训练`, icon: 'success' })
+				loadDashboard()
+			} else if (!silentIfFailed && res.remaining > 0) {
+				uni.showToast({ title: '网络暂未恢复，稍后将自动重试', icon: 'none' })
+			}
+		} finally {
+			syncingOffline.value = false
+		}
+	}
+
 	onShow(() => {
 		loadDashboard()
+		syncOfflineWorkouts(true)
 		dietPlanStore.init()
 		dietPlanStore.syncFromServer()
 		loadTodayDiet()
@@ -828,6 +867,51 @@
 				margin-top: 2rpx;
 			}
 		}
+	}
+}
+
+.offline-sync-bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 14rpx;
+	background: var(--orange-tint);
+	border: 1rpx solid rgba(255, 149, 0, 0.28);
+	border-radius: $radius-lg;
+	padding: 18rpx 22rpx;
+	@include press-effect;
+	.osb-left {
+		display: flex;
+		align-items: center;
+		gap: 14rpx;
+	}
+	.osb-dot {
+		width: 14rpx;
+		height: 14rpx;
+		border-radius: 50%;
+		background: #FF9500;
+		flex-shrink: 0;
+	}
+	.osb-title {
+		display: block;
+		font-size: $font-subhead;
+		font-weight: 700;
+		color: var(--label);
+	}
+	.osb-sub {
+		display: block;
+		font-size: 22rpx;
+		color: var(--label-2);
+		margin-top: 2rpx;
+	}
+	.osb-cta {
+		padding: 10rpx 22rpx;
+		border-radius: 999rpx;
+		background: #FF9500;
+		color: #ffffff;
+		font-size: 24rpx;
+		font-weight: 700;
+		flex-shrink: 0;
 	}
 }
 </style>
