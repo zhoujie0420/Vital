@@ -89,3 +89,13 @@ type WeeklyReportResponse struct {
 	LatestWeight         float64 `json:"latest_weight,omitempty"` // 本周最新体重(kg)
 	WeightChange         float64 `json:"weight_change"`           // 体重较上周变化(kg)
 }
+
+// WeeklyCoachResponse AI / 智能每周健身复盘教练点评
+type WeeklyCoachResponse struct {
+	WeekStart    string   `json:"week_start"`
+	WeekEnd      string   `json:"week_end"`
+	Source       string   `json:"source"` // "ai" | "smart"
+	Summary      string   `json:"summary"`
+	Highlights   []string `json:"highlights"`
+	NextWeekTips []string `json:"next_week_tips"`
+}

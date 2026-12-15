@@ -564,3 +564,42 @@ export function computeMuscleRecovery(workouts, now = new Date()) {
     }
   })
 }
+
+export const SCHEDULE_WEEKDAYS = [
+  { key: '1', short: '一', label: '周一' },
+  { key: '2', short: '二', label: '周二' },
+  { key: '3', short: '三', label: '周三' },
+  { key: '4', short: '四', label: '周四' },
+  { key: '5', short: '五', label: '周五' },
+  { key: '6', short: '六', label: '周六' },
+  { key: '7', short: '日', label: '周日' }
+]
+
+/**
+ * 解析服务端保存的每周训练排程 JSON（"1".."7" -> { type: 'builtin'|'custom'|'rest', id, title }）
+ */
+export function parseWorkoutSchedule(raw) {
+  if (!raw) return {}
+  if (typeof raw === 'object' && !Array.isArray(raw)) return raw
+  try {
+    const parsed = JSON.parse(String(raw))
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+/**
+ * 获取指定日期（默认今天）的排程计划项，无排程返回 null
+ */
+export function getTodaySchedulePlan(scheduleOrRaw, refDate = new Date()) {
+  const map = parseWorkoutSchedule(scheduleOrRaw)
+  const day = refDate.getDay() // 0=Sun..6=Sat
+  const key = day === 0 ? '7' : String(day)
+  const item = map[key]
+  if (!item || !item.type) return null
+  return {
+    dayKey: key,
+    ...item
+  }
+}

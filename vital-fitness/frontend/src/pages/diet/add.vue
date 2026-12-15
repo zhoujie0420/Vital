@@ -294,7 +294,7 @@
 </template>
 
 <script>
-	import { getFoods, createFood, deleteCustomFood, createDietRecord, getDietRecords, recognizeFood } from '../../api/diet'
+	import { getFoods, createFood, deleteCustomFood, createDietRecord, getDietRecords, getMealCombos, createMealCombo, deleteMealCombo, recognizeFood } from '../../api/diet'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
 	import { convertToSelectedFood } from '../../utils/foodRecognitionCalc'
 	import AppleIcon from '../../components/AppleIcon.vue'
@@ -369,7 +369,8 @@
 		methods: {
 			goBack() { uni.navigateBack() },
 			onDateChange(e) { this.recordDate = e.detail.value },
-			loadMealCombos() {
+			async loadMealCombos() {
+				// 先读本地缓存确保秒开，登录态同步云端套餐实现小程序与 Web 双端一致
 				try {
 					const raw = uni.getStorageSync(MEAL_COMBOS_KEY)
 					const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw
@@ -377,6 +378,19 @@
 				} catch (e) {
 					this.mealCombos = []
 				}
+				if (!checkLoggedIn()) return
+				try {
+					const res = await getMealCombos()
+					const remote = (res?.data || []).map(c => ({
+						id: c.id,
+						isCloud: true,
+						name: c.name,
+						totalCal: Math.round(Number(c.total_calories || 0)),
+						items: c.items || []
+					}))
+					this.mealCombos = remote
+					this.persistMealCombos()
+				} catch (e) {}
 			},
 			persistMealCombos() {
 				try {
@@ -387,14 +401,40 @@
 				if (this.selectedFoods.length === 0) return
 				const mealName = (this.meals.find(m => m.type === this.mealType)?.name || '常用') + '套餐'
 				const defaultName = `${mealName} (${this.selectedFoods[0].name}等)`
-				const saveIt = (name) => {
-					const clean = (name || defaultName).trim()
+				const saveIt = async (name) => {
+					const clean = (name || defaultName).trim().slice(0, 24)
 					if (!clean) return
+					const items = this.selectedFoods.map(f => ({
+						name: f.name,
+						grams: Number(f.grams || 100),
+						calories: Number(f.calories || 0),
+						protein: Number(f.protein || 0),
+						carbs: Number(f.carbs || 0),
+						fat: Number(f.fat || 0)
+					}))
+					if (checkLoggedIn()) {
+						try {
+							const res = await createMealCombo({ name: clean, items })
+							const c = res?.data
+							if (c) {
+								this.mealCombos = [{
+									id: c.id,
+									isCloud: true,
+									name: c.name,
+									totalCal: Math.round(Number(c.total_calories || 0)),
+									items: c.items || items
+								}, ...this.mealCombos.slice(0, 19)]
+								this.persistMealCombos()
+								uni.showToast({ title: '已存至云端套餐', icon: 'success' })
+								return
+							}
+						} catch (e) {}
+					}
 					const combo = {
 						id: 'cb_' + Date.now(),
-						name: clean.slice(0, 24),
-						totalCal: Math.round(this.selectedFoods.reduce((s, f) => s + Number(f.calories || 0), 0)),
-						items: this.selectedFoods.map(f => ({ ...f }))
+						name: clean,
+						totalCal: Math.round(items.reduce((s, f) => s + Number(f.calories || 0), 0)),
+						items
 					}
 					this.mealCombos = [combo, ...this.mealCombos.slice(0, 11)]
 					this.persistMealCombos()
@@ -415,7 +455,12 @@
 				this.selectedFoods.push(...cb.items.map(f => ({ ...f })))
 				uni.showToast({ title: `已加入「${cb.name}」`, icon: 'success' })
 			},
-			deleteMealCombo(idx) {
+			async deleteMealCombo(idx) {
+				const target = this.mealCombos[idx]
+				if (!target) return
+				if (target.isCloud && Number(target.id) > 0 && checkLoggedIn()) {
+					try { await deleteMealCombo(target.id) } catch (e) {}
+				}
 				this.mealCombos.splice(idx, 1)
 				this.persistMealCombos()
 			},

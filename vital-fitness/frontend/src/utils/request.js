@@ -9,6 +9,8 @@ let BASE_URL = 'https://api.bodysynclab.fun/api/v1'
 BASE_URL = '/api/v1'
 // #endif
 
+let isShowing401Modal = false
+
 const request = (options) => {
   return new Promise((resolve, reject) => {
     const token = uni.getStorageSync('token')
@@ -31,7 +33,8 @@ const request = (options) => {
             uni.removeStorageSync('token')
             uni.removeStorageSync('userInfo')
           }
-          if (!options.silent) {
+          if (!options.silent && !isShowing401Modal) {
+            isShowing401Modal = true
             uni.showModal({
               title: '登录提示',
               content: '登录已过期，是否重新登录？',
@@ -41,6 +44,9 @@ const request = (options) => {
                 if (modalRes.confirm) {
                   uni.navigateTo({ url: '/pages/auth/login' })
                 }
+              },
+              complete: () => {
+                setTimeout(() => { isShowing401Modal = false }, 400)
               }
             })
           }

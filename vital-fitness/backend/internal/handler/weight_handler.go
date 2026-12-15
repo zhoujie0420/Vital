@@ -49,6 +49,28 @@ func (h *WeightHandler) GetList(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 200, "data": records, "total": total})
 }
 
+func (h *WeightHandler) Update(c *gin.Context) {
+	userID := c.GetUint("user_id")
+	id, _ := strconv.ParseUint(c.Param("id"), 10, 32)
+	var req model.UpdateWeightRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "参数错误: " + err.Error()})
+		return
+	}
+	r, err := h.weightService.Update(uint(id), userID, &req)
+	if err != nil {
+		status := http.StatusBadRequest
+		code := 400
+		if err.Error() == "更新体重记录失败" {
+			status = http.StatusInternalServerError
+			code = 500
+		}
+		c.JSON(status, gin.H{"code": code, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "更新成功", "data": r})
+}
+
 func (h *WeightHandler) Delete(c *gin.Context) {
 	userID := c.GetUint("user_id")
 	id, _ := strconv.ParseUint(c.Param("id"), 10, 32)

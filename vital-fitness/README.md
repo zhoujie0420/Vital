@@ -204,7 +204,15 @@ docker-compose up -d
 |------|------|------|
 | POST | /api/v1/weights/ | 创建体重记录 |
 | GET | /api/v1/weights/ | 获取体重列表 |
+| PUT | /api/v1/weights/:id | 更新体重与身体围度记录 |
 | DELETE | /api/v1/weights/:id | 删除体重记录 |
+
+### 云端饮食常用套餐
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | /api/v1/meal-combos/ | 获取当前用户的云端常用套餐 |
+| POST | /api/v1/meal-combos/ | 保存常用套餐 |
+| DELETE | /api/v1/meal-combos/:id | 删除常用套餐 |
 
 ### 统计
 | 方法 | 路径 | 说明 |
@@ -213,6 +221,7 @@ docker-compose up -d
 | GET | /api/v1/stats?period=week | 统计图表数据（含肌群容量分布与已练动作，week/month/year） |
 | GET | /api/v1/stats/exercise-progress?exercise_id=1&period=quarter | 单动作重量与预估 1RM 进步曲线（month/quarter/year/all） |
 | GET | /api/v1/stats/weekly-report | 每周健身复盘报告（本周 vs 上周） |
+| POST | /api/v1/stats/weekly-coach | AI / 智能每周健身复盘教练点评 |
 
 ## 设计系统
 

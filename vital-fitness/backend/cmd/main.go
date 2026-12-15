@@ -55,6 +55,7 @@ func main() {
 		&model.Food{},
 		&model.WaterRecord{},
 		&model.WorkoutTemplate{},
+		&model.MealCombo{},
 	)
 
 	// 幂等初始化系统预置动作和食物数据

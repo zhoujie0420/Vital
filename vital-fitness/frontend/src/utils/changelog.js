@@ -6,9 +6,22 @@
  * type 取值：feature(新增) / improvement(优化) / fix(修复) / security(安全)
  */
 
-export const CURRENT_VERSION = '2.7.1'
+export const CURRENT_VERSION = '2.8.0'
 
 export const CHANGELOG = [
+  {
+    version: '2.8.0',
+    date: '2026-12-15',
+    title: '安全稳固与智能闭环：限流保护、体重围度编辑、云端套餐、周训练排程与 AI 周报点评',
+    changes: [
+      { type: 'security', text: '后端新增轻量内存限流中间件：登录/注册/绑定接口按 IP 限流防撞库，AI 识别与 AI 教练点评按用户频控防刷' },
+      { type: 'fix', text: '修复 Token 过期时页面并发请求叠加弹出多个「登录已过期」弹窗的问题' },
+      { type: 'feature', text: '体重与身体围度列表新增完整「编辑」能力（PUT /api/v1/weights/:id），可修改体重、体脂率、各围度与备注并自动重算 BMI' },
+      { type: 'feature', text: '饮食「常用套餐（Meal Combo）」升级为云端同步（meal_combos 表），小程序与 Web 端数据完全一致' },
+      { type: 'feature', text: '训练主页新增「每周训练排程（周一至周日）」分配模板或休息日，首页摘要同步展示「今日排程」一键开练卡片' },
+      { type: 'feature', text: '统计页本周复盘新增「AI / 智能教练点评」（POST /api/v1/stats/weekly-coach），结合本周容量、饮食与体重变化给出下周 3 条可执行建议' }
+    ]
+  },
   {
     version: '2.7.1',
     date: '2026-12-15',

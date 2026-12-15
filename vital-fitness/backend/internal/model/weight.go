@@ -15,8 +15,8 @@ type WeightRecord struct {
 
 	UserID     uint      `gorm:"not null;index" json:"user_id"`
 	RecordDate time.Time `gorm:"not null;index" json:"record_date"`
-	Weight     float64   `gorm:"type:decimal(5,2);not null" json:"weight"` // 体重(kg)
-	Height     float64   `gorm:"type:decimal(5,2)" json:"height,omitempty"` // 身高(cm)
+	Weight     float64   `gorm:"type:decimal(5,2);not null" json:"weight"`     // 体重(kg)
+	Height     float64   `gorm:"type:decimal(5,2)" json:"height,omitempty"`    // 身高(cm)
 	BMI        float64   `gorm:"type:decimal(5,2);index" json:"bmi,omitempty"` // BMI值
 
 	// 可选身体围度与体脂率指标（v2.4）
@@ -46,6 +46,20 @@ type CreateWeightRequest struct {
 	Hip        float64   `json:"hip,omitempty" binding:"omitempty,gte=0"`
 	Thigh      float64   `json:"thigh,omitempty" binding:"omitempty,gte=0"`
 	Note       string    `json:"note,omitempty"`
+}
+
+// UpdateWeightRequest 更新体重与身体围度记录请求
+type UpdateWeightRequest struct {
+	RecordDate *time.Time `json:"record_date,omitempty"`
+	Weight     float64    `json:"weight" binding:"required,gt=0"`
+	Height     float64    `json:"height,omitempty" binding:"omitempty,gte=0"`
+	BodyFat    float64    `json:"body_fat,omitempty" binding:"omitempty,gte=0"`
+	Waist      float64    `json:"waist,omitempty" binding:"omitempty,gte=0"`
+	Chest      float64    `json:"chest,omitempty" binding:"omitempty,gte=0"`
+	Arm        float64    `json:"arm,omitempty" binding:"omitempty,gte=0"`
+	Hip        float64    `json:"hip,omitempty" binding:"omitempty,gte=0"`
+	Thigh      float64    `json:"thigh,omitempty" binding:"omitempty,gte=0"`
+	Note       string     `json:"note,omitempty"`
 }
 
 // WeightResponse 体重记录响应

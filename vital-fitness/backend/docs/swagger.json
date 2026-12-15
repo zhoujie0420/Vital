@@ -3,7 +3,7 @@
   "info": {
     "title": "Vital Fitness API",
     "description": "Vital Fitness 身体状态与健身训练全栈系统 REST API（支持微信小程序与 Web 端）",
-    "version": "2.7.1",
+    "version": "2.8.0",
     "contact": {
       "name": "Vital Fitness Support",
       "url": "https://api.bodysynclab.fun/"
@@ -35,6 +35,7 @@
     { "name": "Weights", "description": "体重、BMI、体脂率与身体围度追踪" },
     { "name": "Diets", "description": "每日饮食记录 CRUD" },
     { "name": "DietPlans", "description": "饮食规划方案云端同步与激活管理" },
+    { "name": "MealCombos", "description": "饮食常用套餐云端同步管理" },
     { "name": "Water", "description": "每日饮水打卡" },
     { "name": "Foods", "description": "食物库查询、创建与 AI 拍照识别" }
   ],
@@ -163,7 +164,8 @@
                 "weight": { "type": "number" },
                 "target_weight": { "type": "number" },
                 "weekly_workout_goal": { "type": "integer" },
-                "daily_water_goal": { "type": "integer" }
+                "daily_water_goal": { "type": "integer" },
+                "workout_schedule": { "type": "string" }
               }
             }
           }
@@ -263,6 +265,14 @@
           { "name": "date", "in": "query", "type": "string", "description": "可选参考日期 YYYY-MM-DD" }
         ],
         "responses": { "200": { "description": "每周健身复盘数据" } }
+      }
+    },
+    "/stats/weekly-coach": {
+      "post": {
+        "tags": ["Stats"],
+        "summary": "生成 AI / 智能每周健身复盘教练点评（含下周行动建议，带限流保护）",
+        "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "description": "每周教练点评与建议" } }
       }
     },
     "/workouts/": {
@@ -416,6 +426,13 @@
       }
     },
     "/weights/{id}": {
+      "put": {
+        "tags": ["Weights"],
+        "summary": "更新体重与身体围度记录（重算 BMI 并在编辑最新记录时同步资料体重）",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "type": "integer", "required": true }],
+        "responses": { "200": { "description": "更新成功" } }
+      },
       "delete": {
         "tags": ["Weights"],
         "summary": "删除体重记录",
@@ -505,6 +522,29 @@
         "security": [{ "BearerAuth": [] }],
         "parameters": [{ "name": "id", "in": "path", "type": "integer", "required": true }],
         "responses": { "200": { "description": "停用成功" } }
+      }
+    },
+    "/meal-combos/": {
+      "get": {
+        "tags": ["MealCombos"],
+        "summary": "获取当前用户的云端饮食常用套餐列表",
+        "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "description": "常用套餐列表" } }
+      },
+      "post": {
+        "tags": ["MealCombos"],
+        "summary": "创建云端饮食常用套餐",
+        "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "description": "套餐保存成功" } }
+      }
+    },
+    "/meal-combos/{id}": {
+      "delete": {
+        "tags": ["MealCombos"],
+        "summary": "删除云端饮食常用套餐",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "type": "integer", "required": true }],
+        "responses": { "200": { "description": "删除成功" } }
       }
     },
     "/water/today": {

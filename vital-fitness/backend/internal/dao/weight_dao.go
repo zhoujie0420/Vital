@@ -28,6 +28,16 @@ func (d *WeightDAO) FindLatest(userID uint) (*model.WeightRecord, error) {
 	return &r, err
 }
 
+func (d *WeightDAO) FindByID(id uint, userID uint) (*model.WeightRecord, error) {
+	var r model.WeightRecord
+	err := d.db.Where("id = ? AND user_id = ?", id, userID).First(&r).Error
+	return &r, err
+}
+
+func (d *WeightDAO) Update(r *model.WeightRecord) error {
+	return d.db.Save(r).Error
+}
+
 func (d *WeightDAO) Delete(id uint, userID uint) error {
 	return d.db.Where("id = ? AND user_id = ?", id, userID).Delete(&model.WeightRecord{}).Error
 }

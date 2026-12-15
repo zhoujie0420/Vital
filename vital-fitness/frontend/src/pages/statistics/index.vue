@@ -11,9 +11,15 @@
 					<text class="wc-title">本周健身复盘</text>
 					<text class="wc-range tabular-nums">{{ weeklyRangeText }}</text>
 				</view>
-				<view class="wc-poster-btn" @tap="showWeeklyPoster = true">
-					<AppleIcon name="share" color="#ffffff" :size="24" />
-					<text>周报海报</text>
+				<view class="wc-top-actions">
+					<view class="wc-coach-btn" :class="{ loading: coachLoading }" @tap="generateCoach">
+						<AppleIcon name="sparkles" color="#0062CE" :size="22" />
+						<text>{{ coachLoading ? '分析中...' : (weeklyCoach ? '刷新点评' : '教练点评') }}</text>
+					</view>
+					<view class="wc-poster-btn" @tap="showWeeklyPoster = true">
+						<AppleIcon name="share" color="#ffffff" :size="22" />
+						<text>周报海报</text>
+					</view>
 				</view>
 			</view>
 
@@ -47,6 +53,24 @@
 					<text class="wc-cell-label">本周体重</text>
 					<text class="wc-cell-val tabular-nums">{{ weeklyReport.latest_weight > 0 ? weeklyReport.latest_weight + ' kg' : '--' }}</text>
 					<text class="wc-cell-sub tabular-nums">{{ weeklyWeightDeltaText }}</text>
+				</view>
+			</view>
+
+			<!-- AI / 智能每周复盘教练点评 -->
+			<view v-if="weeklyCoach" class="coach-box">
+				<view class="coach-head">
+					<view class="coach-badge">
+						<AppleIcon name="sparkles" color="#ffffff" :size="20" />
+						<text>{{ weeklyCoach.source === 'ai' ? 'AI 教练点评' : '智能教练点评' }}</text>
+					</view>
+				</view>
+				<text class="coach-summary">{{ weeklyCoach.summary }}</text>
+				<view v-if="weeklyCoach.highlights && weeklyCoach.highlights.length > 0" class="coach-list">
+					<text v-for="(h, idx) in weeklyCoach.highlights" :key="'hl-' + idx" class="coach-hl">✓ {{ h }}</text>
+				</view>
+				<view v-if="weeklyCoach.next_week_tips && weeklyCoach.next_week_tips.length > 0" class="coach-tips">
+					<text class="coach-tips-title">下周行动建议</text>
+					<text v-for="(tip, idx) in weeklyCoach.next_week_tips" :key="'tip-' + idx" class="coach-tip">{{ idx + 1 }}. {{ tip }}</text>
 				</view>
 			</view>
 		</view>
@@ -356,7 +380,7 @@
 </template>
 
 <script>
-	import { getStats, getExerciseProgress, getWeeklyReport } from '../../api/stats'
+	import { getStats, getExerciseProgress, getWeeklyReport, getWeeklyCoach } from '../../api/stats'
 	import { useUserStore } from '../../store'
 	import { isLoggedIn as checkLoggedIn } from '../../utils/authGuard'
 	import { BODY_MEASUREMENT_FIELDS, formatShortDate, formatVolume, getMuscleColor } from '../../utils/statsChart'
@@ -371,6 +395,8 @@
 			return {
 				stats: {},
 				weeklyReport: null,
+				weeklyCoach: null,
+				coachLoading: false,
 				showWeeklyPoster: false,
 				currentPeriod: 'week',
 				periods: [
@@ -618,6 +644,7 @@
 					this.stats = res.data || {}
 					if (weeklyRes?.data) {
 						this.weeklyReport = weeklyRes.data
+						this.restoreCachedCoach(weeklyRes.data.week_start)
 					}
 					if (this.availableMeasurementFields.length > 0 &&
 						!this.availableMeasurementFields.some(f => f.key === this.selectedMeasurementKey)) {
@@ -645,6 +672,31 @@
 				if (this.progressPeriod === period) return
 				this.progressPeriod = period
 				await this.loadExerciseProgress()
+			},
+			restoreCachedCoach(weekStart) {
+				if (!weekStart) return
+				try {
+					const raw = uni.getStorageSync('vital_weekly_coach_v1')
+					const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw
+					if (parsed && parsed.week_start === weekStart) {
+						this.weeklyCoach = parsed
+					}
+				} catch (e) {}
+			},
+			async generateCoach() {
+				if (this.coachLoading || !checkLoggedIn()) return
+				this.coachLoading = true
+				try {
+					const res = await getWeeklyCoach()
+					if (res?.data) {
+						this.weeklyCoach = res.data
+						try {
+							uni.setStorageSync('vital_weekly_coach_v1', JSON.stringify(res.data))
+						} catch (e) {}
+					}
+				} catch (e) {} finally {
+					this.coachLoading = false
+				}
 			},
 			async loadExerciseProgress() {
 				if (!this.selectedExerciseId || !checkLoggedIn()) return
@@ -722,17 +774,102 @@
 	margin-top: 2rpx;
 }
 
+.wc-top-actions {
+	display: flex;
+	align-items: center;
+	gap: 10rpx;
+}
+
+.wc-coach-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 6rpx;
+	padding: 12rpx 18rpx;
+	border-radius: 999rpx;
+	background: var(--accent-tint);
+	color: var(--accent-text);
+	font-size: 22rpx;
+	font-weight: 600;
+	@include press-effect;
+	&.loading { opacity: 0.6; }
+}
+
 .wc-poster-btn {
 	display: inline-flex;
 	align-items: center;
-	gap: 8rpx;
-	padding: 12rpx 22rpx;
+	gap: 6rpx;
+	padding: 12rpx 18rpx;
 	border-radius: 999rpx;
 	background: var(--accent-fill);
 	color: #ffffff;
-	font-size: $font-caption1;
+	font-size: 22rpx;
 	font-weight: 600;
 	@include press-effect;
+}
+
+.coach-box {
+	margin-top: $spacing-md;
+	padding: $spacing-md;
+	border-radius: 20rpx;
+	background: var(--accent-tint);
+}
+
+.coach-head {
+	margin-bottom: 10rpx;
+}
+
+.coach-badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 6rpx;
+	padding: 4rpx 14rpx;
+	border-radius: 999rpx;
+	background: var(--accent-fill);
+	text { font-size: 20rpx; font-weight: 600; color: #ffffff; }
+}
+
+.coach-summary {
+	display: block;
+	font-size: $font-footnote;
+	font-weight: 600;
+	color: $color-label;
+	line-height: 1.5;
+	margin-bottom: 10rpx;
+}
+
+.coach-list {
+	display: flex;
+	flex-direction: column;
+	gap: 6rpx;
+	margin-bottom: 10rpx;
+}
+
+.coach-hl {
+	font-size: 22rpx;
+	color: $color-green;
+	font-weight: 500;
+	line-height: 1.45;
+}
+
+.coach-tips {
+	padding-top: 10rpx;
+	border-top: 0.5rpx solid $color-separator;
+	display: flex;
+	flex-direction: column;
+	gap: 6rpx;
+}
+
+.coach-tips-title {
+	font-size: 20rpx;
+	font-weight: 700;
+	color: $color-label-secondary;
+	margin-bottom: 2rpx;
+}
+
+.coach-tip {
+	font-size: 22rpx;
+	color: $color-label-secondary;
+	line-height: 1.5;
 }
 
 .wc-goal-row {

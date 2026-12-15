@@ -103,6 +103,30 @@
 			</view>
 		</view>
 
+		<!-- 每周训练排程（点击星期分配模板或休息日） -->
+		<view class="schedule-card">
+			<view class="rec-header">
+				<text class="rec-title">每周训练排程</text>
+				<text class="rec-sub">点击星期安排，首页同步提示今日计划</text>
+			</view>
+			<view class="sched-grid">
+				<view
+					v-for="wd in scheduleWeekdays"
+					:key="wd.key"
+					class="sched-cell"
+					:class="{
+						today: wd.key === todayWeekdayKey,
+						assigned: workoutSchedule[wd.key] && workoutSchedule[wd.key].type !== 'rest',
+						rest: workoutSchedule[wd.key] && workoutSchedule[wd.key].type === 'rest'
+					}"
+					@tap="openSchedulePicker(wd)"
+				>
+					<text class="sched-day">{{ wd.short }}</text>
+					<text class="sched-tag">{{ getScheduleShortLabel(wd.key) }}</text>
+				</view>
+			</view>
+		</view>
+
 		<!-- 一键开始空白训练主按钮 -->
 		<view class="start-hero-btn" @tap="startBlankWorkout">
 			<AppleIcon name="play" color="#ffffff" :size="30" />
@@ -232,6 +256,43 @@
 			</view>
 		</view>
 
+		<!-- 每周训练排程选择弹窗 -->
+		<view v-if="showScheduleModal && activeScheduleDay" class="tpl-modal-mask" @tap="showScheduleModal = false">
+			<view class="tpl-modal-box" @tap.stop>
+				<text class="tpl-modal-title">安排 {{ activeScheduleDay.label }} 训练计划</text>
+				<scroll-view scroll-y class="sched-opt-scroll">
+					<view class="sched-opt-item" @tap="assignSchedulePlan({ type: 'rest', id: 'rest', title: '休息日' })">
+						<text class="so-name">休息日</text>
+						<text class="so-sub">主动恢复与营养补充</text>
+					</view>
+					<view
+						v-for="tpl in customTemplates"
+						:key="'sc-c-' + tpl.id"
+						class="sched-opt-item"
+						@tap="assignSchedulePlan({ type: 'custom', id: tpl.id, title: tpl.name })"
+					>
+						<text class="so-name">{{ tpl.name }}</text>
+						<text class="so-sub">我的云端模板 · {{ (tpl.exercises || []).length }} 个动作</text>
+					</view>
+					<view
+						v-for="r in builtinTemplates"
+						:key="'sc-b-' + r.id"
+						class="sched-opt-item"
+						@tap="assignSchedulePlan({ type: 'builtin', id: r.id, title: r.title })"
+					>
+						<text class="so-name">{{ r.title }}</text>
+						<text class="so-sub">{{ r.subtitle }}</text>
+					</view>
+					<view v-if="workoutSchedule[activeScheduleDay.key]" class="sched-opt-item clear" @tap="assignSchedulePlan(null)">
+						<text class="so-name danger">清除当天排程</text>
+					</view>
+				</scroll-view>
+				<view class="tpl-modal-actions">
+					<view class="tpl-modal-btn cancel" @tap="showScheduleModal = false"><text>取消</text></view>
+				</view>
+			</view>
+		</view>
+
 		<!-- 编辑自定义训练模板弹窗 -->
 		<view v-if="showEditTplModal" class="tpl-modal-mask" @tap="showEditTplModal = false">
 			<view class="tpl-modal-box" @tap.stop>
@@ -274,9 +335,11 @@
 
 <script>
 	import { getWorkouts, getWorkoutTemplates, updateWorkoutTemplate, deleteWorkoutTemplate } from '../../api/workout'
+	import { getProfile, updateProfile } from '../../api/user'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
 	import {
 		WORKOUT_ROUTINES,
+		SCHEDULE_WEEKDAYS,
 		formatClock,
 		formatDurationLabel,
 		summarizeWorkoutDay,
@@ -285,7 +348,8 @@
 		loadActiveDraft,
 		clearActiveDraft,
 		getDraftElapsedSeconds,
-		computeMuscleRecovery
+		computeMuscleRecovery,
+		parseWorkoutSchedule
 	} from '../../utils/workoutSession'
 	import AppleIcon from '../../components/AppleIcon.vue'
 
@@ -317,7 +381,12 @@
 				// 编辑自定义模板
 				showEditTplModal: false,
 				savingEditTpl: false,
-				editTplForm: { id: 0, name: '', description: '', exercises: [] }
+				editTplForm: { id: 0, name: '', description: '', exercises: [] },
+				// 每周训练排程
+				scheduleWeekdays: SCHEDULE_WEEKDAYS,
+				workoutSchedule: {},
+				showScheduleModal: false,
+				activeScheduleDay: null
 			}
 		},
 		onShow() {
@@ -371,6 +440,10 @@
 			muscleRecoveryList() {
 				return computeMuscleRecovery(this.workoutList)
 			},
+			todayWeekdayKey() {
+				const d = new Date().getDay()
+				return d === 0 ? '7' : String(d)
+			},
 			groupedDays() {
 				const map = {}
 				this.workoutList.forEach(w => {
@@ -415,6 +488,39 @@
 				if (idx >= 0) {
 					this.changeTab(idx)
 				}
+			},
+			getScheduleShortLabel(dayKey) {
+				const item = this.workoutSchedule[dayKey]
+				if (!item) return '+'
+				if (item.type === 'rest') return '休'
+				return String(item.title || '练').slice(0, 2)
+			},
+			openSchedulePicker(wd) {
+				if (!checkLoggedIn()) { requireLogin(); return }
+				this.activeScheduleDay = wd
+				this.showScheduleModal = true
+			},
+			async assignSchedulePlan(plan) {
+				if (!this.activeScheduleDay) return
+				const next = { ...this.workoutSchedule }
+				if (!plan) {
+					delete next[this.activeScheduleDay.key]
+				} else {
+					next[this.activeScheduleDay.key] = plan
+				}
+				this.workoutSchedule = next
+				this.showScheduleModal = false
+				try {
+					await updateProfile({ workout_schedule: JSON.stringify(next) })
+					uni.showToast({ title: `${this.activeScheduleDay.label}排程已更新`, icon: 'success' })
+				} catch (e) {}
+			},
+			async loadWorkoutSchedule() {
+				if (!checkLoggedIn()) { this.workoutSchedule = {}; return }
+				try {
+					const res = await getProfile()
+					this.workoutSchedule = parseWorkoutSchedule(res?.data?.workout_schedule)
+				} catch (e) {}
 			},
 			syncActiveDraft() {
 				this.stopDraftTicker()
@@ -477,7 +583,7 @@
 			},
 			async refresh() {
 				this.page = 1
-				await Promise.all([this.load(), this.loadTemplates()])
+				await Promise.all([this.load(), this.loadTemplates(), this.loadWorkoutSchedule()])
 			},
 			async loadTemplates() {
 				if (!checkLoggedIn()) {
@@ -1352,5 +1458,81 @@
 	display: block;
 	font-size: 18rpx;
 	color: $color-label-tertiary;
+}
+
+// --- Weekly Workout Schedule ---
+.schedule-card {
+	@include card;
+	padding: $spacing-md $spacing-lg;
+	margin-bottom: $spacing-md;
+}
+
+.sched-grid {
+	display: grid;
+	grid-template-columns: repeat(7, 1fr);
+	gap: 8rpx;
+}
+
+.sched-cell {
+	background: $color-fill;
+	border-radius: 14rpx;
+	padding: 10rpx 4rpx;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 6rpx;
+	border: 2rpx solid transparent;
+	@include press-effect;
+
+	&.today {
+		border-color: var(--accent-fill);
+	}
+	&.assigned {
+		background: var(--accent-tint);
+		.sched-tag { color: var(--accent-text); font-weight: 700; }
+	}
+	&.rest {
+		background: var(--green-tint);
+		.sched-tag { color: $color-green; font-weight: 700; }
+	}
+}
+
+.sched-day {
+	font-size: 20rpx;
+	color: $color-label-tertiary;
+	font-weight: 500;
+}
+
+.sched-tag {
+	font-size: 22rpx;
+	color: $color-label-quaternary;
+	font-weight: 600;
+}
+
+.sched-opt-scroll {
+	max-height: 52vh;
+	margin: $spacing-md 0;
+}
+
+.sched-opt-item {
+	background: $color-fill;
+	border-radius: 16rpx;
+	padding: 18rpx 20rpx;
+	margin-bottom: 10rpx;
+	@include press-effect;
+
+	.so-name {
+		display: block;
+		font-size: $font-subhead;
+		font-weight: 600;
+		color: $color-label;
+		&.danger { color: $color-red; text-align: center; }
+	}
+	.so-sub {
+		display: block;
+		font-size: 22rpx;
+		color: $color-label-tertiary;
+		margin-top: 4rpx;
+	}
 }
 </style>

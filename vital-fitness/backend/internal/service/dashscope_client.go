@@ -190,6 +190,69 @@ func (c *DashScopeClient) RecognizeFood(ctx context.Context, imageBase64 string,
 	return completionResp.Choices[0].Message.Content, nil
 }
 
+// GenerateText sends a text-only chat completion request to DashScope (e.g. AI weekly coach).
+func (c *DashScopeClient) GenerateText(ctx context.Context, sysPrompt, userPrompt string) (string, error) {
+	if c.apiKey == "" {
+		return "", ErrDashScopeNotConfigured
+	}
+
+	textModel := "qwen-plus"
+	if c.model != "" && c.model != "qwen-vl-plus" && c.model != "qwen-vl-max" {
+		textModel = c.model
+	}
+
+	reqBody := chatCompletionRequest{
+		Model: textModel,
+		Messages: []chatMessage{
+			{Role: "system", Content: sysPrompt},
+			{Role: "user", Content: userPrompt},
+		},
+		Temperature: 0.4,
+		MaxTokens:   600,
+	}
+
+	bodyBytes, err := json.Marshal(reqBody)
+	if err != nil {
+		return "", fmt.Errorf("failed to marshal request: %w", err)
+	}
+
+	url := c.baseURL + "/chat/completions"
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(bodyBytes))
+	if err != nil {
+		return "", fmt.Errorf("failed to create request: %w", err)
+	}
+
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+c.apiKey)
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		if isTimeoutError(err) {
+			return "", ErrDashScopeTimeout
+		}
+		return "", fmt.Errorf("request failed: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return "", ErrDashScopeUnavailable
+	}
+
+	respBody, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return "", fmt.Errorf("failed to read response: %w", err)
+	}
+
+	var completionResp chatCompletionResponse
+	if err := json.Unmarshal(respBody, &completionResp); err != nil {
+		return "", fmt.Errorf("failed to parse response: %w", err)
+	}
+	if len(completionResp.Choices) == 0 {
+		return "", ErrDashScopeUnavailable
+	}
+	return completionResp.Choices[0].Message.Content, nil
+}
+
 // isTimeoutError checks if an error is a timeout error.
 func isTimeoutError(err error) bool {
 	if err == nil {

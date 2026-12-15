@@ -2,6 +2,7 @@ package router
 
 import (
 	"net/http"
+	"time"
 
 	"vital-fitness/backend/internal/config"
 	"vital-fitness/backend/internal/handler"
@@ -40,20 +41,24 @@ func SetupRouter(mode string, wxCfg config.WeChat, dsCfg config.DashScope) *gin.
 	weightHandler := handler.NewWeightHandler()
 	dietHandler := handler.NewDietHandler()
 	dietPlanHandler := handler.NewDietPlanHandler()
+	mealComboHandler := handler.NewMealComboHandler()
 	waterHandler := handler.NewWaterHandler()
-	statsHandler := handler.NewStatsHandler()
+	statsHandler := handler.NewStatsHandler(dsCfg)
 	foodRecognitionHandler := handler.NewFoodRecognitionHandler(dsCfg)
+
+	authLimiter := middleware.RateLimitByIP(20, time.Minute)
+	aiLimiter := middleware.RateLimitByUserOrIP(10, time.Minute)
 
 	// API v1 路由组
 	v1 := r.Group("/api/v1")
 	{
-		// 认证相关接口（无需登录）
+		// 认证相关接口（无需登录，含 IP 限流防撞库）
 		auth := v1.Group("/auth")
 		{
-			auth.POST("/register", authHandler.Register)
-			auth.POST("/login", authHandler.Login)
-			auth.POST("/wx-login", authHandler.WxLogin)
-			auth.POST("/wx-bind-login", authHandler.WxBindLogin)
+			auth.POST("/register", authLimiter, authHandler.Register)
+			auth.POST("/login", authLimiter, authHandler.Login)
+			auth.POST("/wx-login", authLimiter, authHandler.WxLogin)
+			auth.POST("/wx-bind-login", authLimiter, authHandler.WxBindLogin)
 			auth.POST("/logout", authHandler.Logout)
 		}
 
@@ -76,6 +81,7 @@ func SetupRouter(mode string, wxCfg config.WeChat, dsCfg config.DashScope) *gin.
 			authorized.GET("/stats", statsHandler.GetStats)
 			authorized.GET("/stats/exercise-progress", statsHandler.GetExerciseProgress)
 			authorized.GET("/stats/weekly-report", statsHandler.GetWeeklyReport)
+			authorized.POST("/stats/weekly-coach", aiLimiter, statsHandler.GetWeeklyCoach)
 
 			// 健身记录接口
 			workouts := authorized.Group("/workouts")
@@ -110,6 +116,7 @@ func SetupRouter(mode string, wxCfg config.WeChat, dsCfg config.DashScope) *gin.
 			{
 				weights.POST("/", weightHandler.Create)
 				weights.GET("/", weightHandler.GetList)
+				weights.PUT("/:id", weightHandler.Update)
 				weights.DELETE("/:id", weightHandler.Delete)
 			}
 
@@ -133,6 +140,14 @@ func SetupRouter(mode string, wxCfg config.WeChat, dsCfg config.DashScope) *gin.
 				dietPlans.POST("/:id/deactivate", dietPlanHandler.Deactivate)
 			}
 
+			// 云端饮食常用套餐接口
+			mealCombos := authorized.Group("/meal-combos")
+			{
+				mealCombos.GET("/", mealComboHandler.List)
+				mealCombos.POST("/", mealComboHandler.Create)
+				mealCombos.DELETE("/:id", mealComboHandler.Delete)
+			}
+
 			// 饮水打卡接口
 			water := authorized.Group("/water")
 			{
@@ -147,7 +162,7 @@ func SetupRouter(mode string, wxCfg config.WeChat, dsCfg config.DashScope) *gin.
 				foods.GET("/", dietHandler.GetFoods)
 				foods.POST("/", dietHandler.CreateFood)
 				foods.DELETE("/:id", dietHandler.DeleteFood)
-				foods.POST("/recognize", foodRecognitionHandler.RecognizeFood)
+				foods.POST("/recognize", aiLimiter, foodRecognitionHandler.RecognizeFood)
 			}
 		}
 	}

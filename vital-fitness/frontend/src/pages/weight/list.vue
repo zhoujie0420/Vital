@@ -83,6 +83,7 @@
 							<view v-if="i < weightList.length - 1" class="weight-trend">
 								<text :class="getTrend(r, weightList[i+1]).cls">{{ getTrend(r, weightList[i+1]).text }}</text>
 							</view>
+							<text class="weight-edit" @tap.stop="openEditModal(r)">编辑</text>
 							<text class="weight-delete" @tap.stop="confirmDelete(r)">删除</text>
 						</view>
 					</view>
@@ -111,6 +112,34 @@
 			</view>
 		</view>
 
+		<!-- 编辑体重与围度弹窗 -->
+		<view v-if="showEditModal" class="modal-mask" @tap="showEditModal = false">
+			<view class="modal-box edit-modal-box" @tap.stop>
+				<text class="modal-title">编辑记录 · {{ editRecordDateLabel }}</text>
+				<text class="modal-desc">可修改体重、体脂率、各部位围度与备注（留空或填 0 表示未测）</text>
+				<scroll-view scroll-y class="edit-fields-scroll">
+					<view class="edit-weight-row">
+						<text class="ef-label">体重 (kg)</text>
+						<input type="digit" v-model="editForm.weight" class="ef-input main" placeholder="例如 68.5" />
+					</view>
+					<view class="edit-measure-grid">
+						<view v-for="f in measurementFields" :key="f.key" class="ef-tile">
+							<text class="ef-tile-label">{{ f.label }} ({{ f.unit }})</text>
+							<input type="digit" v-model="editForm[f.key]" class="ef-input" :placeholder="f.placeholder" />
+						</view>
+					</view>
+					<view class="edit-note-row">
+						<text class="ef-label">备注</text>
+						<input type="text" v-model="editForm.note" class="ef-input note" maxlength="100" placeholder="如：晨起空腹" />
+					</view>
+				</scroll-view>
+				<view class="modal-actions">
+					<view class="modal-btn cancel" @tap="showEditModal = false"><text>取消</text></view>
+					<view class="modal-btn confirm" @tap="saveEditRecord"><text>{{ savingEdit ? '保存中...' : '保存修改' }}</text></view>
+				</view>
+			</view>
+		</view>
+
 		<!-- 设置目标体重弹窗 -->
 		<view v-if="showGoalModal" class="modal-mask" @tap="showGoalModal = false">
 			<view class="modal-box" @tap.stop>
@@ -136,7 +165,7 @@
 </template>
 
 <script>
-	import { getWeights, deleteWeight } from '../../api/weight'
+	import { getWeights, updateWeight, deleteWeight } from '../../api/weight'
 	import { getProfile, updateProfile } from '../../api/user'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
 	import { BODY_MEASUREMENT_FIELDS, extractLatestMeasurements, formatShortDate } from '../../utils/statsChart'
@@ -155,7 +184,22 @@
 				targetWeight: 0,
 				showGoalModal: false,
 				goalInput: '',
-				savingGoal: false
+				savingGoal: false,
+				measurementFields: BODY_MEASUREMENT_FIELDS,
+				showEditModal: false,
+				savingEdit: false,
+				editingRecordId: 0,
+				editRecordDateLabel: '',
+				editForm: {
+					weight: '',
+					body_fat: '',
+					waist: '',
+					chest: '',
+					arm: '',
+					hip: '',
+					thigh: '',
+					note: ''
+				}
 			}
 		},
 		computed: {
@@ -256,6 +300,46 @@
 					}
 				}
 				return tags
+			},
+			openEditModal(r) {
+				this.editingRecordId = r.id
+				this.editRecordDateLabel = this.formatDate(r.record_date)
+				this.editForm = {
+					weight: r.weight ? String(r.weight) : '',
+					body_fat: r.body_fat ? String(r.body_fat) : '',
+					waist: r.waist ? String(r.waist) : '',
+					chest: r.chest ? String(r.chest) : '',
+					arm: r.arm ? String(r.arm) : '',
+					hip: r.hip ? String(r.hip) : '',
+					thigh: r.thigh ? String(r.thigh) : '',
+					note: r.note || ''
+				}
+				this.showEditModal = true
+			},
+			async saveEditRecord() {
+				const w = parseFloat(this.editForm.weight)
+				if (!w || w < 20 || w > 300) {
+					uni.showToast({ title: '请输入有效的体重 (20-300 kg)', icon: 'none' })
+					return
+				}
+				this.savingEdit = true
+				try {
+					await updateWeight(this.editingRecordId, {
+						weight: w,
+						body_fat: parseFloat(this.editForm.body_fat) || 0,
+						waist: parseFloat(this.editForm.waist) || 0,
+						chest: parseFloat(this.editForm.chest) || 0,
+						arm: parseFloat(this.editForm.arm) || 0,
+						hip: parseFloat(this.editForm.hip) || 0,
+						thigh: parseFloat(this.editForm.thigh) || 0,
+						note: (this.editForm.note || '').trim()
+					})
+					this.showEditModal = false
+					uni.showToast({ title: '已更新记录', icon: 'success' })
+					this.refresh()
+				} catch (e) {} finally {
+					this.savingEdit = false
+				}
 			},
 			confirmDelete(r) {
 				uni.showModal({
@@ -656,5 +740,63 @@
 		background: var(--accent-fill);
 		color: #ffffff;
 	}
+}
+
+.weight-edit {
+	font-size: $font-caption1;
+	color: var(--accent-text);
+	font-weight: 600;
+	padding: 4rpx 8rpx;
+}
+
+.edit-modal-box {
+	max-width: 660rpx;
+}
+
+.edit-fields-scroll {
+	max-height: 54vh;
+	margin: $spacing-md 0;
+}
+
+.edit-weight-row,
+.edit-note-row {
+	margin-bottom: $spacing-sm;
+}
+
+.ef-label {
+	display: block;
+	font-size: 22rpx;
+	color: $color-label-secondary;
+	font-weight: 600;
+	margin-bottom: 6rpx;
+}
+
+.ef-input {
+	width: 100%;
+	height: 74rpx;
+	padding: 0 18rpx;
+	background: $color-fill;
+	border-radius: 14rpx;
+	font-size: $font-subhead;
+	color: $color-label;
+	box-sizing: border-box;
+	&.main {
+		font-size: $font-headline;
+		font-weight: 700;
+	}
+}
+
+.edit-measure-grid {
+	display: grid;
+	grid-template-columns: repeat(2, 1fr);
+	gap: 12rpx;
+	margin-bottom: $spacing-sm;
+}
+
+.ef-tile-label {
+	display: block;
+	font-size: 20rpx;
+	color: $color-label-tertiary;
+	margin-bottom: 6rpx;
 }
 </style>

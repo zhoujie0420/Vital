@@ -118,6 +118,64 @@ func (s *WeightService) GetList(userID uint, page, pageSize int) ([]model.Weight
 	return s.weightDAO.FindByUserID(userID, page, pageSize)
 }
 
+func (s *WeightService) Update(id uint, userID uint, req *model.UpdateWeightRequest) (*model.WeightRecord, error) {
+	existing, err := s.weightDAO.FindByID(id, userID)
+	if err != nil {
+		return nil, errors.New("体重记录不存在")
+	}
+
+	checkReq := &model.CreateWeightRequest{
+		Weight:  req.Weight,
+		Height:  req.Height,
+		BodyFat: req.BodyFat,
+		Waist:   req.Waist,
+		Chest:   req.Chest,
+		Arm:     req.Arm,
+		Hip:     req.Hip,
+		Thigh:   req.Thigh,
+		Note:    req.Note,
+	}
+	if err := SanitizeBodyMeasurements(checkReq); err != nil {
+		return nil, err
+	}
+
+	height := req.Height
+	if height <= 0 {
+		height = existing.Height
+	}
+	if height <= 0 && s.userDAO != nil {
+		if user, err := s.userDAO.FindByID(userID); err == nil && user.Height > 0 {
+			height = user.Height
+		}
+	}
+
+	if req.RecordDate != nil && !req.RecordDate.IsZero() {
+		existing.RecordDate = *req.RecordDate
+	}
+	existing.Weight = round1(req.Weight)
+	existing.Height = round1(height)
+	existing.BMI = ComputeBMI(existing.Weight, height)
+	existing.BodyFat = checkReq.BodyFat
+	existing.Waist = checkReq.Waist
+	existing.Chest = checkReq.Chest
+	existing.Arm = checkReq.Arm
+	existing.Hip = checkReq.Hip
+	existing.Thigh = checkReq.Thigh
+	existing.Note = checkReq.Note
+
+	if err := s.weightDAO.Update(existing); err != nil {
+		return nil, errors.New("更新体重记录失败")
+	}
+
+	// 若修改的是最新一条记录，同步刷新个人资料体重
+	if s.userDAO != nil {
+		if latest, err := s.weightDAO.FindLatest(userID); err == nil && latest.ID == existing.ID {
+			_ = s.userDAO.UpdateFields(userID, map[string]interface{}{"weight": existing.Weight})
+		}
+	}
+	return existing, nil
+}
+
 func (s *WeightService) Delete(id uint, userID uint) error {
 	return s.weightDAO.Delete(id, userID)
 }

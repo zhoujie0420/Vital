@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 
@@ -207,6 +208,7 @@ func (h *AuthHandler) UpdateProfile(c *gin.Context) {
 		"target_weight":       true,
 		"weekly_workout_goal": true,
 		"daily_water_goal":    true,
+		"workout_schedule":    true,
 	}
 	filtered := make(map[string]interface{})
 	for k, v := range updates {
@@ -230,6 +232,21 @@ func (h *AuthHandler) UpdateProfile(c *gin.Context) {
 			}
 			filtered["daily_water_goal"] = v
 		}
+	}
+	if rawSched, ok := filtered["workout_schedule"]; ok {
+		s, ok2 := rawSched.(string)
+		if !ok2 || len(s) > 4096 {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "训练排程格式无效"})
+			return
+		}
+		if s != "" {
+			var probe map[string]interface{}
+			if err := json.Unmarshal([]byte(s), &probe); err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "训练排程必须为合法 JSON"})
+				return
+			}
+		}
+		filtered["workout_schedule"] = s
 	}
 
 	if len(filtered) == 0 {

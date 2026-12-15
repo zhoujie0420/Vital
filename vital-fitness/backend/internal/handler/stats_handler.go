@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"time"
 
+	"vital-fitness/backend/internal/config"
 	"vital-fitness/backend/internal/model"
 	"vital-fitness/backend/internal/service"
 	"vital-fitness/backend/internal/utils"
@@ -12,9 +13,15 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-type StatsHandler struct{}
+type StatsHandler struct {
+	coachService *service.WeeklyCoachService
+}
 
-func NewStatsHandler() *StatsHandler { return &StatsHandler{} }
+func NewStatsHandler(dsCfg config.DashScope) *StatsHandler {
+	return &StatsHandler{
+		coachService: service.NewWeeklyCoachService(dsCfg),
+	}
+}
 
 // GetDashboard 首页仪表盘数据（含 30 天连续打卡 Streak）
 func (h *StatsHandler) GetDashboard(c *gin.Context) {
@@ -45,7 +52,7 @@ func (h *StatsHandler) GetDashboard(c *gin.Context) {
 	weeklyWorkouts, _, _ := service.ComputeSessionStats(weekWorkouts, now)
 
 	var user model.User
-	_ = db.Select("weight, target_weight, weekly_workout_goal, daily_water_goal").Where("id = ?", userID).First(&user).Error
+	_ = db.Select("weight, target_weight, weekly_workout_goal, daily_water_goal, workout_schedule").Where("id = ?", userID).First(&user).Error
 	weeklyGoal := service.EffectiveWeeklyGoal(user.WeeklyWorkoutGoal)
 	waterGoal := service.EffectiveWaterGoal(user.DailyWaterGoal, user.Weight)
 
@@ -71,6 +78,7 @@ func (h *StatsHandler) GetDashboard(c *gin.Context) {
 			"weekly_workouts":     weeklyWorkouts,
 			"weekly_workout_goal": weeklyGoal,
 			"daily_water_goal":    waterGoal,
+			"workout_schedule":    user.WorkoutSchedule,
 			"target_weight":       user.TargetWeight,
 			"latest_weight":       latestWeight,
 			"today_calories":      todayCalories,
@@ -234,9 +242,7 @@ func (h *StatsHandler) GetExerciseProgress(c *gin.Context) {
 	})
 }
 
-// GetWeeklyReport 每周健身复盘报告（本周 vs 上周）
-func (h *StatsHandler) GetWeeklyReport(c *gin.Context) {
-	userID := c.GetUint("user_id")
+func (h *StatsHandler) buildWeeklyReportForUser(userID uint) *model.WeeklyReportResponse {
 	db := utils.GetDB()
 	now := time.Now()
 	monday, _ := service.WeekBounds(now)
@@ -264,9 +270,27 @@ func (h *StatsHandler) GetWeeklyReport(c *gin.Context) {
 	db.Where("user_id = ? AND record_date >= ?", userID, monday.Format("2006-01-02")).
 		Find(&water)
 
-	report := service.ComputeWeeklyReport(now, user.WeeklyWorkoutGoal, workouts, diets, weights, water)
+	r := service.ComputeWeeklyReport(now, user.WeeklyWorkoutGoal, workouts, diets, weights, water)
+	return &r
+}
+
+// GetWeeklyReport 每周健身复盘报告（本周 vs 上周）
+func (h *StatsHandler) GetWeeklyReport(c *gin.Context) {
+	userID := c.GetUint("user_id")
+	report := h.buildWeeklyReportForUser(userID)
 	c.JSON(http.StatusOK, gin.H{
 		"code": 200,
 		"data": report,
+	})
+}
+
+// GetWeeklyCoach 生成 AI / 智能每周健身复盘教练点评
+func (h *StatsHandler) GetWeeklyCoach(c *gin.Context) {
+	userID := c.GetUint("user_id")
+	report := h.buildWeeklyReportForUser(userID)
+	coach := h.coachService.GenerateWeeklyCoach(c.Request.Context(), report)
+	c.JSON(http.StatusOK, gin.H{
+		"code": 200,
+		"data": coach,
 	})
 }

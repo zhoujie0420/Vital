@@ -33,6 +33,24 @@
 			@tap-weight="goTo('/pages/weight/add')"
 		/>
 
+		<!-- 今日训练计划推荐卡（基于每周训练排程） -->
+		<view class="section" v-if="todaySchedule">
+			<view class="today-plan-card" :class="{ rest: todaySchedule.type === 'rest' }" @tap="startTodaySchedule">
+				<view class="tp-left">
+					<view class="tp-icon" :class="{ rest: todaySchedule.type === 'rest' }">
+						<AppleIcon :name="todaySchedule.type === 'rest' ? 'heart' : 'play'" color="#ffffff" :size="28" />
+					</view>
+					<view>
+						<text class="tp-eyebrow">今日排程 · {{ todaySchedule.type === 'rest' ? '主动恢复' : '计划训练' }}</text>
+						<text class="tp-title">{{ todaySchedule.title }}</text>
+					</view>
+				</view>
+				<view class="tp-cta" :class="{ rest: todaySchedule.type === 'rest' }">
+					<text>{{ todaySchedule.type === 'rest' ? '调整排程' : (Number(dashboard.today_workouts || 0) > 0 ? '再练一场' : '一键开练') }}</text>
+				</view>
+			</view>
+		</view>
+
 		<!-- 30 天连续训练打卡与活跃热力点阵 -->
 		<StreakCard
 			:current-streak="Number(dashboard.current_streak || 0)"
@@ -200,6 +218,7 @@
 	import { getDailyWater, addWaterRecord, deleteWaterRecord } from '../../api/water'
 	import { getProfile } from '../../api/user'
 	import { getTodayTargets } from '../../utils/dietPlanCalc'
+	import { getTodaySchedulePlan } from '../../utils/workoutSession'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
 	import AppleIcon from '../../components/AppleIcon.vue'
 	import ActivityRings from '../../components/ActivityRings.vue'
@@ -224,6 +243,25 @@
 	const onboardingDismissed = ref(false)
 	const isLoggedIn = computed(() => !!userStore.token)
 	const showOnboarding = computed(() => isLoggedIn.value && profileIncomplete.value && !onboardingDismissed.value)
+	const todaySchedule = computed(() => getTodaySchedulePlan(dashboard.value?.workout_schedule))
+
+	const startTodaySchedule = () => {
+		const plan = todaySchedule.value
+		if (!plan) return
+		if (plan.type === 'rest') {
+			goTo('/pages/workout/list')
+			return
+		}
+		if (plan.type === 'custom' && plan.id) {
+			goTo('/pages/workout/add?templateId=' + plan.id)
+			return
+		}
+		if (plan.type === 'builtin' && plan.id) {
+			goTo('/pages/workout/add?routine=' + plan.id)
+			return
+		}
+		goTo('/pages/workout/add')
+	}
 
 	const todayTargets = computed(() => {
 		if (!dietPlanStore.activePlan) return { calories: 0, protein: 0, carbs: 0, fat: 0 }
@@ -457,6 +495,64 @@
 		font-weight: 500;
 		padding: $spacing-xs 0;
 		cursor: pointer;
+	}
+}
+
+// --- Today Schedule Plan Card ---
+.today-plan-card {
+	@include card;
+	padding: $spacing-md $spacing-lg;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: $spacing-sm;
+	@include press-effect;
+}
+
+.tp-left {
+	display: flex;
+	align-items: center;
+	gap: $spacing-md;
+	flex: 1;
+	min-width: 0;
+}
+
+.tp-icon {
+	width: 60rpx;
+	height: 60rpx;
+	border-radius: 18rpx;
+	background: #FA114F;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	&.rest { background: #34C759; }
+}
+
+.tp-eyebrow {
+	display: block;
+	font-size: 22rpx;
+	color: var(--label-2);
+	font-weight: 500;
+}
+
+.tp-title {
+	display: block;
+	font-size: $font-headline;
+	font-weight: 700;
+	color: var(--label);
+	margin-top: 2rpx;
+}
+
+.tp-cta {
+	padding: 12rpx 22rpx;
+	border-radius: 999rpx;
+	background: var(--accent-fill);
+	flex-shrink: 0;
+	text { font-size: 24rpx; font-weight: 600; color: #ffffff; }
+	&.rest {
+		background: var(--fill-2);
+		text { color: var(--label-2); }
 	}
 }
 

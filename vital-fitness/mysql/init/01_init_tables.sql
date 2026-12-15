@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS users (
     target_weight DECIMAL(5,2) DEFAULT 0 COMMENT '目标体重(kg)',
     weekly_workout_goal INT DEFAULT 4 COMMENT '每周训练目标(场)',
     daily_water_goal INT DEFAULT 2000 COMMENT '每日饮水目标(ml)',
+    workout_schedule TEXT COMMENT '每周训练排程(JSON)',
 
     INDEX idx_username (username),
     INDEX idx_email (email),
@@ -217,6 +218,27 @@ CREATE TABLE IF NOT EXISTS workout_templates (
 
     INDEX idx_wt_user_id (user_id),
     INDEX idx_wt_deleted_at (deleted_at),
+
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 云端饮食常用套餐表
+CREATE TABLE IF NOT EXISTS meal_combos (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted_at TIMESTAMP NULL,
+
+    user_id BIGINT UNSIGNED NOT NULL,
+    name VARCHAR(100) NOT NULL,
+    items_json TEXT NOT NULL COMMENT '套餐食物列表(JSON)',
+    total_calories DECIMAL(10,2) DEFAULT 0,
+    protein DECIMAL(10,2) DEFAULT 0,
+    carbs DECIMAL(10,2) DEFAULT 0,
+    fat DECIMAL(10,2) DEFAULT 0,
+
+    INDEX idx_mc_user_id (user_id),
+    INDEX idx_mc_deleted_at (deleted_at),
 
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

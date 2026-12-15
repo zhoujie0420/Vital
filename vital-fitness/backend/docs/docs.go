@@ -12,7 +12,7 @@ var docTemplate string
 
 // SwaggerInfo holds exported Swagger Info so clients can modify it
 var SwaggerInfo = &swag.Spec{
-	Version:          "2.7.1",
+	Version:          "2.8.0",
 	Host:             "",
 	BasePath:         "/api/v1",
 	Schemes:          []string{"https", "http"},

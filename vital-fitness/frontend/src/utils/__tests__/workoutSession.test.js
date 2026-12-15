@@ -16,6 +16,8 @@ import {
   hasTemplateChanged,
   recordRecentExerciseIds,
   loadRecentExerciseIds,
+  parseWorkoutSchedule,
+  getTodaySchedulePlan,
   summarizeWorkoutDay,
   buildCalendarMonth,
   buildCurrentWeek,
@@ -244,5 +246,22 @@ describe('workoutSession helpers (v2.2 训记风)', () => {
 
     recordRecentExerciseIds([5, 1, 5, 9])
     expect(loadRecentExerciseIds().slice(0, 3)).toEqual([5, 1, 9])
+  })
+
+  it('parses weekly workout schedule and resolves today plan accurately', () => {
+    const raw = JSON.stringify({
+      '2': { type: 'builtin', id: 'push', title: '推日 · 胸肩三头' },
+      '7': { type: 'rest', id: 'rest', title: '休息日' }
+    })
+    const map = parseWorkoutSchedule(raw)
+    expect(map['2'].id).toBe('push')
+    // 2026-12-15 is Tuesday (key '2')
+    const tue = getTodaySchedulePlan(raw, new Date('2026-12-15T10:00:00'))
+    expect(tue.title).toBe('推日 · 胸肩三头')
+    // 2026-12-20 is Sunday (key '7')
+    const sun = getTodaySchedulePlan(raw, new Date('2026-12-20T10:00:00'))
+    expect(sun.type).toBe('rest')
+    // 2026-12-16 is Wednesday (unassigned)
+    expect(getTodaySchedulePlan(raw, new Date('2026-12-16T10:00:00'))).toBeNull()
   })
 })

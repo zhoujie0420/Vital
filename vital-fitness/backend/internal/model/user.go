@@ -25,6 +25,7 @@ type User struct {
 	TargetWeight      float64        `json:"target_weight,omitempty"`
 	WeeklyWorkoutGoal int            `gorm:"default:4" json:"weekly_workout_goal,omitempty"` // 每周目标训练场次
 	DailyWaterGoal    int            `gorm:"default:2000" json:"daily_water_goal,omitempty"` // 每日目标饮水量(ml)
+	WorkoutSchedule   string         `gorm:"type:text" json:"workout_schedule,omitempty"`    // 每周训练排程 JSON（"1".."7"）
 }
 
 func (User) TableName() string { return "users" }
@@ -42,6 +43,7 @@ type UserProfile struct {
 	TargetWeight      float64   `json:"target_weight,omitempty"`
 	WeeklyWorkoutGoal int       `json:"weekly_workout_goal"`
 	DailyWaterGoal    int       `json:"daily_water_goal"`
+	WorkoutSchedule   string    `json:"workout_schedule,omitempty"`
 	HasPassword       bool      `json:"has_password"`
 	HasWeChat         bool      `json:"has_wechat"`
 	CreatedAt         time.Time `json:"created_at"`

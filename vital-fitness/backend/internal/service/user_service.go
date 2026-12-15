@@ -199,6 +199,7 @@ func (s *UserService) GetProfile(userID uint) (*model.UserProfile, error) {
 		TargetWeight:      user.TargetWeight,
 		WeeklyWorkoutGoal: EffectiveWeeklyGoal(user.WeeklyWorkoutGoal),
 		DailyWaterGoal:    EffectiveWaterGoal(user.DailyWaterGoal, user.Weight),
+		WorkoutSchedule:   user.WorkoutSchedule,
 		HasPassword:       user.Password != "",
 		HasWeChat:         user.OpenID != nil && *user.OpenID != "",
 		CreatedAt:         user.CreatedAt,
@@ -234,6 +235,7 @@ func (s *UserService) ExportUserData(userID uint) (map[string]interface{}, error
 	var dietPlans []model.DietPlan
 	var water []model.WaterRecord
 	var customFoods []model.Food
+	var mealCombos []model.MealCombo
 
 	db.Preload("Exercise").Where("user_id = ?", userID).Order("workout_date DESC").Find(&workouts)
 	db.Where("user_id = ?", userID).Order("id DESC").Find(&templates)
@@ -242,6 +244,7 @@ func (s *UserService) ExportUserData(userID uint) (map[string]interface{}, error
 	db.Where("user_id = ?", userID).Order("id DESC").Find(&dietPlans)
 	db.Where("user_id = ?", userID).Order("record_date DESC").Find(&water)
 	db.Where("user_id = ? AND is_custom = ?", userID, true).Order("id DESC").Find(&customFoods)
+	db.Where("user_id = ?", userID).Order("id DESC").Find(&mealCombos)
 
 	return map[string]interface{}{
 		"exported_at":       time.Now().Format(time.RFC3339),
@@ -252,6 +255,7 @@ func (s *UserService) ExportUserData(userID uint) (map[string]interface{}, error
 		"weight_records":    weights,
 		"diet_records":      diets,
 		"diet_plans":        dietPlans,
+		"meal_combos":       mealCombos,
 		"water_records":     water,
 		"custom_foods":      customFoods,
 	}, nil
@@ -277,6 +281,9 @@ func (s *UserService) DeleteAccount(userID uint) error {
 			return err
 		}
 		if err := tx.Where("user_id = ?", userID).Delete(&model.WaterRecord{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("user_id = ?", userID).Delete(&model.MealCombo{}).Error; err != nil {
 			return err
 		}
 		if err := tx.Where("user_id = ? AND is_custom = ?", userID, true).Delete(&model.Food{}).Error; err != nil {
