@@ -13,7 +13,10 @@ describe('workoutPrefs', () => {
       unit: 'kg',
       defaultRestSeconds: 90,
       autoStartRest: true,
-      restVibrate: true
+      restVibrate: true,
+      immersiveMode: true,
+      restFullscreen: true,
+      keepScreenOn: true
     })
 
     const saved = saveWorkoutPrefs({ unit: 'lbs', defaultRestSeconds: 120, autoStartRest: false })

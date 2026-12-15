@@ -36,8 +36,41 @@
 			</view>
 			<view class="pref-row">
 				<view>
+					<text class="menu-text">沉浸专注训练舱（默认开启）</text>
+					<text class="menu-sub">深色护眼聚焦单动作大舞台，训练中可随时切换全景</text>
+				</view>
+				<switch
+					:checked="prefs.immersiveMode"
+					color="#007AFF"
+					@change="(e) => updatePref({ immersiveMode: !!e.detail.value })"
+				/>
+			</view>
+			<view class="pref-row">
+				<view>
+					<text class="menu-text">全屏沉浸式组间休息倒计时环</text>
+					<text class="menu-sub">完成一组弹出大倒计时环与下一组预告，可一键收起</text>
+				</view>
+				<switch
+					:checked="prefs.restFullscreen"
+					color="#007AFF"
+					@change="(e) => updatePref({ restFullscreen: !!e.detail.value })"
+				/>
+			</view>
+			<view class="pref-row">
+				<view>
+					<text class="menu-text">训练中保持屏幕常亮</text>
+					<text class="menu-sub">组间无需反复解锁手机（小程序端生效）</text>
+				</view>
+				<switch
+					:checked="prefs.keepScreenOn"
+					color="#007AFF"
+					@change="(e) => updatePref({ keepScreenOn: !!e.detail.value })"
+				/>
+			</view>
+			<view class="pref-row">
+				<view>
 					<text class="menu-text">完成单组自动开启休息计时</text>
-					<text class="menu-sub">勾选 ✓ 后自动弹出底部休息倒计时</text>
+					<text class="menu-sub">勾选 ✓ 后自动启动组间休息倒计时</text>
 				</view>
 				<switch
 					:checked="prefs.autoStartRest"
@@ -47,8 +80,8 @@
 			</view>
 			<view class="pref-row last">
 				<view>
-					<text class="menu-text">休息结束震动提醒</text>
-					<text class="menu-sub">倒计时归零时手机震动提示开下一组</text>
+					<text class="menu-text">休息结束与最后 3 秒震动提醒</text>
+					<text class="menu-sub">倒计时 3-2-1 轻震提示，归零强震提醒开下一组</text>
 				</view>
 				<switch
 					:checked="prefs.restVibrate"

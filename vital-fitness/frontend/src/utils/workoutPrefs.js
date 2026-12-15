@@ -8,7 +8,10 @@ export const DEFAULT_WORKOUT_PREFS = {
   unit: 'kg', // 'kg' | 'lbs'
   defaultRestSeconds: 90, // 30 - 300
   autoStartRest: true,
-  restVibrate: true
+  restVibrate: true,
+  immersiveMode: true,
+  restFullscreen: true,
+  keepScreenOn: true
 }
 
 export const REST_PRESET_OPTIONS = [60, 90, 120, 150, 180]
@@ -23,7 +26,10 @@ export function sanitizeWorkoutPrefs(raw = {}) {
     unit,
     defaultRestSeconds,
     autoStartRest: raw.autoStartRest === undefined ? DEFAULT_WORKOUT_PREFS.autoStartRest : Boolean(raw.autoStartRest),
-    restVibrate: raw.restVibrate === undefined ? DEFAULT_WORKOUT_PREFS.restVibrate : Boolean(raw.restVibrate)
+    restVibrate: raw.restVibrate === undefined ? DEFAULT_WORKOUT_PREFS.restVibrate : Boolean(raw.restVibrate),
+    immersiveMode: raw.immersiveMode === undefined ? DEFAULT_WORKOUT_PREFS.immersiveMode : Boolean(raw.immersiveMode),
+    restFullscreen: raw.restFullscreen === undefined ? DEFAULT_WORKOUT_PREFS.restFullscreen : Boolean(raw.restFullscreen),
+    keepScreenOn: raw.keepScreenOn === undefined ? DEFAULT_WORKOUT_PREFS.keepScreenOn : Boolean(raw.keepScreenOn)
   }
 }
 

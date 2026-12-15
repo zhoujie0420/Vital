@@ -603,3 +603,50 @@ export function getTodaySchedulePlan(scheduleOrRaw, refDate = new Date()) {
     ...item
   }
 }
+
+/**
+ * 定位沉浸训练模式中「下一组待完成训练」
+ * 优先从 preferredEIdx 开始找本动作下一未完成组，若当前动作已全部完成则顺延到后续未完成动作，最后回绕检查前面动作
+ */
+export function findNextPendingSet(sessionItems = [], preferredEIdx = 0) {
+  if (!Array.isArray(sessionItems) || sessionItems.length === 0) {
+    return null
+  }
+  const n = sessionItems.length
+  const start = Math.max(0, Math.min(n - 1, Number(preferredEIdx) || 0))
+
+  const searchOrder = []
+  for (let i = start; i < n; i++) searchOrder.push(i)
+  for (let i = 0; i < start; i++) searchOrder.push(i)
+
+  for (const eIdx of searchOrder) {
+    const item = sessionItems[eIdx]
+    const sets = item?.sets || []
+    for (let sIdx = 0; sIdx < sets.length; sIdx++) {
+      if (!sets[sIdx].done) {
+        return {
+          eIdx,
+          sIdx,
+          item,
+          set: sets[sIdx],
+          setNumber: sIdx + 1,
+          totalSets: sets.length,
+          allDone: false
+        }
+      }
+    }
+  }
+
+  // 所有组都已完成
+  const lastIdx = Math.max(0, Math.min(n - 1, start))
+  const lastItem = sessionItems[lastIdx]
+  return {
+    eIdx: lastIdx,
+    sIdx: Math.max(0, (lastItem?.sets?.length || 1) - 1),
+    item: lastItem,
+    set: lastItem?.sets?.[Math.max(0, (lastItem?.sets?.length || 1) - 1)] || null,
+    setNumber: lastItem?.sets?.length || 0,
+    totalSets: lastItem?.sets?.length || 0,
+    allDone: true
+  }
+}

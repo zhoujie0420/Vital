@@ -18,6 +18,7 @@ import {
   loadRecentExerciseIds,
   parseWorkoutSchedule,
   getTodaySchedulePlan,
+  findNextPendingSet,
   summarizeWorkoutDay,
   buildCalendarMonth,
   buildCurrentWeek,
@@ -263,5 +264,23 @@ describe('workoutSession helpers (v2.2 训记风)', () => {
     expect(sun.type).toBe('rest')
     // 2026-12-16 is Wednesday (unassigned)
     expect(getTodaySchedulePlan(raw, new Date('2026-12-16T10:00:00'))).toBeNull()
+  })
+
+  it('locates next pending set across exercises for immersive focus mode', () => {
+    const items = [
+      { exercise: { name: '卧推' }, sets: [{ done: true }, { done: true }] },
+      { exercise: { name: '上斜哑铃' }, sets: [{ done: true }, { done: false }] },
+      { exercise: { name: '夹胸' }, sets: [{ done: false }] }
+    ]
+    const n1 = findNextPendingSet(items, 0)
+    expect(n1.eIdx).toBe(1)
+    expect(n1.sIdx).toBe(1)
+    expect(n1.setNumber).toBe(2)
+    expect(n1.allDone).toBe(false)
+
+    items[1].sets[1].done = true
+    items[2].sets[0].done = true
+    const done = findNextPendingSet(items, 2)
+    expect(done.allDone).toBe(true)
   })
 })

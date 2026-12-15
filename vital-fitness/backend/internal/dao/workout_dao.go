@@ -29,7 +29,7 @@ func (d *WorkoutDAO) FindByUserID(userID uint, category string, page, pageSize i
 	var workouts []model.Workout
 	var total int64
 
-	query := d.db.Where("user_id = ?", userID)
+	query := d.db.Where("workouts.user_id = ?", userID)
 	if category != "" && category != "全部" {
 		query = query.Joins("JOIN exercises ON exercises.id = workouts.exercise_id").
 			Where("exercises.category = ?", category)
@@ -37,7 +37,7 @@ func (d *WorkoutDAO) FindByUserID(userID uint, category string, page, pageSize i
 
 	query.Model(&model.Workout{}).Count(&total)
 	err := query.Preload("Exercise").
-		Order("workout_date DESC, created_at DESC").
+		Order("workouts.workout_date DESC, workouts.created_at DESC").
 		Offset((page - 1) * pageSize).Limit(pageSize).
 		Find(&workouts).Error
 
