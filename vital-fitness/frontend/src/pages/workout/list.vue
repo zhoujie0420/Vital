@@ -121,11 +121,13 @@
 			</view>
 		</view>
 
-		<!-- 每周训练排程（点击星期分配模板或休息日） -->
+		<!-- 每周训练排程（点击星期分配模板或休息日，支持整周一键套用分化） -->
 		<view class="schedule-card">
 			<view class="rec-header">
 				<text class="rec-title">每周训练排程</text>
-				<text class="rec-sub">点星期安排 · 首页同步</text>
+				<view class="sched-preset-pill" @tap="openSplitPlanPicker">
+					<text>一键套用分化</text>
+				</view>
 			</view>
 			<view class="sched-grid">
 				<view
@@ -151,16 +153,33 @@
 			<text class="start-hero-text">{{ activeDraft ? '开始新的自由训练' : '开始自由训练' }}</text>
 		</view>
 
-		<!-- 我的训练模板（自定义云端模板 + 内置分化模板） -->
+		<!-- 我的训练模板（自定义云端模板 + 全分化内置模板） -->
 		<view class="section-head">
 			<text class="section-title">训练模板</text>
-			<text class="section-hint">一键加载动作与上次重量</text>
+			<view class="create-tpl-pill" @tap="openCreateTemplate">
+				<AppleIcon name="plus" color="#ffffff" :size="20" />
+				<text>新建模板</text>
+			</view>
 		</view>
+
+		<!-- 分化筛选芯片条 -->
+		<scroll-view scroll-x class="split-filter-scroll" :show-scrollbar="false">
+			<view class="split-filter-bar">
+				<text
+					v-for="cat in splitCategories"
+					:key="cat"
+					class="split-pill"
+					:class="{ active: selectedSplitCat === cat }"
+					@tap="selectedSplitCat = cat"
+				>{{ cat }}</text>
+			</view>
+		</scroll-view>
+
 		<scroll-view scroll-x class="tpl-scroll" :show-scrollbar="false">
 			<view class="tpl-row">
 				<!-- 用户自定义云端模板 -->
 				<view
-					v-for="tpl in customTemplates"
+					v-for="tpl in visibleCustomTemplates"
 					:key="'custom-' + tpl.id"
 					class="tpl-card custom"
 					@tap="startFromCustomTemplate(tpl)"
@@ -180,21 +199,33 @@
 					</view>
 				</view>
 
-				<!-- 内置经典分化模板 -->
+				<!-- 内置全分化模板（二/三/四/五分化 + 全身） -->
 				<view
-					v-for="r in builtinTemplates"
+					v-for="r in visibleBuiltinTemplates"
 					:key="r.id"
 					class="tpl-card"
 					@tap="startFromRoutine(r)"
 				>
 					<view class="tpl-card-top">
-						<text class="tpl-badge builtin">经典分化</text>
+						<text class="tpl-badge builtin">{{ r.split || '经典分化' }}</text>
+						<text class="tpl-edit" @tap.stop="openCloneRoutine(r)">复制微调</text>
 					</view>
 					<text class="tpl-name">{{ r.title }}</text>
 					<text class="tpl-sub">{{ r.subtitle }}</text>
 					<view class="tpl-footer">
 						<text class="tpl-count tabular-nums">{{ r.exerciseNames.length }} 个动作</text>
 						<text class="tpl-go">开练 ›</text>
+					</view>
+				</view>
+
+				<!-- 空白新建快捷卡（当选「我的」且暂无自定义模板时特别友好） -->
+				<view class="tpl-card add-tpl-card" @tap="openCreateTemplate">
+					<view class="add-tpl-inner">
+						<view class="add-tpl-icon">
+							<AppleIcon name="plus" color="#0062CE" :size="36" />
+						</view>
+						<text class="add-tpl-title">新建自定义模板</text>
+						<text class="add-tpl-sub">从 118+ 动作库自由搭配你的专属分化</text>
 					</view>
 				</view>
 			</view>
@@ -311,54 +342,52 @@
 			</view>
 		</view>
 
-		<!-- 编辑自定义训练模板弹窗 -->
-		<view v-if="showEditTplModal" class="tpl-modal-mask" @tap="showEditTplModal = false">
+		<!-- 一键套用整周分化排程弹窗 -->
+		<view v-if="showSplitPlanModal" class="tpl-modal-mask" @tap="showSplitPlanModal = false">
 			<view class="tpl-modal-box" @tap.stop>
-				<text class="tpl-modal-title">编辑训练模板</text>
-				<view class="tpl-field">
-					<text class="tpl-field-label">模板名称</text>
-					<input v-model="editTplForm.name" class="tpl-input" maxlength="40" placeholder="例如 推日分化" />
-				</view>
-				<view class="tpl-field">
-					<text class="tpl-field-label">备注说明（选填）</text>
-					<input v-model="editTplForm.description" class="tpl-input" maxlength="100" placeholder="例如 胸肩三头渐进超负荷" />
-				</view>
-				<view class="tpl-field">
-					<text class="tpl-field-label">动作与默认组数（{{ editTplForm.exercises.length }} 个）</text>
-					<scroll-view scroll-y class="tpl-ex-scroll">
-						<view v-for="(ex, idx) in editTplForm.exercises" :key="ex.exercise_id + '-' + idx" class="tpl-ex-row">
-							<view class="tpl-ex-info">
-								<text class="tpl-ex-name">{{ ex.exercise_name || '动作' }}</text>
-								<text class="tpl-ex-rest tabular-nums">休 {{ ex.rest_time || 90 }}s</text>
-							</view>
-							<view class="tpl-ex-ctrl">
-								<text class="tpl-step-btn" @tap="adjustEditTplSets(idx, -1)">−</text>
-								<text class="tpl-step-val tabular-nums">{{ ex.default_sets }}组</text>
-								<text class="tpl-step-btn" @tap="adjustEditTplSets(idx, 1)">+</text>
-								<text class="tpl-step-btn" :class="{ disabled: idx === 0 }" @tap="moveEditTplExercise(idx, -1)">↑</text>
-								<text class="tpl-step-btn" :class="{ disabled: idx === editTplForm.exercises.length - 1 }" @tap="moveEditTplExercise(idx, 1)">↓</text>
-								<text class="tpl-ex-del" :class="{ disabled: editTplForm.exercises.length <= 1 }" @tap="removeEditTplExercise(idx)">✕</text>
-							</view>
+				<text class="tpl-modal-title">一键套用整周分化</text>
+				<text class="split-modal-sub">套用后仍可点击任意星期单独改为自定义模板或休息日</text>
+				<scroll-view scroll-y class="sched-opt-scroll">
+					<view
+						v-for="sp in splitPlans"
+						:key="sp.id"
+						class="sched-opt-item"
+						@tap="applyWholeWeekSplit(sp)"
+					>
+						<view class="sp-head">
+							<text class="so-name">{{ sp.name }}</text>
+							<text class="sp-badge">{{ sp.badge }}</text>
 						</view>
-					</scroll-view>
-				</view>
+						<text class="so-sub">{{ sp.desc }}</text>
+					</view>
+				</scroll-view>
 				<view class="tpl-modal-actions">
-					<view class="tpl-modal-btn cancel" @tap="showEditTplModal = false"><text>取消</text></view>
-					<view class="tpl-modal-btn confirm" @tap="submitEditTemplate"><text>{{ savingEditTpl ? '保存中...' : '保存修改' }}</text></view>
+					<view class="tpl-modal-btn cancel" @tap="showSplitPlanModal = false"><text>取消</text></view>
 				</view>
 			</view>
 		</view>
+
+		<!-- 可视化新建 / 编辑自定义训练模板弹窗 -->
+		<TemplateEditorModal
+			:visible="showTplEditor"
+			:initial-template="editingTemplate"
+			@close="showTplEditor = false"
+			@saved="loadTemplates"
+		/>
 	</view>
 </template>
 
 <script>
-	import { getWorkouts, createWorkoutSession, getWorkoutTemplates, updateWorkoutTemplate, deleteWorkoutTemplate } from '../../api/workout'
+	import { getWorkouts, createWorkoutSession, getWorkoutTemplates, deleteWorkoutTemplate } from '../../api/workout'
 	import { getProfile, updateProfile } from '../../api/user'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
 	import { getPendingWorkoutSessions, syncPendingWorkoutSessions } from '../../utils/offlineSync'
 	import {
 		WORKOUT_ROUTINES,
+		WORKOUT_SPLIT_CATEGORIES,
+		WORKOUT_SPLIT_PLANS,
 		SCHEDULE_WEEKDAYS,
+		buildScheduleFromSplitPlan,
 		formatClock,
 		formatDurationLabel,
 		summarizeWorkoutDay,
@@ -371,9 +400,10 @@
 		parseWorkoutSchedule
 	} from '../../utils/workoutSession'
 	import AppleIcon from '../../components/AppleIcon.vue'
+	import TemplateEditorModal from '../../components/TemplateEditorModal.vue'
 
 	export default {
-		components: { AppleIcon },
+		components: { AppleIcon, TemplateEditorModal },
 		data() {
 			const now = new Date()
 			return {
@@ -385,6 +415,10 @@
 				workoutList: [],
 				customTemplates: [],
 				builtinTemplates: WORKOUT_ROUTINES.filter(r => r.id !== 'free'),
+				splitCategories: WORKOUT_SPLIT_CATEGORIES,
+				selectedSplitCat: '全部',
+				splitPlans: WORKOUT_SPLIT_PLANS,
+				showSplitPlanModal: false,
 				page: 1,
 				pageSize: 60,
 				total: 0,
@@ -397,10 +431,9 @@
 				activeDraft: null,
 				draftClock: '00:00',
 				draftTimer: null,
-				// 编辑自定义模板
-				showEditTplModal: false,
-				savingEditTpl: false,
-				editTplForm: { id: 0, name: '', description: '', exercises: [] },
+				// 新建 / 编辑自定义模板弹窗
+				showTplEditor: false,
+				editingTemplate: null,
 				// 每周训练排程
 				scheduleWeekdays: SCHEDULE_WEEKDAYS,
 				workoutSchedule: {},
@@ -444,6 +477,17 @@
 			},
 			isGuest() {
 				return !checkLoggedIn()
+			},
+			visibleCustomTemplates() {
+				if (this.selectedSplitCat === '全部' || this.selectedSplitCat === '我的') {
+					return this.customTemplates
+				}
+				return []
+			},
+			visibleBuiltinTemplates() {
+				if (this.selectedSplitCat === '我的') return []
+				if (this.selectedSplitCat === '全部') return this.builtinTemplates
+				return this.builtinTemplates.filter(r => r.split === this.selectedSplitCat)
 			},
 			trainedDateSet() {
 				const set = new Set()
@@ -531,6 +575,20 @@
 				if (!checkLoggedIn()) { requireLogin(); return }
 				this.activeScheduleDay = wd
 				this.showScheduleModal = true
+			},
+			openSplitPlanPicker() {
+				if (!checkLoggedIn()) { requireLogin(); return }
+				this.showSplitPlanModal = true
+			},
+			async applyWholeWeekSplit(sp) {
+				const sched = buildScheduleFromSplitPlan(sp.id)
+				if (!sched) return
+				this.workoutSchedule = sched
+				this.showSplitPlanModal = false
+				try {
+					await updateProfile({ workout_schedule: JSON.stringify(sched) })
+					uni.showToast({ title: `已套用「${sp.name}」`, icon: 'success' })
+				} catch (e) {}
 			},
 			async assignSchedulePlan(plan) {
 				if (!this.activeScheduleDay) return
@@ -697,61 +755,25 @@
 				if (!checkLoggedIn()) { requireLogin(); return }
 				uni.navigateTo({ url: '/pages/workout/add?templateId=' + tpl.id })
 			},
+			openCreateTemplate() {
+				if (!checkLoggedIn()) { requireLogin(); return }
+				this.editingTemplate = null
+				this.showTplEditor = true
+			},
 			openEditTemplate(tpl) {
-				this.editTplForm = {
-					id: tpl.id,
-					name: tpl.name || '',
-					description: tpl.description || '',
-					exercises: (tpl.exercises || []).map(e => ({
-						exercise_id: e.exercise_id,
-						exercise_name: e.exercise_name || '',
-						category: e.category || '',
-						default_sets: e.default_sets || 3,
-						rest_time: e.rest_time || 90
-					}))
-				}
-				this.showEditTplModal = true
+				if (!checkLoggedIn()) { requireLogin(); return }
+				this.editingTemplate = tpl
+				this.showTplEditor = true
 			},
-			adjustEditTplSets(idx, delta) {
-				const item = this.editTplForm.exercises[idx]
-				if (!item) return
-				item.default_sets = Math.max(1, Math.min(20, (item.default_sets || 3) + delta))
-			},
-			moveEditTplExercise(idx, dir) {
-				const target = idx + dir
-				if (target < 0 || target >= this.editTplForm.exercises.length) return
-				const list = this.editTplForm.exercises
-				const tmp = list[idx]
-				list.splice(idx, 1)
-				list.splice(target, 0, tmp)
-			},
-			removeEditTplExercise(idx) {
-				if (this.editTplForm.exercises.length <= 1) return
-				this.editTplForm.exercises.splice(idx, 1)
-			},
-			async submitEditTemplate() {
-				const name = (this.editTplForm.name || '').trim()
-				if (!name) {
-					uni.showToast({ title: '请输入模板名称', icon: 'none' })
-					return
+			openCloneRoutine(routine) {
+				if (!checkLoggedIn()) { requireLogin(); return }
+				this.editingTemplate = {
+					id: 0,
+					name: routine.title + '（自定义）',
+					description: routine.subtitle || '',
+					routineExerciseNames: routine.exerciseNames || []
 				}
-				if (!this.editTplForm.exercises.length) {
-					uni.showToast({ title: '模板至少需要包含一个动作', icon: 'none' })
-					return
-				}
-				this.savingEditTpl = true
-				try {
-					await updateWorkoutTemplate(this.editTplForm.id, {
-						name,
-						description: (this.editTplForm.description || '').trim(),
-						exercises: this.editTplForm.exercises
-					})
-					this.showEditTplModal = false
-					uni.showToast({ title: '模板已更新', icon: 'success' })
-					this.loadTemplates()
-				} catch (e) {} finally {
-					this.savingEditTpl = false
-				}
+				this.showTplEditor = true
 			},
 			confirmDeleteTemplate(tpl) {
 				uni.showModal({
@@ -1698,5 +1720,127 @@
 		font-weight: 700;
 		color: #ffffff;
 	}
+}
+
+.sched-preset-pill {
+	padding: 8rpx 18rpx;
+	border-radius: 999rpx;
+	background: var(--accent-tint);
+	@include press-effect;
+	text {
+		font-size: 22rpx;
+		font-weight: 700;
+		color: var(--accent-text);
+	}
+}
+
+.create-tpl-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 6rpx;
+	padding: 8rpx 20rpx;
+	border-radius: 999rpx;
+	background: var(--accent-fill);
+	@include press-effect;
+	text {
+		font-size: 22rpx;
+		font-weight: 700;
+		color: #ffffff;
+	}
+}
+
+.split-filter-scroll {
+	width: 100%;
+	white-space: nowrap;
+	margin-bottom: $spacing-sm;
+}
+
+.split-filter-bar {
+	display: inline-flex;
+	flex-wrap: nowrap;
+	width: max-content;
+	gap: 10rpx;
+	padding: 2rpx 0;
+}
+
+.split-pill {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	white-space: nowrap;
+	padding: 8rpx 22rpx;
+	border-radius: 999rpx;
+	background: $color-bg-elevated;
+	color: $color-label-secondary;
+	font-size: 23rpx;
+	font-weight: 600;
+	&.active {
+		background: var(--accent-fill);
+		color: #ffffff;
+	}
+}
+
+.add-tpl-card {
+	border: 1.5rpx dashed $color-separator-opaque;
+	background: transparent;
+	box-shadow: none;
+	justify-content: center;
+}
+
+.add-tpl-inner {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	text-align: center;
+	gap: 8rpx;
+	padding: 14rpx 6rpx;
+}
+
+.add-tpl-icon {
+	width: 68rpx;
+	height: 68rpx;
+	border-radius: 50%;
+	background: var(--accent-tint);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.add-tpl-title {
+	font-size: 26rpx;
+	font-weight: 700;
+	color: var(--accent-text);
+}
+
+.add-tpl-sub {
+	font-size: 20rpx;
+	color: $color-label-tertiary;
+	line-height: 1.4;
+}
+
+.split-modal-sub {
+	display: block;
+	font-size: 22rpx;
+	color: $color-label-tertiary;
+	margin-top: 6rpx;
+}
+
+.sp-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10rpx;
+}
+
+.sp-badge {
+	padding: 3rpx 12rpx;
+	border-radius: 999rpx;
+	background: var(--accent-tint);
+	color: var(--accent-text);
+	font-size: 20rpx;
+	font-weight: 700;
+	flex-shrink: 0;
 }
 </style>

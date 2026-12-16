@@ -329,15 +329,26 @@
 				</view>
 			</view>
 
-			<!-- 快捷分化模板（空白状态下显示） -->
+			<!-- 快捷分化模板（空白状态下显示，支持二/三/四/五分化与全身切换） -->
 			<view v-if="sessionItems.length === 0" class="card routine-card">
 				<view class="card-head-row">
-					<text class="card-label-inline">快速开始 · 分化模板</text>
+					<text class="card-label-inline">快速开始 · 全分化模板</text>
 					<text class="card-sub-hint">点选直接带入动作</text>
 				</view>
+				<scroll-view scroll-x class="routine-split-scroll" :show-scrollbar="false">
+					<view class="routine-split-row">
+						<text
+							v-for="sp in ['三分化', '二分化', '四分化', '五分化', '全身']"
+							:key="sp"
+							class="routine-split-pill"
+							:class="{ active: routineSplitTab === sp }"
+							@tap="routineSplitTab = sp"
+						>{{ sp }}</text>
+					</view>
+				</scroll-view>
 				<view class="routine-grid">
 					<view
-						v-for="r in routines"
+						v-for="r in filteredRoutines"
 						:key="r.id"
 						class="routine-item"
 						@tap="applyRoutine(r)"
@@ -926,6 +937,7 @@
 				expandedToolUid: '',
 				showRpe: savedRpe,
 				routines: WORKOUT_ROUTINES.filter(r => r.id !== 'free'),
+				routineSplitTab: '三分化',
 				allExercises: [],
 				recentExerciseIds: loadRecentExerciseIds(),
 				sessionItems: [],
@@ -1014,6 +1026,9 @@
 						(ex.description || '').toLowerCase().includes(kw)
 					return catOk && kwOk
 				})
+			},
+			filteredRoutines() {
+				return this.routines.filter(r => r.split === this.routineSplitTab)
 			},
 			recentExercisesList() {
 				if (!this.recentExerciseIds.length || !this.allExercises.length) return []
@@ -4006,5 +4021,36 @@
 	height: 100%;
 	background: linear-gradient(90deg, #3B82F6, #30D158);
 	transition: width 0.5s linear;
+}
+
+.routine-split-scroll {
+	width: 100%;
+	white-space: nowrap;
+	margin-bottom: 14rpx;
+}
+
+.routine-split-row {
+	display: inline-flex;
+	flex-wrap: nowrap;
+	width: max-content;
+	gap: 10rpx;
+}
+
+.routine-split-pill {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	white-space: nowrap;
+	padding: 8rpx 20rpx;
+	border-radius: 999rpx;
+	background: $color-fill;
+	color: $color-label-secondary;
+	font-size: 22rpx;
+	font-weight: 600;
+	&.active {
+		background: var(--accent-fill);
+		color: #ffffff;
+	}
 }
 </style>

@@ -20,32 +20,233 @@ export function getSupersetStyle(group) {
   return SUPERSET_COLORS[group] || SUPERSET_COLORS.A
 }
 
+export const WORKOUT_SPLIT_CATEGORIES = ['全部', '我的', '二分化', '三分化', '四分化', '五分化', '全身']
+
 export const WORKOUT_ROUTINES = [
   {
     id: 'free',
+    split: '自由',
     title: '自由训练',
     subtitle: '随时按需添加动作',
     exerciseNames: []
   },
+  // --- 三分化（推拉腿 PPL）---
   {
     id: 'push',
+    split: '三分化',
     title: '推日 · 胸肩三头',
-    subtitle: '卧推 / 上斜 / 推举 / 侧平举 / 绳索下压',
+    subtitle: '杠铃卧推 / 上斜哑铃 / 推举 / 侧平举 / 绳索下压',
     exerciseNames: ['杠铃卧推', '上斜哑铃卧推', '杠铃推举', '哑铃侧平举', '绳索下压']
   },
   {
     id: 'pull',
+    split: '三分化',
     title: '拉日 · 背与二头',
-    subtitle: '引体向上 / 高位下拉 / 杠铃划船 / 哑铃弯举',
-    exerciseNames: ['引体向上', '高位下拉', '杠铃划船', '哑铃弯举']
+    subtitle: '引体向上 / 高位下拉 / 杠铃划船 / 反向飞鸟 / 哑铃弯举',
+    exerciseNames: ['引体向上', '高位下拉', '杠铃划船', '反向蝴蝶机飞鸟', '哑铃弯举']
   },
   {
     id: 'legs',
+    split: '三分化',
     title: '腿部与核心',
-    subtitle: '杠铃深蹲 / 罗马尼亚硬拉 / 箭步蹲 / 平板支撑',
-    exerciseNames: ['杠铃深蹲', '罗马尼亚硬拉', '箭步蹲', '平板支撑']
+    subtitle: '杠铃深蹲 / 罗马尼亚硬拉 / 保加利亚蹲 / 腿屈伸 / 平板支撑',
+    exerciseNames: ['杠铃深蹲', '罗马尼亚硬拉', '保加利亚分腿蹲', '坐姿腿屈伸', '平板支撑']
+  },
+  // --- 二分化（上下肢 Upper / Lower）---
+  {
+    id: 'upper',
+    split: '二分化',
+    title: '上肢日 · 胸背肩臂',
+    subtitle: '卧推 / 高位下拉 / 上斜哑铃 / 绳索划船 / 侧平举 / 二三头',
+    exerciseNames: ['杠铃卧推', '高位下拉', '上斜哑铃卧推', '坐姿绳索划船', '哑铃侧平举', '哑铃弯举', '绳索下压']
+  },
+  {
+    id: 'lower',
+    split: '二分化',
+    title: '下肢日 · 臀腿核心',
+    subtitle: '杠铃深蹲 / 罗马尼亚硬拉 / 腿举 / 坐姿腿弯举 / 提踵 / 举腿',
+    exerciseNames: ['杠铃深蹲', '罗马尼亚硬拉', '腿举', '坐姿腿弯举', '站姿提踵', '悬垂举腿']
+  },
+  // --- 四分化（经典 4 天分化）---
+  {
+    id: 'split4_chest_tri',
+    split: '四分化',
+    title: '胸与三头',
+    subtitle: '卧推 / 上斜哑铃 / 龙门架夹胸 / 双杠臂屈伸 / 绳索下压 / 过头伸',
+    exerciseNames: ['杠铃卧推', '上斜哑铃卧推', '龙门架夹胸', '双杠臂屈伸', '绳索下压', '绳索过头臂屈伸']
+  },
+  {
+    id: 'split4_back_bi',
+    split: '四分化',
+    title: '背与二头',
+    subtitle: '引体向上 / 杠铃划船 / 对握下拉 / 坐姿划船 / 杠铃弯举 / 锤式',
+    exerciseNames: ['引体向上', '杠铃划船', '对握高位下拉', '坐姿绳索划船', '杠铃弯举', '锤式弯举']
+  },
+  {
+    id: 'split4_legs',
+    split: '四分化',
+    title: '臀腿轰炸',
+    subtitle: '杠铃深蹲 / 罗马尼亚硬拉 / 哈克深蹲 / 坐姿腿弯举 / 臀推 / 提踵',
+    exerciseNames: ['杠铃深蹲', '罗马尼亚硬拉', '哈克深蹲', '坐姿腿弯举', '杠铃臀推', '站姿提踵']
+  },
+  {
+    id: 'split4_shoulder_core',
+    split: '四分化',
+    title: '肩部与核心',
+    subtitle: '哑铃推举 / 侧平举 / 绳索侧平举 / 面拉 / 悬垂举腿 / 跪姿卷腹',
+    exerciseNames: ['坐姿哑铃推举', '哑铃侧平举', '绳索单臂侧平举', '绳索面拉', '悬垂举腿', '绳索跪姿卷腹']
+  },
+  // --- 五分化（健美经典 5 天单部位）---
+  {
+    id: 'bro_chest',
+    split: '五分化',
+    title: '胸部专攻',
+    subtitle: '杠铃卧推 / 上斜哑铃 / 史密斯上斜 / 龙门架夹胸 / 蝴蝶机',
+    exerciseNames: ['杠铃卧推', '上斜哑铃卧推', '史密斯上斜卧推', '龙门架夹胸', '蝴蝶机夹胸']
+  },
+  {
+    id: 'bro_back',
+    split: '五分化',
+    title: '背部专攻',
+    subtitle: '引体向上 / 高位下拉 / 杠铃划船 / 绳索划船 / 直臂下压 / 山羊挺身',
+    exerciseNames: ['引体向上', '高位下拉', '杠铃划船', '坐姿绳索划船', '直臂下压', '山羊挺身']
+  },
+  {
+    id: 'bro_legs',
+    split: '五分化',
+    title: '腿部专攻',
+    subtitle: '杠铃深蹲 / 哈克深蹲 / 罗马尼亚硬拉 / 腿屈伸 / 腿弯举 / 提踵',
+    exerciseNames: ['杠铃深蹲', '哈克深蹲', '罗马尼亚硬拉', '坐姿腿屈伸', '坐姿腿弯举', '站姿提踵']
+  },
+  {
+    id: 'bro_shoulders',
+    split: '五分化',
+    title: '肩部专攻',
+    subtitle: '杠铃推举 / 哑铃推举 / 哑铃侧平举 / 绳索侧平举 / 反向飞鸟 / 面拉',
+    exerciseNames: ['杠铃推举', '坐姿哑铃推举', '哑铃侧平举', '绳索单臂侧平举', '反向蝴蝶机飞鸟', '绳索面拉']
+  },
+  {
+    id: 'bro_arms',
+    split: '五分化',
+    title: '手臂专攻',
+    subtitle: '杠铃弯举 / 上斜弯举 / 锤式弯举 / 窄距卧推 / 绳索下压 / 过头伸',
+    exerciseNames: ['杠铃弯举', '上斜哑铃弯举', '锤式弯举', '窄距杠铃卧推', '绳索下压', '绳索过头臂屈伸']
+  },
+  // --- 全身分化（新手 / 高效 3 练）---
+  {
+    id: 'fullbody_a',
+    split: '全身',
+    title: '全身 A · 综合基础',
+    subtitle: '杠铃深蹲 / 杠铃卧推 / 高位下拉 / 哑铃推举 / 平板支撑',
+    exerciseNames: ['杠铃深蹲', '杠铃卧推', '高位下拉', '坐姿哑铃推举', '平板支撑']
+  },
+  {
+    id: 'fullbody_b',
+    split: '全身',
+    title: '全身 B · 平衡进阶',
+    subtitle: '罗马尼亚硬拉 / 上斜哑铃 / 坐姿绳索划船 / 侧平举 / 卷腹',
+    exerciseNames: ['罗马尼亚硬拉', '上斜哑铃卧推', '坐姿绳索划船', '哑铃侧平举', '卷腹']
   }
 ]
+
+// 整周一键套用分化排程方案
+export const WORKOUT_SPLIT_PLANS = [
+  {
+    id: 'fullbody_3',
+    name: '新手全身 · 周 3 练',
+    badge: '全身',
+    desc: '一/三/五全身复合动作，其余休息，最适合入门与忙碌人群',
+    days: {
+      '1': 'fullbody_a',
+      '2': 'rest',
+      '3': 'fullbody_b',
+      '4': 'rest',
+      '5': 'fullbody_a',
+      '6': 'rest',
+      '7': 'rest'
+    }
+  },
+  {
+    id: 'upper_lower_4',
+    name: '上下肢二分化 · 周 4 练',
+    badge: '二分化',
+    desc: '一/四上肢，二/五下肢，周三周末恢复，兼顾增肌与力量效率',
+    days: {
+      '1': 'upper',
+      '2': 'lower',
+      '3': 'rest',
+      '4': 'upper',
+      '5': 'lower',
+      '6': 'rest',
+      '7': 'rest'
+    }
+  },
+  {
+    id: 'ppl_5',
+    name: '推拉腿三分化 · 周 5 练',
+    badge: '三分化',
+    desc: '经典 PPL 循环，推/拉/腿高频率兼顾大肌群恢复',
+    days: {
+      '1': 'push',
+      '2': 'pull',
+      '3': 'legs',
+      '4': 'rest',
+      '5': 'push',
+      '6': 'pull',
+      '7': 'rest'
+    }
+  },
+  {
+    id: 'split_4',
+    name: '经典四分化 · 周 4 练',
+    badge: '四分化',
+    desc: '胸三头 / 背二头 / 臀腿 / 肩核心，单次容量充足易坚持',
+    days: {
+      '1': 'split4_chest_tri',
+      '2': 'split4_back_bi',
+      '3': 'rest',
+      '4': 'split4_legs',
+      '5': 'split4_shoulder_core',
+      '6': 'rest',
+      '7': 'rest'
+    }
+  },
+  {
+    id: 'bro_5',
+    name: '健美五分化 · 周 5 练',
+    badge: '五分化',
+    desc: '胸 / 背 / 腿 / 肩 / 手臂独立单部位深度轰炸，进阶塑形首选',
+    days: {
+      '1': 'bro_chest',
+      '2': 'bro_back',
+      '3': 'bro_legs',
+      '4': 'rest',
+      '5': 'bro_shoulders',
+      '6': 'bro_arms',
+      '7': 'rest'
+    }
+  }
+]
+
+/**
+ * 根据整周分化方案 ID 生成标准每周训练排程映射（1..7）
+ */
+export function buildScheduleFromSplitPlan(planId) {
+  const plan = WORKOUT_SPLIT_PLANS.find(p => p.id === planId)
+  if (!plan) return null
+  const schedule = {}
+  for (const [dayKey, routineId] of Object.entries(plan.days)) {
+    if (routineId === 'rest') {
+      schedule[dayKey] = { type: 'rest', id: 'rest', title: '休息日 · 主动恢复' }
+    } else {
+      const r = WORKOUT_ROUTINES.find(item => item.id === routineId)
+      if (r) {
+        schedule[dayKey] = { type: 'builtin', id: r.id, title: r.title }
+      }
+    }
+  }
+  return schedule
+}
 
 /**
  * 训记风组类型定义：normal(正式组) / warmup(热身组) / dropset(递减组) / failure(力竭组)

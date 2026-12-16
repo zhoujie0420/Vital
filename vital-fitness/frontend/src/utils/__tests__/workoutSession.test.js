@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import {
   WORKOUT_ROUTINES,
+  WORKOUT_SPLIT_PLANS,
+  buildScheduleFromSplitPlan,
   nextSetType,
   getSetBadge,
   kgToDisplay,
@@ -282,5 +284,22 @@ describe('workoutSession helpers (v2.2 训记风)', () => {
     items[2].sets[0].done = true
     const done = findNextPendingSet(items, 2)
     expect(done.allDone).toBe(true)
+  })
+
+  it('provides multi-split routines (2/3/4/5/fullbody) and generates valid 7-day split schedules', () => {
+    const splits = new Set(WORKOUT_ROUTINES.filter(r => r.id !== 'free').map(r => r.split))
+    expect(splits.has('二分化')).toBe(true)
+    expect(splits.has('三分化')).toBe(true)
+    expect(splits.has('四分化')).toBe(true)
+    expect(splits.has('五分化')).toBe(true)
+    expect(splits.has('全身')).toBe(true)
+    expect(WORKOUT_SPLIT_PLANS.length).toBeGreaterThanOrEqual(5)
+
+    for (const sp of WORKOUT_SPLIT_PLANS) {
+      const sched = buildScheduleFromSplitPlan(sp.id)
+      expect(Object.keys(sched)).toHaveLength(7)
+      const trainingDays = Object.values(sched).filter(d => d.type === 'builtin')
+      expect(trainingDays.length).toBeGreaterThanOrEqual(3)
+    }
   })
 })

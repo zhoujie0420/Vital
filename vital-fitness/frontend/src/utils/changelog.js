@@ -6,9 +6,19 @@
  * type 取值：feature(新增) / improvement(优化) / fix(修复) / security(安全)
  */
 
-export const CURRENT_VERSION = '2.11.0'
+export const CURRENT_VERSION = '2.12.0'
 
 export const CHANGELOG = [
+  {
+    version: '2.12.0',
+    date: '2026-12-16',
+    title: '全分化训练体系与主页自定义模板编辑器',
+    changes: [
+      { type: 'feature', text: '内置训练模板全面扩充至 16 套：覆盖新手全身（A/B）、上下肢二分化、推拉腿三分化、经典四分化与健美五分化（胸/背/腿/肩/手臂），训练主页与开练页均支持按分化筛选' },
+      { type: 'feature', text: '「每周训练排程」新增「一键套用分化」功能，可一键写入整周全身/二/三/四/五分化计划，套用后仍可随时微调任意单日' },
+      { type: 'feature', text: '训练主页新增「+ 新建模板」入口与可视化模板编辑器：支持直接从 118+ 动作库自由多选加动作、配置每个动作默认组数/组间休息与排序，并支持将任意内置分化一键「复制微调」为专属云端模板' }
+    ]
+  },
   {
     version: '2.11.0',
     date: '2026-12-16',
