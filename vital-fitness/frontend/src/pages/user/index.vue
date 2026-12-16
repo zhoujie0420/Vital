@@ -1,8 +1,6 @@
 <template>
-	<view class="page" :style="{ paddingTop: topPadding + 'px' }">
-		<view class="page-header">
-			<text class="page-title">我的</text>
-		</view>
+	<view class="page">
+		<TopSafeHeader title="我的" />
 
 		<!-- 已登录：用户卡片 -->
 		<view v-if="isLoggedIn" class="profile-card" @tap="goTo('/pages/user/profile')">
@@ -184,6 +182,7 @@
 	import AppleIcon from '../../components/AppleIcon.vue'
 	import TdeeCalculatorModal from '../../components/TdeeCalculatorModal.vue'
 	import PlateCalculatorModal from '../../components/PlateCalculatorModal.vue'
+	import TopSafeHeader from '../../components/TopSafeHeader.vue'
 
 	const userStore = useUserStore()
 	const isLoggedIn = computed(() => !!userStore.token)

@@ -851,3 +851,77 @@ export function findNextPendingSet(sessionItems = [], preferredEIdx = 0) {
     allDone: true
   }
 }
+
+/**
+ * 基于双渐进超负荷原则（Double Progression）根据上次正式组表现生成今日训练建议
+ * - 负重动作：上次最佳正式组 ≥ 10 次 -> 建议加重（+2.5kg / +5lbs）并回调 2 次；< 10 次 -> 建议保持重量 +1 次
+ * - 自重动作：建议多完成 1–2 次
+ * - 计时动作：建议延长 10 秒
+ */
+export function computeOverloadSuggestion(history, unit = 'kg', isTimed = false) {
+  if (!history || !Array.isArray(history.last_sets) || history.last_sets.length === 0) {
+    return null
+  }
+  const working = history.last_sets.filter(s => normalizeSetType(s?.set_type) !== 'warmup' && Number(s?.reps) > 0)
+  const pool = working.length > 0 ? working : history.last_sets.filter(s => Number(s?.reps) > 0)
+  if (pool.length === 0) return null
+
+  // 取上次最重（同等重量取最多次数）的代表性正式组
+  let ref = pool[0]
+  for (const s of pool.slice(1)) {
+    const sw = Number(s.weight) || 0
+    const rw = Number(ref.weight) || 0
+    if (sw > rw || (sw === rw && (Number(s.reps) || 0) > (Number(ref.reps) || 0))) {
+      ref = s
+    }
+  }
+
+  const refKg = Number(ref.weight) || 0
+  const refReps = parseInt(ref.reps, 10) || 0
+  if (refReps <= 0) return null
+
+  if (isTimed) {
+    const nextSec = refReps + 10
+    return {
+      mode: 'duration',
+      targetWeight: refKg > 0 ? kgToDisplay(refKg, unit) : '0',
+      targetReps: String(nextSec),
+      label: `建议延长至 ${nextSec}秒 (+10s)`,
+      reason: `上次 ${refReps}秒`
+    }
+  }
+
+  if (refKg <= 0) {
+    const nextReps = refReps + (refReps >= 15 ? 2 : 1)
+    return {
+      mode: 'reps',
+      targetWeight: '0',
+      targetReps: String(nextReps),
+      label: `建议自重 × ${nextReps}次 (+${nextReps - refReps})`,
+      reason: `上次自重 × ${refReps}`
+    }
+  }
+
+  const refDisplay = parseFloat(kgToDisplay(refKg, unit)) || 0
+  const step = unit === 'lbs' ? 5 : 2.5
+  if (refReps >= 10) {
+    const nextW = Math.round((refDisplay + step) * 10) / 10
+    const nextR = Math.max(6, refReps - 2)
+    return {
+      mode: 'weight',
+      targetWeight: String(nextW),
+      targetReps: String(nextR),
+      label: `建议加重 ${nextW}${unit} × ${nextR}次`,
+      reason: `上次 ${refDisplay}${unit}×${refReps} 已达标`
+    }
+  }
+
+  const nextR = refReps + 1
+  return {
+    mode: 'reps',
+    targetWeight: String(refDisplay),
+    targetReps: String(nextR),
+    label: `建议冲刺 ${refDisplay}${unit} × ${nextR}次`,
+    reason: `上次 ${refDisplay}${unit}×${refReps}`
+  }
+}

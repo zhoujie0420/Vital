@@ -363,3 +363,107 @@ export function validateTaperConfig(config) {
     errors
   }
 }
+
+/**
+ * 根据当日剩余热量与三大营养素缺口，生成 2-3 条可直接「一键记入加餐」的科学补餐方案
+ */
+export function recommendMacroFillers({
+  remainingCalories = 0,
+  remainingProtein = 0,
+  remainingCarbs = 0
+} = {}) {
+  const remCal = Math.round(Number(remainingCalories) || 0)
+  const remP = Math.round(Number(remainingProtein) || 0)
+  const remC = Math.round(Number(remainingCarbs) || 0)
+
+  if (remCal < 80) return []
+  if (remP < 12 && remC < 20 && remCal < 180) return []
+
+  const suggestions = []
+
+  // 1. 蛋白质缺口显著：优先推荐高蛋白低脂补给
+  if (remP >= 15) {
+    const wheyGrams = Math.min(45, Math.max(25, Math.round((remP / 0.78) / 5) * 5))
+    const wheyCal = Math.round(wheyGrams * 3.8)
+    if (wheyCal <= remCal + 60) {
+      const p = Math.round(wheyGrams * 0.78 * 10) / 10
+      const c = Math.round(wheyGrams * 0.08 * 10) / 10
+      const f = Math.round(wheyGrams * 0.045 * 10) / 10
+      suggestions.push({
+        id: 'whey',
+        title: `乳清蛋白粉 ${wheyGrams}g`,
+        tag: '高效补蛋白',
+        calories: wheyCal,
+        protein: p,
+        carbs: c,
+        fat: f,
+        items: [{ name: '乳清蛋白粉', grams: wheyGrams, calories: wheyCal, protein: p, carbs: c, fat: f }]
+      })
+    }
+
+    const chickenGrams = Math.min(200, Math.max(100, Math.round((remP / 0.246) / 10) * 10))
+    const chickenCal = Math.round(chickenGrams * 1.33)
+    if (chickenCal <= remCal + 80) {
+      const p = Math.round(chickenGrams * 0.246 * 10) / 10
+      const c = Math.round(chickenGrams * 0.005 * 10) / 10
+      const f = Math.round(chickenGrams * 0.032 * 10) / 10
+      suggestions.push({
+        id: 'chicken',
+        title: `即食鸡胸肉 ${chickenGrams}g`,
+        tag: '高饱腹增肌',
+        calories: chickenCal,
+        protein: p,
+        carbs: c,
+        fat: f,
+        items: [{ name: '鸡胸肉', grams: chickenGrams, calories: chickenCal, protein: p, carbs: c, fat: f }]
+      })
+    }
+  }
+
+  // 2. 碳水与蛋白双缺口：推荐练后经典碳蛋组合
+  if (remC >= 20 && remCal >= 220) {
+    suggestions.push({
+      id: 'banana_yogurt',
+      title: '香蕉 1 根 + 希腊酸奶 180g',
+      tag: '练后快补',
+      calories: 282,
+      protein: 17.5,
+      carbs: 34.4,
+      fat: 9.4,
+      items: [
+        { name: '香蕉', grams: 120, calories: 107, protein: 1.3, carbs: 27.4, fat: 0.4 },
+        { name: '希腊酸奶', grams: 180, calories: 175, protein: 16.2, carbs: 7.0, fat: 9.0 }
+      ]
+    })
+  } else if (remC >= 25 && remCal >= 110) {
+    suggestions.push({
+      id: 'sweet_potato',
+      title: '烤红薯 150g',
+      tag: '优质慢碳',
+      calories: 129,
+      protein: 2.4,
+      carbs: 30.2,
+      fat: 0.2,
+      items: [
+        { name: '红薯', grams: 150, calories: 129, protein: 2.4, carbs: 30.2, fat: 0.2 }
+      ]
+    })
+  }
+
+  if (suggestions.length === 0 && remCal >= 100) {
+    suggestions.push({
+      id: 'eggs',
+      title: '水煮全鸡蛋 2 颗 (100g)',
+      tag: '均衡加餐',
+      calories: 144,
+      protein: 13.3,
+      carbs: 1.1,
+      fat: 8.8,
+      items: [
+        { name: '全鸡蛋', grams: 100, calories: 144, protein: 13.3, carbs: 1.1, fat: 8.8 }
+      ]
+    })
+  }
+
+  return suggestions.slice(0, 3)
+}

@@ -1,16 +1,13 @@
 <template>
-	<view class="page" :style="{ paddingTop: topPadding + 'px' }">
-		<!-- Apple Health Large Title Header -->
-		<view class="header">
-			<view class="greeting">
-				<text class="greeting-date">{{ todayStr }} · {{ greetingTime }}</text>
-				<text class="greeting-title">摘要</text>
-			</view>
-			<view class="header-avatar" @tap="goTo('/pages/user/index')" aria-label="个人中心">
-				<text v-if="isLoggedIn" class="avatar-letter">{{ (userStore.userInfo?.nickname || '你')[0] }}</text>
-				<AppleIcon v-else name="user" color="#ffffff" :size="36" />
-			</view>
-		</view>
+	<view class="page">
+		<TopSafeHeader title="摘要" :subtitle="`${todayStr} · ${greetingTime}`">
+			<template #right>
+				<view class="header-avatar" @tap="goTo('/pages/user/index')" aria-label="个人中心">
+					<text v-if="isLoggedIn" class="avatar-letter">{{ (userStore.userInfo?.nickname || '你')[0] }}</text>
+					<AppleIcon v-else name="user" color="#ffffff" :size="30" />
+				</view>
+			</template>
+		</TopSafeHeader>
 
 		<!-- 新用户 3 步快速建档引导（资料未完善时显示） -->
 		<OnboardingCard
@@ -241,6 +238,7 @@
 	import ActivityRings from '../../components/ActivityRings.vue'
 	import StreakCard from '../../components/StreakCard.vue'
 	import OnboardingCard from '../../components/OnboardingCard.vue'
+	import TopSafeHeader from '../../components/TopSafeHeader.vue'
 
 	const ONBOARDING_DISMISS_KEY = 'vital_onboarding_dismissed_v1'
 
@@ -472,42 +470,21 @@
 	padding-bottom: calc(220rpx + env(safe-area-inset-bottom));
 }
 
-.header {
+.header-avatar {
+	width: 64rpx;
+	height: 64rpx;
+	border-radius: 50%;
+	background: var(--accent-fill);
 	display: flex;
-	justify-content: space-between;
-	align-items: flex-end;
-	padding: $spacing-sm $spacing-lg $spacing-lg;
+	align-items: center;
+	justify-content: center;
+	cursor: pointer;
+	@include press-effect;
 
-	.greeting {
-		.greeting-date {
-			display: block;
-			font-size: $font-footnote;
-			color: var(--label-2);
-			font-weight: 600;
-			margin-bottom: 4rpx;
-		}
-		.greeting-title {
-			display: block;
-			@include page-title;
-		}
-	}
-
-	.header-avatar {
-		width: 88rpx; // 44 pt hit target
-		height: 88rpx;
-		border-radius: 50%;
-		background: var(--accent-fill);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		cursor: pointer;
-		@include press-effect;
-
-		.avatar-letter {
-			color: #ffffff;
-			font-size: $font-headline;
-			font-weight: 600;
-		}
+	.avatar-letter {
+		color: #ffffff;
+		font-size: $font-subhead;
+		font-weight: 600;
 	}
 }
 

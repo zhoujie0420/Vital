@@ -50,8 +50,11 @@
 						<text class="card-name">{{ w.exercise.name }}</text>
 						<text v-if="w.duration_seconds > 0" class="card-duration">{{ Math.max(1, Math.round(w.duration_seconds / 60)) }} 分钟</text>
 					</view>
-					<view class="card-badge">
-						<text>{{ w.exercise.category }}</text>
+					<view class="card-top-right">
+						<text class="card-tut-pill" @tap.stop="openTutorial(w.exercise)">教学 ▶</text>
+						<view class="card-badge">
+							<text>{{ w.exercise.category }}</text>
+						</view>
 					</view>
 				</view>
 				<view class="card-stats">
@@ -175,6 +178,13 @@
 			:summary="daySummary"
 			@close="showPosterModal = false"
 		/>
+
+		<!-- 动作标准教学与视频示范弹窗 -->
+		<ExerciseTutorialModal
+			:visible="showTutorial"
+			:exercise="tutorialExercise"
+			@close="showTutorial = false"
+		/>
 	</view>
 </template>
 
@@ -183,15 +193,18 @@
 	import { summarizeWorkoutDay, formatDurationLabel, getSetBadge, nextSetType, normalizeSetType } from '../../utils/workoutSession'
 	import AppleIcon from '../../components/AppleIcon.vue'
 	import WorkoutPosterModal from '../../components/WorkoutPosterModal.vue'
+	import ExerciseTutorialModal from '../../components/ExerciseTutorialModal.vue'
 
 	export default {
-		components: { AppleIcon, WorkoutPosterModal },
+		components: { AppleIcon, WorkoutPosterModal, ExerciseTutorialModal },
 		data() {
 			return {
 				date: '',
 				workouts: [],
 				showEdit: false,
 				showPosterModal: false,
+				showTutorial: false,
+				tutorialExercise: null,
 				editingId: null,
 				editExerciseName: '',
 				editSets: [],
@@ -221,6 +234,11 @@
 		onShow() { this.load() },
 		methods: {
 			formatDuration(sec) { return formatDurationLabel(sec) },
+			openTutorial(ex) {
+				if (!ex) return
+				this.tutorialExercise = ex
+				this.showTutorial = true
+			},
 			goBack() { uni.navigateBack() },
 			goAdd() { uni.navigateTo({ url: '/pages/workout/add' + (this.date ? '?date=' + this.date : '') }) },
 			async load() {
@@ -816,5 +834,22 @@
 
 .rpe-input {
 	max-width: 96rpx;
+}
+
+.card-top-right {
+	display: flex;
+	align-items: center;
+	gap: 10rpx;
+	flex-shrink: 0;
+}
+
+.card-tut-pill {
+	font-size: 20rpx;
+	font-weight: 700;
+	color: var(--accent-text);
+	background: var(--accent-tint);
+	padding: 6rpx 14rpx;
+	border-radius: 999rpx;
+	@include press-effect;
 }
 </style>

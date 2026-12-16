@@ -154,6 +154,20 @@
 					</view>
 				</view>
 
+				<!-- 渐进超负荷智能建议条（双进度法） -->
+				<view
+					v-if="focusedOverloadSuggestion"
+					class="ck-overload-bar"
+					@tap.stop="applyOverloadSuggestion(safeFocusEIdx)"
+				>
+					<view class="ck-ov-left">
+						<text class="ck-ov-tag">渐进超负荷</text>
+						<text class="ck-ov-label tabular-nums">{{ focusedOverloadSuggestion.label }}</text>
+						<text class="ck-ov-reason">{{ focusedOverloadSuggestion.reason }}</text>
+					</view>
+					<view class="ck-ov-btn"><text>一键套用</text></view>
+				</view>
+
 				<!-- 当前组焦点舞台（巨型读数 + 防出汗微调 + 一键完成） -->
 				<view v-if="focusedSet" class="spotlight-stage" :class="{ 'is-done': focusedSet.done }">
 					<view class="spot-top">
@@ -402,6 +416,19 @@
 							<text>···</text>
 						</view>
 					</view>
+				</view>
+
+				<!-- 渐进超负荷智能建议 -->
+				<view
+					v-if="getOverloadSuggestion(item)"
+					class="ex-overload-bar"
+					@tap.stop="applyOverloadSuggestion(eIdx)"
+				>
+					<view class="ex-ov-left">
+						<text class="ex-ov-tag">超负荷建议</text>
+						<text class="ex-ov-text tabular-nums">{{ getOverloadSuggestion(item).label }}</text>
+					</view>
+					<text class="ex-ov-apply">套用</text>
 				</view>
 
 				<!-- 上次动作备忘置顶提醒 -->
@@ -895,7 +922,8 @@
 		hasTemplateChanged,
 		loadRecentExerciseIds,
 		recordRecentExerciseIds,
-		findNextPendingSet
+		findNextPendingSet,
+		computeOverloadSuggestion
 	} from '../../utils/workoutSession'
 	import AppleIcon from '../../components/AppleIcon.vue'
 	import WorkoutPosterModal from '../../components/WorkoutPosterModal.vue'
@@ -1078,6 +1106,9 @@
 			},
 			focusedItem() {
 				return this.sessionItems[this.safeFocusEIdx] || null
+			},
+			focusedOverloadSuggestion() {
+				return this.getOverloadSuggestion(this.focusedItem)
 			},
 			safeFocusSIdx() {
 				const sets = this.focusedItem?.sets || []
@@ -1652,6 +1683,32 @@
 				item.restTime = REST_OPTIONS[(idx + 1) % REST_OPTIONS.length]
 				this.persistDraft()
 				uni.showToast({ title: `${item.exercise.name} 组间休息 ${item.restTime}s`, icon: 'none' })
+			},
+			getOverloadSuggestion(item) {
+				if (!item || !item.history) return null
+				return computeOverloadSuggestion(item.history, this.unit, this.isTimed(item.exercise))
+			},
+			applyOverloadSuggestion(eIdx) {
+				const item = this.sessionItems[eIdx]
+				const sug = this.getOverloadSuggestion(item)
+				if (!item || !sug) return
+				let updated = 0
+				item.sets.forEach(s => {
+					if (!s.done && s.set_type !== 'warmup') {
+						s.weight = sug.targetWeight
+						s.reps = sug.targetReps
+						updated++
+					}
+				})
+				if (updated === 0 && item.sets.length > 0) {
+					const last = item.sets[item.sets.length - 1]
+					last.weight = sug.targetWeight
+					last.reps = sug.targetReps
+					updated = 1
+				}
+				this.persistDraft()
+				try { uni.vibrateShort({ type: 'light' }) } catch (e) {}
+				uni.showToast({ title: `已套用 ${sug.targetWeight}${this.unit}×${sug.targetReps}`, icon: 'success' })
 			},
 			// --- 训记风底部专属键盘 & 单组操作 ---
 			openKeypad(eIdx, sIdx, field = 'weight') {
@@ -4052,5 +4109,104 @@
 		background: var(--accent-fill);
 		color: #ffffff;
 	}
+}
+
+.ck-overload-bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 14rpx;
+	padding: 16rpx 20rpx;
+	margin-bottom: 18rpx;
+	border-radius: 22rpx;
+	background: linear-gradient(135deg, rgba(48, 209, 88, 0.16), rgba(59, 130, 246, 0.14));
+	border: 1rpx solid rgba(48, 209, 88, 0.32);
+	@include press-effect;
+}
+
+.ck-ov-left {
+	display: flex;
+	flex-direction: column;
+	gap: 4rpx;
+	min-width: 0;
+}
+
+.ck-ov-tag {
+	font-size: 20rpx;
+	font-weight: 700;
+	color: #4ADE80;
+	letter-spacing: 0.5rpx;
+}
+
+.ck-ov-label {
+	font-size: 26rpx;
+	font-weight: 700;
+	color: #F8FAFC;
+}
+
+.ck-ov-reason {
+	font-size: 20rpx;
+	color: #94A3B8;
+}
+
+.ck-ov-btn {
+	flex-shrink: 0;
+	padding: 10rpx 22rpx;
+	border-radius: 999rpx;
+	background: #22C55E;
+	text {
+		font-size: 22rpx;
+		font-weight: 700;
+		color: #052E16;
+	}
+}
+
+.ex-overload-bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12rpx;
+	padding: 12rpx 18rpx;
+	margin-bottom: 14rpx;
+	border-radius: $radius-md;
+	background: rgba(52, 199, 89, 0.1);
+	border: 1rpx solid rgba(52, 199, 89, 0.22);
+	@include press-effect;
+}
+
+.ex-ov-left {
+	display: flex;
+	align-items: center;
+	gap: 10rpx;
+	min-width: 0;
+}
+
+.ex-ov-tag {
+	flex-shrink: 0;
+	font-size: 20rpx;
+	font-weight: 700;
+	color: #1B8A3C;
+	background: rgba(52, 199, 89, 0.18);
+	padding: 4rpx 12rpx;
+	border-radius: 999rpx;
+}
+
+.ex-ov-text {
+	font-size: 23rpx;
+	font-weight: 600;
+	color: $color-label;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.ex-ov-apply {
+	flex-shrink: 0;
+	font-size: 22rpx;
+	font-weight: 700;
+	color: #ffffff;
+	background: #34C759;
+	padding: 6rpx 18rpx;
+	border-radius: 999rpx;
 }
 </style>

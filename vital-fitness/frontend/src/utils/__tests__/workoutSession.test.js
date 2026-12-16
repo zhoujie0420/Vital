@@ -21,6 +21,7 @@ import {
   parseWorkoutSchedule,
   getTodaySchedulePlan,
   findNextPendingSet,
+  computeOverloadSuggestion,
   summarizeWorkoutDay,
   buildCalendarMonth,
   buildCurrentWeek,
@@ -301,5 +302,33 @@ describe('workoutSession helpers (v2.2 训记风)', () => {
       const trainingDays = Object.values(sched).filter(d => d.type === 'builtin')
       expect(trainingDays.length).toBeGreaterThanOrEqual(3)
     }
+  })
+
+  it('computes progressive overload suggestions for weighted, bodyweight, and timed lifts', () => {
+    // Reps >= 10 -> bump weight +2.5kg and drop reps by 2
+    const bumpW = computeOverloadSuggestion({
+      last_sets: [
+        { weight: 40, reps: 12, set_type: 'warmup' },
+        { weight: 80, reps: 10, set_type: 'normal' }
+      ]
+    }, 'kg', false)
+    expect(bumpW.mode).toBe('weight')
+    expect(bumpW.targetWeight).toBe('82.5')
+    expect(bumpW.targetReps).toBe('8')
+
+    // Reps < 10 -> bump reps +1 at same weight
+    const bumpR = computeOverloadSuggestion({
+      last_sets: [{ weight: 80, reps: 8, set_type: 'normal' }]
+    }, 'kg', false)
+    expect(bumpR.mode).toBe('reps')
+    expect(bumpR.targetWeight).toBe('80')
+    expect(bumpR.targetReps).toBe('9')
+
+    // Timed -> +10s
+    const timed = computeOverloadSuggestion({
+      last_sets: [{ weight: 0, reps: 60, set_type: 'normal' }]
+    }, 'kg', true)
+    expect(timed.mode).toBe('duration')
+    expect(timed.targetReps).toBe('70')
   })
 })

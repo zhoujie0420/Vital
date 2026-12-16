@@ -1,12 +1,6 @@
 <template>
-	<view class="page" :style="{ paddingTop: topPadding + 'px' }">
-		<!-- 固定顶部磨砂安全区栏：防止滚动内容与 iOS 状态栏 / 微信胶囊重叠 -->
-		<view
-			class="top-safe-header"
-			:style="{ paddingTop: statusBarHeight + 'px', height: headerBarHeight + 'px' }"
-		>
-			<text class="safe-header-title">训练</text>
-		</view>
+	<view class="page">
+		<TopSafeHeader title="训练" />
 
 		<!-- 进行中训练防丢恢复条 -->
 		<view v-if="activeDraft" class="resume-banner" @tap="resumeDraft">
@@ -402,9 +396,10 @@
 	import AppleIcon from '../../components/AppleIcon.vue'
 	import TemplateEditorModal from '../../components/TemplateEditorModal.vue'
 	import { getShareAppMessage, getShareTimeline } from '../../utils/share'
+	import TopSafeHeader from '../../components/TopSafeHeader.vue'
 
 	export default {
-		components: { AppleIcon, TemplateEditorModal },
+		components: { AppleIcon, TemplateEditorModal, TopSafeHeader },
 		data() {
 			const now = new Date()
 			return {
@@ -465,19 +460,6 @@
 			this.loadMore()
 		},
 		computed: {
-			statusBarHeight() {
-				const app = getApp()
-				return app.globalData?.statusBarHeight ?? 0
-			},
-			headerBarHeight() {
-				const app = getApp()
-				const custom = app.globalData?.customBarHeight || 88
-				// H5 无微信胶囊时保留紧凑 52px 顶栏高度
-				return Math.max(52, custom)
-			},
-			topPadding() {
-				return this.headerBarHeight + 12
-			},
 			isGuest() {
 				return !checkLoggedIn()
 			},
@@ -809,47 +791,6 @@
 	padding-bottom: calc(220rpx + env(safe-area-inset-bottom));
 	min-height: 100vh;
 	background: $color-bg;
-}
-
-.top-safe-header {
-	position: fixed;
-	top: 0;
-	left: 0;
-	right: 0;
-	z-index: 80;
-	display: flex;
-	align-items: center;
-	padding-left: $spacing-lg;
-	padding-right: 210rpx;
-	background: rgba(242, 242, 247, 0.88);
-	backdrop-filter: blur(22px);
-	-webkit-backdrop-filter: blur(22px);
-	border-bottom: 0.5rpx solid rgba(60, 60, 67, 0.08);
-	box-sizing: border-box;
-}
-
-@media (prefers-color-scheme: dark) {
-	.top-safe-header {
-		background: rgba(0, 0, 0, 0.85);
-		border-bottom-color: rgba(255, 255, 255, 0.08);
-	}
-}
-
-/* #ifdef H5 */
-@media (min-width: 900px) {
-	.top-safe-header {
-		left: 248px;
-		padding-left: 32px;
-		padding-right: 32px;
-	}
-}
-/* #endif */
-
-.safe-header-title {
-	font-size: 38rpx;
-	font-weight: 700;
-	color: $color-label;
-	letter-spacing: -0.5rpx;
 }
 
 .page-header {

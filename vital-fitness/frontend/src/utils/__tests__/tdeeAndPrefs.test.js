@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { loadWorkoutPrefs, saveWorkoutPrefs, WORKOUT_PREFS_KEY } from '../workoutPrefs'
 import { calculateTDEE, buildPRHallOfFame } from '../tdeeCalc'
+import { recommendMacroFillers } from '../dietPlanCalc'
 
 describe('workoutPrefs', () => {
   beforeEach(() => {
@@ -71,5 +72,19 @@ describe('tdeeCalc & PR Hall of Fame', () => {
     expect(hall.bigThree.bwRatio).toBeCloseTo(5.53, 1)
     expect(hall.topPRs[0].name).toBe('传统硬拉')
     expect(hall.topPRs[0].bw_ratio).toBeCloseTo(2.27, 1)
+  })
+
+  it('recommends actionable macro filler snacks when protein or calories remain', () => {
+    const recs = recommendMacroFillers({
+      remainingCalories: 480,
+      remainingProtein: 36,
+      remainingCarbs: 45
+    })
+    expect(recs.length).toBeGreaterThanOrEqual(2)
+    expect(recs.some(r => r.id === 'whey')).toBe(true)
+    expect(recs[0].items.length).toBeGreaterThan(0)
+
+    // No recommendations when daily calories are already full
+    expect(recommendMacroFillers({ remainingCalories: 40, remainingProtein: 30, remainingCarbs: 20 })).toEqual([])
   })
 })

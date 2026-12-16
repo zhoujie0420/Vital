@@ -1,8 +1,6 @@
 <template>
-	<view class="page" :style="{ paddingTop: topPadding + 'px' }">
-		<view class="page-header">
-			<text class="page-title">数据统计</text>
-		</view>
+	<view class="page">
+		<TopSafeHeader title="数据统计" />
 
 		<!-- 本周健身复盘卡片 + 一键生成周报海报 -->
 		<view class="weekly-card" v-if="weeklyReport">
@@ -449,9 +447,10 @@
 	import AppleIcon from '../../components/AppleIcon.vue'
 	import TrendLineChart from '../../components/TrendLineChart.vue'
 	import WeeklyReportModal from '../../components/WeeklyReportModal.vue'
+	import TopSafeHeader from '../../components/TopSafeHeader.vue'
 
 	export default {
-		components: { AppleIcon, TrendLineChart, WeeklyReportModal },
+		components: { AppleIcon, TrendLineChart, WeeklyReportModal, TopSafeHeader },
 		data() {
 			return {
 				stats: {},

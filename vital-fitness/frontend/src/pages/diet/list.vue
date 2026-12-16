@@ -1,12 +1,13 @@
 <template>
-	<view class="page" :style="{ paddingTop: topPadding + 'px' }">
-		<view class="page-header">
-			<text class="page-title">饮食记录</text>
-			<view class="header-action-pill" @tap="goToPlan">
-				<AppleIcon name="target" color="#0062CE" :size="28" />
-				<text class="header-action">饮食方案</text>
-			</view>
-		</view>
+	<view class="page">
+		<TopSafeHeader title="饮食记录">
+			<template #right>
+				<view class="header-action-pill" @tap="goToPlan">
+					<AppleIcon name="target" color="#0062CE" :size="24" />
+					<text class="header-action">饮食方案</text>
+				</view>
+			</template>
+		</TopSafeHeader>
 
 		<!-- 日期切换条 -->
 		<view class="date-switcher">
@@ -88,6 +89,35 @@
 			<view class="plan-hint" @tap="goToPlan">
 				<text class="plan-hint-text">设置饮食目标后可查看进度</text>
 				<text class="plan-hint-link">去设置 ›</text>
+			</view>
+		</view>
+
+		<!-- 今日缺口智能补餐推荐（有饮食方案且存在热量/营养缺口时展示） -->
+		<view class="filler-card" v-if="hasPlan && macroFillers.length > 0">
+			<view class="filler-head">
+				<view class="filler-head-left">
+					<AppleIcon name="sparkles" color="#0062CE" :size="26" />
+					<text class="filler-title">{{ isTodaySelected ? '今日' : selectedDateLabel }}缺口智能补餐</text>
+				</view>
+				<text class="filler-sub tabular-nums">差蛋白 {{ Math.max(0, Math.round(targetProtein - (parseFloat(todayProtein) || 0))) }}g · 余 {{ remainingCal }} kcal</text>
+			</view>
+			<view class="filler-list">
+				<view v-for="rec in macroFillers" :key="rec.id" class="filler-row">
+					<view class="filler-info">
+						<view class="filler-top-line">
+							<text class="filler-name">{{ rec.title }}</text>
+							<text class="filler-tag">{{ rec.tag }}</text>
+						</view>
+						<text class="filler-macros tabular-nums">{{ rec.calories }} kcal · 蛋白 {{ rec.protein }}g · 碳水 {{ rec.carbs }}g · 脂肪 {{ rec.fat }}g</text>
+					</view>
+					<view
+						class="filler-btn"
+						:class="{ loading: loggingFillerId === rec.id }"
+						@tap="quickLogFiller(rec)"
+					>
+						<text>{{ loggingFillerId === rec.id ? '记录中' : '+ 记加餐' }}</text>
+					</view>
+				</view>
 			</view>
 		</view>
 
@@ -178,13 +208,14 @@
 </template>
 
 <script>
-	import { getDietRecords } from '../../api/diet'
+	import { getDietRecords, createDietRecord } from '../../api/diet'
 	import { getDailyWater, addWaterRecord, deleteWaterRecord } from '../../api/water'
 	import { useDietPlanStore } from '../../store/dietPlan'
-	import { getTodayTargets } from '../../utils/dietPlanCalc'
+	import { getTodayTargets, recommendMacroFillers } from '../../utils/dietPlanCalc'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
 	import { getShareAppMessage, getShareTimeline } from '../../utils/share'
 	import AppleIcon from '../../components/AppleIcon.vue'
+	import TopSafeHeader from '../../components/TopSafeHeader.vue'
 
 	function toLocalDateKey(input = new Date()) {
 		const d = input instanceof Date ? input : new Date(input)
@@ -193,12 +224,13 @@
 	}
 
 	export default {
-		components: { AppleIcon },
+		components: { AppleIcon, TopSafeHeader },
 		data() {
 			const today = toLocalDateKey()
 			return {
 				dietList: [], page: 1, pageSize: 50, total: 0, loading: false,
 				showHistory: false,
+				loggingFillerId: '',
 				todayKey: today,
 				selectedDate: today,
 				waterTotal: 0, waterGoal: 2000, waterRecords: [],
@@ -211,10 +243,6 @@
 			}
 		},
 		computed: {
-			topPadding() {
-				const app = getApp()
-				return (app.globalData?.customBarHeight || 88) + 8
-			},
 			isTodaySelected() {
 				return this.selectedDate === this.todayKey
 			},
@@ -249,6 +277,14 @@
 			targetProtein() { return this.planTargets?.protein || 120 },
 			targetCarbs() { return this.planTargets?.carbs || 250 },
 			targetFat() { return this.planTargets?.fat || 65 },
+			macroFillers() {
+				if (!this.hasPlan) return []
+				return recommendMacroFillers({
+					remainingCalories: this.remainingCal,
+					remainingProtein: Math.round(this.targetProtein - (parseFloat(this.todayProtein) || 0)),
+					remainingCarbs: Math.round(this.targetCarbs - (parseFloat(this.todayCarbs) || 0))
+				})
+			},
 			pieStyle() {
 				const p = parseFloat(this.todayProtein) * 4 || 0
 				const c = parseFloat(this.todayCarbs) * 4 || 0
@@ -371,6 +407,31 @@
 				if (!checkLoggedIn()) { requireLogin(); return }
 				uni.navigateTo({ url: `/pages/diet/add?meal=${mealType || ''}&date=${this.selectedDate}` })
 			},
+			async quickLogFiller(rec) {
+				if (!rec || this.loggingFillerId) return
+				if (!checkLoggedIn()) { requireLogin(); return }
+				this.loggingFillerId = rec.id
+				try {
+					const isoDate = this.isTodaySelected
+						? new Date().toISOString()
+						: new Date(`${this.selectedDate}T12:00:00`).toISOString()
+					await createDietRecord({
+						record_date: isoDate,
+						meal_type: 'snack',
+						food_items: JSON.stringify(rec.items || []),
+						total_calories: rec.calories,
+						protein: rec.protein,
+						carbs: rec.carbs,
+						fat: rec.fat,
+						notes: '智能补餐推荐'
+					})
+					uni.showToast({ title: '已一键记入加餐', icon: 'success' })
+					this.page = 1
+					await this.load()
+				} catch (e) {} finally {
+					this.loggingFillerId = ''
+				}
+			},
 			goToPlan() { uni.navigateTo({ url: '/pages/diet/plan' }) },
 			goToDetail(date) {
 				if (!checkLoggedIn()) { requireLogin(); return }
@@ -385,22 +446,18 @@
 
 .page { padding: 0 $spacing-lg; padding-bottom: calc(220rpx + env(safe-area-inset-bottom)); min-height: 100vh; background: $color-bg; }
 
-.page-header {
-	display: flex; justify-content: space-between; align-items: center; margin-bottom: $spacing-lg;
-	.page-title { @include page-title; }
-	.header-action-pill {
-		display: inline-flex;
-		align-items: center;
-		gap: $spacing-xs;
-		padding: $spacing-xs $spacing-md;
-		min-height: 72rpx;
-		background: var(--accent-tint);
-		border-radius: $radius-full;
-		cursor: pointer;
-		@include press-effect;
-	}
-	.header-action { font-size: $font-footnote; color: var(--accent-text); font-weight: 600; }
+.header-action-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 6rpx;
+	padding: 8rpx 20rpx;
+	min-height: 56rpx;
+	background: var(--accent-tint);
+	border-radius: $radius-full;
+	cursor: pointer;
+	@include press-effect;
 }
+.header-action { font-size: $font-caption1; color: var(--accent-text); font-weight: 600; }
 
 // ========== Date Switcher ==========
 .date-switcher {
@@ -872,5 +929,104 @@
 .empty {
 	@include empty-state;
 	.empty-icon-letter { font-size: 44rpx; font-weight: 700; color: $color-label-quaternary; }
+}
+
+// ========== Smart Macro Fillers Card ==========
+.filler-card {
+	@include card;
+	padding: $spacing-md $spacing-lg;
+	margin-bottom: $spacing-md;
+}
+
+.filler-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12rpx;
+	margin-bottom: $spacing-sm;
+}
+
+.filler-head-left {
+	display: flex;
+	align-items: center;
+	gap: 8rpx;
+}
+
+.filler-title {
+	font-size: $font-subhead;
+	font-weight: 700;
+	color: $color-label;
+}
+
+.filler-sub {
+	font-size: 20rpx;
+	font-weight: 600;
+	color: var(--accent-text);
+}
+
+.filler-list {
+	display: flex;
+	flex-direction: column;
+	gap: 12rpx;
+}
+
+.filler-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 14rpx;
+	padding: 14rpx 16rpx;
+	border-radius: $radius-md;
+	background: $color-bg-grouped;
+}
+
+.filler-info {
+	flex: 1;
+	min-width: 0;
+}
+
+.filler-top-line {
+	display: flex;
+	align-items: center;
+	gap: 10rpx;
+	flex-wrap: wrap;
+}
+
+.filler-name {
+	font-size: $font-footnote;
+	font-weight: 700;
+	color: $color-label;
+}
+
+.filler-tag {
+	font-size: 18rpx;
+	font-weight: 700;
+	color: var(--accent-text);
+	background: var(--accent-tint);
+	padding: 2rpx 10rpx;
+	border-radius: 999rpx;
+}
+
+.filler-macros {
+	display: block;
+	font-size: 20rpx;
+	color: $color-label-secondary;
+	margin-top: 4rpx;
+}
+
+.filler-btn {
+	flex-shrink: 0;
+	padding: 10rpx 18rpx;
+	border-radius: 999rpx;
+	background: var(--accent-fill);
+	@include press-effect;
+	text {
+		font-size: 22rpx;
+		font-weight: 700;
+		color: #ffffff;
+	}
+	&.loading {
+		opacity: 0.6;
+	}
 }
 </style>

@@ -6,9 +6,20 @@
  * type 取值：feature(新增) / improvement(优化) / fix(修复) / security(安全)
  */
 
-export const CURRENT_VERSION = '2.12.1'
+export const CURRENT_VERSION = '2.13.0'
 
 export const CHANGELOG = [
+  {
+    version: '2.13.0',
+    date: '2026-12-16',
+    title: '全 Tab 顶部安全区防遮挡、渐进超负荷教练与饮食智能补餐',
+    changes: [
+      { type: 'improvement', text: '全应用 5 大 Tab 页（首页/训练/饮食/统计/我的）统一升级固定磨砂安全区顶栏（TopSafeHeader），彻底消除滑动内容与 iOS 状态栏、微信胶囊按钮重叠，并完美适配桌面宽屏侧边栏' },
+      { type: 'feature', text: '训练中新增「渐进超负荷智能教练（双进度法）」：根据动作历史记录自动给出加重量或冲刺次数建议，支持在专注训练舱与全景列表卡片中一键套用至未完成正式组' },
+      { type: 'feature', text: '饮食页新增「今日缺口智能补餐」卡片：启用饮食方案且存在热量/蛋白/碳水缺口时自动推荐 2–3 套科学补餐组合（乳清蛋白/鸡胸肉/香蕉希腊酸奶等），支持一键记入加餐' },
+      { type: 'improvement', text: '训练详情页每个动作卡片新增「教学 ▶」快捷入口，历史复盘时也能随时打开动态节拍器与动作示范视频' }
+    ]
+  },
   {
     version: '2.12.1',
     date: '2026-12-16',
