@@ -3,7 +3,7 @@
   "info": {
     "title": "Vital Fitness API",
     "description": "Vital Fitness 身体状态与健身训练全栈系统 REST API（支持微信小程序与 Web 端）",
-    "version": "2.9.0",
+    "version": "2.11.0",
     "contact": {
       "name": "Vital Fitness Support",
       "url": "https://api.bodysynclab.fun/"

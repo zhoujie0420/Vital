@@ -6,8 +6,10 @@ import (
 
 	"vital-fitness/backend/internal/model"
 	"vital-fitness/backend/internal/service"
+	"vital-fitness/backend/internal/utils"
 
 	"github.com/gin-gonic/gin"
+	"go.uber.org/zap"
 )
 
 type WeightHandler struct{ weightService *service.WeightService }
@@ -43,6 +45,9 @@ func (h *WeightHandler) GetList(c *gin.Context) {
 	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
 	records, total, err := h.weightService.GetList(userID, page, pageSize)
 	if err != nil {
+		if l := utils.GetLogger(); l != nil {
+			l.Error("GetWeightList failed", zap.Uint("user_id", userID), zap.Error(err))
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "查询失败"})
 		return
 	}

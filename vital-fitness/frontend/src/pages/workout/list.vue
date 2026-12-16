@@ -658,27 +658,32 @@
 			async loadMore() {
 				if (this.loading || this.workoutList.length >= this.total) return
 				this.page++
-				await this.load()
+				await this.load(false)
 			},
-			async load() {
-				if (this.loading) return
+			async load(force = false) {
+				if (!force && this.loading) return
 				if (!checkLoggedIn()) { this.loading = false; return }
+				const seq = (this._loadSeq || 0) + 1
+				this._loadSeq = seq
 				this.loading = true
 				try {
 					const category = this.currentTab === 0 ? '' : this.tabList[this.currentTab].name
 					const res = await getWorkouts({ category, page: this.page, page_size: this.pageSize })
+					if (seq !== this._loadSeq) return
 					const list = res.data || []
 					if (this.page === 1) this.workoutList = list
 					else this.workoutList = [...this.workoutList, ...list]
 					this.total = res.total || 0
 				} catch (e) {}
-				this.loading = false
+				if (seq === this._loadSeq) {
+					this.loading = false
+				}
 			},
 			changeTab(index) {
 				this.currentTab = index
 				this.page = 1
 				this.workoutList = []
-				this.load()
+				this.load(true)
 			},
 			startBlankWorkout() {
 				if (!checkLoggedIn()) { requireLogin(); return }

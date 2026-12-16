@@ -6,9 +6,20 @@
  * type 取值：feature(新增) / improvement(优化) / fix(修复) / security(安全)
  */
 
-export const CURRENT_VERSION = '2.10.0'
+export const CURRENT_VERSION = '2.11.0'
 
 export const CHANGELOG = [
+  {
+    version: '2.11.0',
+    date: '2026-12-16',
+    title: '118+ 全量动作库、动作教学与视频示范、彻底根治查询失败',
+    changes: [
+      { type: 'feature', text: '系统标准训练动作库由 56 个大幅扩充至 118 个，覆盖胸/背/腿/肩/手臂/核心/有氧 7 大部位与杠铃/哑铃/龙门架/史密斯/固定器械/自重/有氧器械，支持按肌群与器械搜索' },
+      { type: 'feature', text: '训练中新增「动作教学与视频示范」弹窗：内置动态发力节拍器（如 3-1-1-0 离心/停顿/向心实时跟练）、主练与协同肌群标注、标准 3–4 步动作指南、呼吸要点与常见避坑，支持页内播放直链 MP4 示范视频及一键直达真人高清教学' },
+      { type: 'fix', text: '全面加固后端查询与连接池稳定性：修复 GORM Count/Find 共享语句污染、兼容历史 NULL user_id 数据、缩短 MySQL 空闲连接回收周期防断连 EOF，并补齐服务端错误日志' },
+      { type: 'fix', text: '前端请求层自动清理微信小程序 undefined 空参数并为 GET 查询增加瞬时 5xx/弱网静默重试，同时修复训练日志快速切换部位筛选时的并发竞态问题' }
+    ]
+  },
   {
     version: '2.10.0',
     date: '2026-12-15',

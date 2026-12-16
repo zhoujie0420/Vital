@@ -102,6 +102,7 @@
 								· PR {{ formatPrBadge(focusedItem.history) }}
 							</text>
 							<text class="ck-archive-link">档案 ›</text>
+							<text class="ck-tut-link" @tap.stop="openTutorialForExercise(focusedItem.exercise)">教学 ▶</text>
 						</view>
 					</view>
 					<view class="ck-header-right">
@@ -371,6 +372,7 @@
 							<text class="ex-name">{{ item.exercise.name }}</text>
 							<text class="ex-cat">{{ item.exercise.category || '力量' }}</text>
 							<text class="ex-hist-link">档案 ›</text>
+							<text class="ex-tut-link" @tap.stop="openTutorialForExercise(item.exercise)">教学 ▶</text>
 						</view>
 						<view class="ex-sub-row">
 							<text class="ex-vol tabular-nums">有效容量 {{ getItemDisplayVolume(item) }} {{ unit }}</text>
@@ -629,13 +631,13 @@
 			<view class="picker-sheet" @tap.stop>
 				<view class="sheet-handle"></view>
 				<view class="sheet-head">
-					<text class="sheet-title">{{ replaceTargetIdx >= 0 ? '替换训练动作' : '选择训练动作（可多选）' }}</text>
+					<text class="sheet-title">{{ replaceTargetIdx >= 0 ? '替换训练动作' : `选择动作（共 ${filteredExercises.length} 个）` }}</text>
 					<text class="sheet-close" @tap="showExercisePicker = false">关闭</text>
 				</view>
 
 				<view class="picker-search">
 					<AppleIcon name="search" color="#8E8E93" :size="28" />
-					<input v-model="exSearch" class="picker-search-input" placeholder="搜索动作或器械（如 卧推 / 哑铃 / 龙门架）" />
+					<input v-model="exSearch" class="picker-search-input" placeholder="搜索动作、肌群或器械（如 上胸 / 哑铃 / 龙门架）" />
 				</view>
 
 				<!-- 最近练过快捷芯片 -->
@@ -678,10 +680,12 @@
 							<view class="pi-name-row">
 								<text class="pi-name">{{ ex.name }}</text>
 								<text v-if="ex.is_custom" class="pi-custom-tag">自定义</text>
+								<text v-else-if="ex.equipment" class="pi-equip-tag">{{ ex.equipment }}</text>
 							</view>
-							<text class="pi-cat">{{ ex.category }}{{ ex.description ? ' · ' + ex.description.slice(0, 18) : '' }}</text>
+							<text class="pi-cat">{{ ex.primary_muscle || ex.category }}{{ ex.difficulty ? ' · ' + ex.difficulty : '' }}</text>
 						</view>
 						<view class="pi-right-actions">
+							<text class="pi-tut-btn" @tap.stop="openTutorialForExercise(ex)">教学</text>
 							<text v-if="ex.is_custom" class="pi-del-btn" @tap.stop="confirmDeleteCustomExercise(ex)">删除</text>
 							<view v-if="replaceTargetIdx >= 0">
 								<text class="pi-add">选择</text>
@@ -832,6 +836,14 @@
 			:history="historyDrawerItem?.history || null"
 			:unit="unit"
 			@close="showHistoryDrawer = false"
+			@open-tutorial="openTutorialForExercise"
+		/>
+
+		<!-- 动作标准教学与视频示范弹窗 -->
+		<ExerciseTutorialModal
+			:visible="showTutorialModal"
+			:exercise="tutorialExercise"
+			@close="showTutorialModal = false"
 		/>
 	</view>
 </template>
@@ -880,6 +892,7 @@
 	import PlateCalculatorModal from '../../components/PlateCalculatorModal.vue'
 	import ExerciseHistoryDrawer from '../../components/ExerciseHistoryDrawer.vue'
 	import ImmersiveRestOverlay from '../../components/ImmersiveRestOverlay.vue'
+	import ExerciseTutorialModal from '../../components/ExerciseTutorialModal.vue'
 
 	function getTodayStr() {
 		const d = new Date()
@@ -890,7 +903,7 @@
 	const RPE_PREF_KEY = 'vital_workout_show_rpe_v1'
 
 	export default {
-		components: { AppleIcon, WorkoutPosterModal, WorkoutKeypad, PlateCalculatorModal, ExerciseHistoryDrawer, ImmersiveRestOverlay },
+		components: { AppleIcon, WorkoutPosterModal, WorkoutKeypad, PlateCalculatorModal, ExerciseHistoryDrawer, ImmersiveRestOverlay, ExerciseTutorialModal },
 		data() {
 			const today = getTodayStr()
 			const prefs = loadWorkoutPrefs()
@@ -937,9 +950,11 @@
 				plateTargetRef: null, // { eIdx, sIdx }
 				plateTargetWeight: 60,
 				plateTargetReps: 8,
-				// 动作历史档案抽屉
+				// 动作历史档案抽屉 & 动作教学弹窗
 				showHistoryDrawer: false,
 				historyDrawerItem: null,
+				showTutorialModal: false,
+				tutorialExercise: null,
 				// 动作选择器（多选批量添加）
 				showExercisePicker: false,
 				replaceTargetIdx: -1,
@@ -993,6 +1008,9 @@
 					const kwOk = !kw ||
 						(ex.name || '').toLowerCase().includes(kw) ||
 						(ex.category || '').toLowerCase().includes(kw) ||
+						(ex.equipment || '').toLowerCase().includes(kw) ||
+						(ex.primary_muscle || '').toLowerCase().includes(kw) ||
+						(ex.secondary_muscles || '').toLowerCase().includes(kw) ||
 						(ex.description || '').toLowerCase().includes(kw)
 					return catOk && kwOk
 				})
@@ -1168,6 +1186,13 @@
 			},
 			completeFocusedSet() {
 				this.toggleSetDone(this.safeFocusEIdx, this.safeFocusSIdx)
+			},
+			openTutorialForExercise(ex) {
+				if (!ex) return
+				this.closeKeypad()
+				this.showHistoryDrawer = false
+				this.tutorialExercise = ex
+				this.showTutorialModal = true
 			},
 			getBadge(sets, idx) { return getSetBadge(sets, idx) },
 			getItemDisplayVolume(item) {
@@ -3514,6 +3539,45 @@
 	font-weight: 600;
 	color: #60A5FA;
 	margin-left: 4rpx;
+}
+
+.ck-tut-link {
+	padding: 3rpx 12rpx;
+	border-radius: 999rpx;
+	background: rgba(48, 209, 88, 0.18);
+	color: #4ADE80;
+	font-size: 21rpx;
+	font-weight: 700;
+	margin-left: 6rpx;
+}
+
+.ex-tut-link {
+	padding: 3rpx 12rpx;
+	border-radius: 999rpx;
+	background: var(--green-tint);
+	color: $color-green;
+	font-size: 20rpx;
+	font-weight: 700;
+	flex-shrink: 0;
+}
+
+.pi-equip-tag {
+	padding: 2rpx 10rpx;
+	border-radius: 999rpx;
+	background: $color-fill;
+	color: $color-label-secondary;
+	font-size: 20rpx;
+	font-weight: 600;
+	flex-shrink: 0;
+}
+
+.pi-tut-btn {
+	font-size: 22rpx;
+	font-weight: 700;
+	color: var(--accent-text);
+	padding: 6rpx 14rpx;
+	border-radius: 999rpx;
+	background: var(--accent-tint);
 }
 
 .ck-header-right {

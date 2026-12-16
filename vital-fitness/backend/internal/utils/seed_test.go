@@ -7,8 +7,8 @@ func TestDefaultSeedDataIntegrity(t *testing.T) {
 		"胸部": true, "背部": true, "腿部": true, "肩部": true, "手臂": true, "核心": true, "有氧": true,
 	}
 	exercises := DefaultExercises()
-	if len(exercises) < 50 {
-		t.Fatalf("expected at least 50 default exercises, got %d", len(exercises))
+	if len(exercises) < 110 {
+		t.Fatalf("expected at least 110 default exercises, got %d", len(exercises))
 	}
 	seenEx := map[string]bool{}
 	for _, ex := range exercises {
@@ -17,6 +17,9 @@ func TestDefaultSeedDataIntegrity(t *testing.T) {
 		}
 		if !validExerciseCats[ex.Category] {
 			t.Fatalf("exercise %q has unexpected category %q", ex.Name, ex.Category)
+		}
+		if ex.Equipment == "" || ex.PrimaryMuscle == "" || ex.TutorialSteps == "" || ex.CommonMistakes == "" || ex.BreathingCue == "" {
+			t.Fatalf("exercise %q missing tutorial metadata", ex.Name)
 		}
 		if seenEx[ex.Name] {
 			t.Fatalf("duplicate default exercise: %q", ex.Name)

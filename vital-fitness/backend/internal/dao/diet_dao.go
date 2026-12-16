@@ -31,10 +31,19 @@ func (d *DietDAO) Update(id uint, userID uint, updates map[string]interface{}) (
 }
 
 func (d *DietDAO) FindByUserID(userID uint, page, pageSize int) ([]model.DietRecord, int64, error) {
+	if page < 1 {
+		page = 1
+	}
+	if pageSize <= 0 || pageSize > 200 {
+		pageSize = 20
+	}
 	var records []model.DietRecord
 	var total int64
-	d.db.Model(&model.DietRecord{}).Where("user_id = ?", userID).Count(&total)
-	err := d.db.Where("user_id = ?", userID).Order("record_date DESC, created_at DESC").
+	base := d.db.Session(&gorm.Session{}).Model(&model.DietRecord{}).Where("user_id = ?", userID)
+	if err := base.Session(&gorm.Session{}).Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	err := base.Session(&gorm.Session{}).Order("record_date DESC, created_at DESC").
 		Offset((page - 1) * pageSize).Limit(pageSize).Find(&records).Error
 	return records, total, err
 }
@@ -42,14 +51,14 @@ func (d *DietDAO) FindByUserID(userID uint, page, pageSize int) ([]model.DietRec
 // Food 相关
 func (d *DietDAO) FindFoods(keyword string, category string, userID uint) ([]model.Food, error) {
 	var foods []model.Food
-	query := d.db.Where("user_id = 0 OR user_id = ?", userID)
-	if keyword != "" {
+	query := d.db.Session(&gorm.Session{}).Where("user_id IS NULL OR user_id = 0 OR user_id = ?", userID)
+	if keyword != "" && keyword != "undefined" {
 		query = query.Where("name LIKE ?", "%"+keyword+"%")
 	}
-	if category != "" && category != "全部" {
+	if category != "" && category != "全部" && category != "undefined" {
 		query = query.Where("category = ?", category)
 	}
-	err := query.Order("is_custom ASC, category, name").Limit(100).Find(&foods).Error
+	err := query.Order("is_custom ASC, category, name").Limit(200).Find(&foods).Error
 	return foods, err
 }
 

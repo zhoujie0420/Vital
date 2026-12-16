@@ -6,8 +6,10 @@ import (
 
 	"vital-fitness/backend/internal/model"
 	"vital-fitness/backend/internal/service"
+	"vital-fitness/backend/internal/utils"
 
 	"github.com/gin-gonic/gin"
+	"go.uber.org/zap"
 )
 
 type DietHandler struct{ dietService *service.DietService }
@@ -61,6 +63,9 @@ func (h *DietHandler) GetRecords(c *gin.Context) {
 	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
 	records, total, err := h.dietService.GetRecords(userID, page, pageSize)
 	if err != nil {
+		if l := utils.GetLogger(); l != nil {
+			l.Error("GetDietRecords failed", zap.Uint("user_id", userID), zap.Error(err))
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "查询失败"})
 		return
 	}
@@ -73,6 +78,9 @@ func (h *DietHandler) GetFoods(c *gin.Context) {
 	category := c.Query("category")
 	foods, err := h.dietService.GetFoods(keyword, category, userID)
 	if err != nil {
+		if l := utils.GetLogger(); l != nil {
+			l.Error("GetFoods failed", zap.Uint("user_id", userID), zap.String("category", category), zap.Error(err))
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "查询失败"})
 		return
 	}

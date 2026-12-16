@@ -6,8 +6,10 @@ import (
 
 	"vital-fitness/backend/internal/model"
 	"vital-fitness/backend/internal/service"
+	"vital-fitness/backend/internal/utils"
 
 	"github.com/gin-gonic/gin"
+	"go.uber.org/zap"
 )
 
 type WorkoutHandler struct {
@@ -56,6 +58,9 @@ func (h *WorkoutHandler) GetWorkouts(c *gin.Context) {
 
 	workouts, total, err := h.workoutService.GetWorkouts(userID, category, page, pageSize)
 	if err != nil {
+		if l := utils.GetLogger(); l != nil {
+			l.Error("GetWorkouts failed", zap.Uint("user_id", userID), zap.String("category", category), zap.Error(err))
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "查询失败"})
 		return
 	}
@@ -119,6 +124,9 @@ func (h *WorkoutHandler) GetExercises(c *gin.Context) {
 	category := c.Query("category")
 	exercises, err := h.workoutService.GetExercises(userID, category)
 	if err != nil {
+		if l := utils.GetLogger(); l != nil {
+			l.Error("GetExercises failed", zap.Uint("user_id", userID), zap.String("category", category), zap.Error(err))
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "查询失败"})
 		return
 	}

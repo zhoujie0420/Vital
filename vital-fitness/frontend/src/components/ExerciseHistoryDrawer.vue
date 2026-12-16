@@ -7,7 +7,10 @@
 					<text class="drawer-title">{{ exercise?.name || '动作档案' }}</text>
 					<text class="drawer-sub">{{ exercise?.category || '力量' }} · 累计训练 {{ history?.total_sessions || 0 }} 次</text>
 				</view>
-				<text class="drawer-close" @tap="$emit('close')">关闭</text>
+				<view class="drawer-head-right">
+					<text class="drawer-tut-btn" @tap="$emit('open-tutorial', exercise)">教学 ▶</text>
+					<text class="drawer-close" @tap="$emit('close')">关闭</text>
+				</view>
 			</view>
 
 			<!-- 核心 PR 指标 -->
@@ -78,7 +81,7 @@ export default {
 		history: { type: Object, default: null },
 		unit: { type: String, default: 'kg' }
 	},
-	emits: ['close'],
+	emits: ['close', 'open-tutorial'],
 	computed: {
 		maxWeightText() {
 			if (!this.history || !this.history.total_sessions) return '--'
@@ -166,6 +169,21 @@ export default {
 	font-size: $font-caption1;
 	color: $color-label-tertiary;
 	margin-top: 4rpx;
+}
+
+.drawer-head-right {
+	display: flex;
+	align-items: center;
+	gap: 14rpx;
+}
+
+.drawer-tut-btn {
+	padding: 8rpx 18rpx;
+	border-radius: 999rpx;
+	background: var(--accent-tint);
+	color: var(--accent-text);
+	font-size: 23rpx;
+	font-weight: 700;
 }
 
 .drawer-close {

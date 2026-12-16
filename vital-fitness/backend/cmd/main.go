@@ -45,7 +45,7 @@ func main() {
 	defer sqlDB.Close()
 
 	// 自动迁移数据库表
-	db.AutoMigrate(
+	if err := db.AutoMigrate(
 		&model.User{},
 		&model.Exercise{},
 		&model.Workout{},
@@ -56,7 +56,9 @@ func main() {
 		&model.WaterRecord{},
 		&model.WorkoutTemplate{},
 		&model.MealCombo{},
-	)
+	); err != nil {
+		utils.GetLogger().Error("database auto migrate failed: " + err.Error())
+	}
 
 	// 幂等初始化系统预置动作和食物数据
 	if err := utils.SeedDefaultData(db); err != nil {

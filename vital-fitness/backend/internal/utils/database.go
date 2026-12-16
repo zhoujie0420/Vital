@@ -13,9 +13,9 @@ import (
 
 var db *gorm.DB
 
-// InitDatabase 初始化数据库连接（带重试）
+// InitDatabase 初始化数据库连接（带重试与防断开连接池配置）
 func InitDatabase(cfg config.Database) *gorm.DB {
-	dsn := fmt.Sprintf("%s:%s@tcp(%s:%s)/%s?charset=utf8mb4&parseTime=True&loc=Local",
+	dsn := fmt.Sprintf("%s:%s@tcp(%s:%s)/%s?charset=utf8mb4&parseTime=True&loc=Local&timeout=10s&readTimeout=15s&writeTimeout=15s",
 		cfg.User, cfg.Password, cfg.Host, cfg.Port, cfg.Name)
 
 	var err error
@@ -38,9 +38,11 @@ func InitDatabase(cfg config.Database) *gorm.DB {
 		GetLogger().Fatal("failed to get sql db", zap.Error(err))
 	}
 
-	sqlDB.SetMaxIdleConns(10)
-	sqlDB.SetMaxOpenConns(100)
-	sqlDB.SetConnMaxLifetime(time.Hour)
+	// 短生命周期 + 空闲超时，防止 MySQL wait_timeout 断开后复用到失效连接导致偶发"查询失败"
+	sqlDB.SetMaxIdleConns(5)
+	sqlDB.SetMaxOpenConns(50)
+	sqlDB.SetConnMaxIdleTime(2 * time.Minute)
+	sqlDB.SetConnMaxLifetime(10 * time.Minute)
 
 	GetLogger().Info("database connected successfully")
 	return db

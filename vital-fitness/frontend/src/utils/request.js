@@ -11,14 +11,33 @@ BASE_URL = '/api/v1'
 
 let isShowing401Modal = false
 
+function cleanQueryData(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return data || {}
+  const cleaned = {}
+  for (const key of Object.keys(data)) {
+    const val = data[key]
+    if (val !== undefined && val !== null) {
+      cleaned[key] = val
+    }
+  }
+  return cleaned
+}
+
 const request = (options) => {
-  return new Promise((resolve, reject) => {
+  const method = (options.method || 'GET').toUpperCase()
+  const maxRetries = typeof options.retries === 'number'
+    ? options.retries
+    : (method === 'GET' ? 1 : 0)
+
+  const attempt = (retryLeft) => new Promise((resolve, reject) => {
     const token = uni.getStorageSync('token')
+    const reqData = method === 'GET' ? cleanQueryData(options.data) : (options.data || {})
 
     uni.request({
       url: BASE_URL + options.url,
-      method: options.method || 'GET',
-      data: options.data || {},
+      method,
+      data: reqData,
+      timeout: options.timeout || 15000,
       header: {
         'Content-Type': 'application/json',
         ...(token ? { 'Authorization': 'Bearer ' + token } : {}),
@@ -59,6 +78,13 @@ const request = (options) => {
         if (res.statusCode >= 200 && res.statusCode < 300) {
           resolve(res.data)
         } else {
+          // 幂等 GET 遇瞬时 5xx 自动静默重试一次，避免弱网/瞬断直接弹"查询失败"
+          if (res.statusCode >= 500 && retryLeft > 0) {
+            setTimeout(() => {
+              attempt(retryLeft - 1).then(resolve).catch(reject)
+            }, 350)
+            return
+          }
           const msg = (res.data && res.data.message) || '请求失败'
           if (!options.silent) {
             uni.showToast({ title: msg, icon: 'none' })
@@ -69,6 +95,12 @@ const request = (options) => {
         }
       },
       fail: (err) => {
+        if (retryLeft > 0) {
+          setTimeout(() => {
+            attempt(retryLeft - 1).then(resolve).catch(reject)
+          }, 350)
+          return
+        }
         if (!options.silent) {
           uni.showToast({ title: '网络异常，请稍后重试', icon: 'none' })
         }
@@ -79,6 +111,8 @@ const request = (options) => {
       }
     })
   })
+
+  return attempt(maxRetries)
 }
 
 export const get = (url, data, opts = {}) => request({ url, method: 'GET', data, ...opts })
