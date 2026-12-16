@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="800" viewBox="0 0 1000 800">
+  <defs>
+    <filter id="cardShadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="18" stdDeviation="28" flood-color="#000000" flood-opacity="0.07"/>
+    </filter>
+    <linearGradient id="ringRed" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF3B30"/>
+      <stop offset="100%" stop-color="#FF2D55"/>
+    </linearGradient>
+    <linearGradient id="ringGreen" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#30D158"/>
+      <stop offset="100%" stop-color="#34C759"/>
+    </linearGradient>
+    <linearGradient id="ringBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0A84FF"/>
+      <stop offset="100%" stop-color="#0062CE"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Apple Grouped Background -->
+  <rect width="1000" height="800" fill="#F2F2F7"/>
+
+  <!-- Elevated Card -->
+  <rect x="64" y="72" width="872" height="656" rx="44" fill="#FFFFFF" stroke="#E5E5EA" stroke-width="1.5" filter="url(#cardShadow)"/>
+
+  <!-- Left Visual: Apple Fitness Concentric SVG Activity Rings -->
+  <g transform="translate(284, 400)">
+    <!-- Soft dark ring container card -->
+    <rect x="-176" y="-216" width="352" height="432" rx="34" fill="#1C1C1E"/>
+    <text x="0" y="-158" text-anchor="middle" fill="#EBEBF5" fill-opacity="0.65" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', sans-serif" font-size="22" font-weight="600" letter-spacing="1">今日摘要</text>
+
+    <!-- Tracks -->
+    <circle cx="0" cy="10" r="126" fill="none" stroke="#FF2D55" stroke-opacity="0.20" stroke-width="24"/>
+    <circle cx="0" cy="10" r="94" fill="none" stroke="#34C759" stroke-opacity="0.20" stroke-width="24"/>
+    <circle cx="0" cy="10" r="62" fill="none" stroke="#0A84FF" stroke-opacity="0.22" stroke-width="24"/>
+
+    <!-- Active Progress Arcs (rotated -90deg so top is 12 o'clock) -->
+    <!-- Outer: 88% -->
+    <circle cx="0" cy="10" r="126" fill="none" stroke="url(#ringRed)" stroke-width="24" stroke-linecap="round"
+            stroke-dasharray="697 792" transform="rotate(-90 0 10)"/>
+    <!-- Middle: 78% -->
+    <circle cx="0" cy="10" r="94" fill="none" stroke="url(#ringGreen)" stroke-width="24" stroke-linecap="round"
+            stroke-dasharray="461 591" transform="rotate(-90 0 10)"/>
+    <!-- Inner: 72% -->
+    <circle cx="0" cy="10" r="62" fill="none" stroke="url(#ringBlue)" stroke-width="24" stroke-linecap="round"
+            stroke-dasharray="281 390" transform="rotate(-90 0 10)"/>
+
+    <!-- Mini Legend Dots -->
+    <g transform="translate(0, 174)">
+      <circle cx="-106" cy="0" r="6" fill="#FF2D55"/>
+      <text x="-94" y="6" fill="#FFFFFF" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="18" font-weight="500">训练</text>
+      <circle cx="-16" cy="0" r="6" fill="#34C759"/>
+      <text x="-4" y="6" fill="#FFFFFF" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="18" font-weight="500">饮食</text>
+      <circle cx="74" cy="0" r="6" fill="#0A84FF"/>
+      <text x="86" y="6" fill="#FFFFFF" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="18" font-weight="500">体重</text>
+    </g>
+  </g>
+
+  <!-- Right Copy Column -->
+  <g transform="translate(492, 208)">
+    <!-- Eyebrow pill -->
+    <rect x="0" y="0" width="212" height="44" rx="22" fill="#007AFF" fill-opacity="0.10"/>
+    <text x="106" y="29" text-anchor="middle" fill="#0062CE" font-family="-apple-system, 'SF Pro Text', sans-serif" font-size="19" font-weight="700" letter-spacing="1.2">VITAL FITNESS</text>
+
+    <!-- Title -->
+    <text x="0" y="118" fill="#000000" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="44" font-weight="700" letter-spacing="-0.5">训练 · 饮食 · 体重</text>
+
+    <!-- Subtitle -->
+    <text x="0" y="176" fill="#3C3C43" fill-opacity="0.78" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="26" font-weight="500">逐组记 PR · 碳循环自动算</text>
+    <text x="0" y="216" fill="#3C3C43" fill-opacity="0.78" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="26" font-weight="500">清爽克制的身体状态记录</text>
+
+    <!-- Divider -->
+    <line x1="0" y1="268" x2="386" y2="268" stroke="#E5E5EA" stroke-width="1.5"/>
+
+    <!-- Feature Pills -->
+    <g transform="translate(0, 304)">
+      <rect x="0" y="0" width="124" height="52" rx="26" fill="#F2F2F7"/>
+      <text x="62" y="34" text-anchor="middle" fill="#1C1C1E" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="22" font-weight="600">无广告</text>
+
+      <rect x="142" y="0" width="204" height="52" rx="26" fill="#0071EC"/>
+      <text x="244" y="34" text-anchor="middle" fill="#FFFFFF" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="22" font-weight="600">微信即开即用</text>
+    </g>
+  </g>
+</svg>

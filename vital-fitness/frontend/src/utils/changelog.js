@@ -6,9 +6,18 @@
  * type 取值：feature(新增) / improvement(优化) / fix(修复) / security(安全)
  */
 
-export const CURRENT_VERSION = '2.12.0'
+export const CURRENT_VERSION = '2.12.1'
 
 export const CHANGELOG = [
+  {
+    version: '2.12.1',
+    date: '2026-12-16',
+    title: '全站微信分享与用户反馈入口上线',
+    changes: [
+      { type: 'feature', text: '7 大核心页面（首页、训练、饮食、饮食规划、体重、统计、我的）全面接入微信转发好友与朋友圈分享，配备专属 5:4 品牌分享卡片' },
+      { type: 'feature', text: '「我的」页新增「推荐给健身搭子」一键分享入口，设置页新增微信原生「意见与反馈」入口，并放开游客浏览设置、饮食规划与统计页' }
+    ]
+  },
   {
     version: '2.12.0',
     date: '2026-12-16',

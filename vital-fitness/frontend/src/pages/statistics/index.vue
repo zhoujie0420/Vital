@@ -442,6 +442,7 @@
 	import { getStats, getExerciseProgress, getWeeklyReport, getWeeklyCoach } from '../../api/stats'
 	import { useUserStore } from '../../store'
 	import { isLoggedIn as checkLoggedIn } from '../../utils/authGuard'
+	import { getShareAppMessage, getShareTimeline } from '../../utils/share'
 	import { BODY_MEASUREMENT_FIELDS, formatShortDate, formatVolume, getMuscleColor } from '../../utils/statsChart'
 	import { formatDurationLabel } from '../../utils/workoutSession'
 	import { buildPRHallOfFame } from '../../utils/tdeeCalc'
@@ -688,6 +689,8 @@
 			}
 		},
 		onShow() { this.load() },
+		onShareAppMessage() { return getShareAppMessage('statistics') },
+		onShareTimeline() { return getShareTimeline('statistics') },
 		watch: {
 			currentPeriod() { this.load() }
 		},

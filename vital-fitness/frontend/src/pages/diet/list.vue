@@ -183,6 +183,7 @@
 	import { useDietPlanStore } from '../../store/dietPlan'
 	import { getTodayTargets } from '../../utils/dietPlanCalc'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
+	import { getShareAppMessage, getShareTimeline } from '../../utils/share'
 	import AppleIcon from '../../components/AppleIcon.vue'
 
 	function toLocalDateKey(input = new Date()) {
@@ -284,6 +285,8 @@
 		onShow() { this.refresh() },
 		onPullDownRefresh() { this.refresh().then(() => uni.stopPullDownRefresh()) },
 		onReachBottom() { this.loadMore() },
+		onShareAppMessage() { return getShareAppMessage('diet') },
+		onShareTimeline() { return getShareTimeline('diet') },
 		methods: {
 			getMealRecords(type) { return this.todayRecords.filter(r => r.meal_type === type) },
 			getMealCal(type) { return this.getMealRecords(type).reduce((s, r) => s + (r.total_calories || 0), 0).toFixed(0) },

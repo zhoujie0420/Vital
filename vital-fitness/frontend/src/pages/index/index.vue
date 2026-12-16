@@ -224,7 +224,7 @@
 
 <script setup>
 	import { ref, computed } from 'vue'
-	import { onShow } from '@dcloudio/uni-app'
+	import { onShow, onShareAppMessage, onShareTimeline } from '@dcloudio/uni-app'
 	import { useUserStore } from '../../store'
 	import { useDietPlanStore } from '../../store/dietPlan'
 	import { getDashboard } from '../../api/stats'
@@ -236,6 +236,7 @@
 	import { getTodaySchedulePlan } from '../../utils/workoutSession'
 	import { getPendingWorkoutSessions, syncPendingWorkoutSessions } from '../../utils/offlineSync'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
+	import { getShareAppMessage, getShareTimeline } from '../../utils/share'
 	import AppleIcon from '../../components/AppleIcon.vue'
 	import ActivityRings from '../../components/ActivityRings.vue'
 	import StreakCard from '../../components/StreakCard.vue'
@@ -443,6 +444,9 @@
 		loadTodayWater()
 		checkOnboardingProfile()
 	})
+
+	onShareAppMessage(() => getShareAppMessage('home'))
+	onShareTimeline(() => getShareTimeline('home'))
 
 	const loadTodayDiet = async () => {
 		if (!checkLoggedIn()) return

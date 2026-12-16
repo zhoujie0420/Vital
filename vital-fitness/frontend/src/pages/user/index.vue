@@ -105,6 +105,34 @@
 				</view>
 				<AppleIcon name="chevron-right" color="#8E8E93" :size="32" />
 			</view>
+			<!-- #ifdef MP-WEIXIN -->
+			<button class="menu-row menu-btn-row" open-type="share">
+				<view class="menu-left">
+					<view class="menu-icon icon-indigo">
+						<AppleIcon name="share" color="#ffffff" :size="32" />
+					</view>
+					<view>
+						<text class="menu-text">推荐给健身搭子</text>
+						<text class="menu-sub">分享小程序给微信好友</text>
+					</view>
+				</view>
+				<AppleIcon name="chevron-right" color="#8E8E93" :size="32" />
+			</button>
+			<!-- #endif -->
+			<!-- #ifndef MP-WEIXIN -->
+			<view class="menu-row" @tap="shareOnWeb">
+				<view class="menu-left">
+					<view class="menu-icon icon-indigo">
+						<AppleIcon name="share" color="#ffffff" :size="32" />
+					</view>
+					<view>
+						<text class="menu-text">推荐给健身搭子</text>
+						<text class="menu-sub">复制推荐文案分享给好友</text>
+					</view>
+				</view>
+				<AppleIcon name="chevron-right" color="#8E8E93" :size="32" />
+			</view>
+			<!-- #endif -->
 			<view class="menu-row last" @tap="goTo('/pages/user/settings')">
 				<view class="menu-left">
 					<view class="menu-icon icon-gray">
@@ -146,12 +174,13 @@
 
 <script setup>
 	import { computed, ref, reactive } from 'vue'
-	import { onShow } from '@dcloudio/uni-app'
+	import { onShow, onShareAppMessage, onShareTimeline } from '@dcloudio/uni-app'
 	import { useUserStore } from '../../store'
 	import { getDashboard } from '../../api/stats'
 	import { getProfile } from '../../api/user'
 	import { loadWorkoutPrefs } from '../../utils/workoutPrefs'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
+	import { getShareAppMessage, getShareTimeline } from '../../utils/share'
 	import AppleIcon from '../../components/AppleIcon.vue'
 	import TdeeCalculatorModal from '../../components/TdeeCalculatorModal.vue'
 	import PlateCalculatorModal from '../../components/PlateCalculatorModal.vue'
@@ -214,12 +243,16 @@
 		loadOverview()
 	})
 
+	onShareAppMessage(() => getShareAppMessage('user'))
+	onShareTimeline(() => getShareTimeline('user'))
+
 	const goToLogin = () => {
 		uni.navigateTo({ url: '/pages/auth/login' })
 	}
 
 	const goTo = (url) => {
-		if (!checkLoggedIn()) {
+		const guestAllowed = ['/pages/statistics/index', '/pages/user/settings', '/pages/diet/plan']
+		if (!guestAllowed.includes(url) && !checkLoggedIn()) {
 			requireLogin()
 			return
 		}
@@ -229,6 +262,14 @@
 		} else {
 			uni.navigateTo({ url })
 		}
+	}
+
+	const shareOnWeb = () => {
+		const text = 'Vital Fitness · 简洁无广告的健身训练与饮食记录，微信搜索「Vital Fitness」即可体验'
+		uni.setClipboardData({
+			data: text,
+			success: () => uni.showToast({ title: '推荐文案已复制', icon: 'success' })
+		})
 	}
 
 	const logout = () => {
@@ -370,6 +411,7 @@
 .icon-teal { background: #00A8C8; }
 .icon-orange { background: #FF9500; }
 .icon-purple { background: #AF52DE; }
+.icon-indigo { background: #5856D6; }
 .icon-gray { background: #8E8E93; }
 
 // --- Menu Card ---
@@ -378,6 +420,26 @@
 	padding: 0;
 	overflow: hidden;
 	margin-bottom: $spacing-lg;
+
+	.menu-btn-row {
+		width: 100%;
+		background: transparent;
+		border: none;
+		border-radius: 0;
+		margin: 0;
+		line-height: normal;
+		text-align: left;
+		box-sizing: border-box;
+
+		&::before { display: none; }
+		&::after {
+			top: auto;
+			width: auto;
+			transform: none;
+			border: none;
+			border-radius: 0;
+		}
+	}
 
 	.menu-row {
 		display: flex;

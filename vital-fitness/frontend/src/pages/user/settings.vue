@@ -149,6 +149,34 @@
 					<AppleIcon name="chevron-right" color="#8E8E93" :size="32" />
 				</view>
 			</view>
+			<!-- #ifdef MP-WEIXIN -->
+			<button class="menu-row menu-btn-row" open-type="feedback">
+				<view class="menu-left">
+					<view class="menu-icon icon-blue">
+						<AppleIcon name="message" color="#ffffff" :size="32" />
+					</view>
+					<view>
+						<text class="menu-text">意见与反馈</text>
+						<text class="menu-sub">缺动作/食物或功能建议随时提</text>
+					</view>
+				</view>
+				<AppleIcon name="chevron-right" color="#8E8E93" :size="32" />
+			</button>
+			<!-- #endif -->
+			<!-- #ifndef MP-WEIXIN -->
+			<view class="menu-row" @tap="openWebFeedback">
+				<view class="menu-left">
+					<view class="menu-icon icon-blue">
+						<AppleIcon name="message" color="#ffffff" :size="32" />
+					</view>
+					<view>
+						<text class="menu-text">意见与反馈</text>
+						<text class="menu-sub">缺动作/食物或功能建议随时提</text>
+					</view>
+				</view>
+				<AppleIcon name="chevron-right" color="#8E8E93" :size="32" />
+			</view>
+			<!-- #endif -->
 			<view class="menu-row last" @tap="clearCache">
 				<view class="menu-left">
 					<view class="menu-icon icon-orange">
@@ -312,6 +340,22 @@
 
 	const goBack = () => uni.navigateBack()
 	const goToChangelog = () => uni.navigateTo({ url: '/pages/user/changelog' })
+	const openWebFeedback = () => {
+		uni.showModal({
+			title: '意见与反馈',
+			content: '如果你发现缺少常练动作、常见食物，或有任何功能建议，欢迎前往项目仓库 Issues 留言或发送邮件至 1747364257@qq.com。',
+			confirmText: '复制仓库地址',
+			cancelText: '知道了',
+			success: (res) => {
+				if (res.confirm) {
+					uni.setClipboardData({
+						data: 'https://github.com/zhoujie0420/Vital/issues',
+						success: () => uni.showToast({ title: '反馈地址已复制', icon: 'success' })
+					})
+				}
+			}
+		})
+	}
 
 	const handleExportData = async () => {
 		if (exporting.value) return
@@ -452,6 +496,26 @@
 	@include card;
 	padding: 0;
 	overflow: hidden;
+
+	.menu-btn-row {
+		width: 100%;
+		background: transparent;
+		border: none;
+		border-radius: 0;
+		margin: 0;
+		line-height: normal;
+		text-align: left;
+		box-sizing: border-box;
+
+		&::before { display: none; }
+		&::after {
+			top: auto;
+			width: auto;
+			transform: none;
+			border: none;
+			border-radius: 0;
+		}
+	}
 
 	.menu-row {
 		display: flex;

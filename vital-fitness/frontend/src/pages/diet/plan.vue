@@ -56,9 +56,10 @@
 
 <script setup>
 	import { computed } from 'vue'
-	import { onShow } from '@dcloudio/uni-app'
+	import { onShow, onShareAppMessage, onShareTimeline } from '@dcloudio/uni-app'
 	import { useDietPlanStore } from '../../store/dietPlan'
 	import { PUBLIC_TEMPLATES } from '../../utils/dietPlanTemplates'
+	import { getShareAppMessage, getShareTimeline } from '../../utils/share'
 
 	const store = useDietPlanStore()
 	const systemTemplates = PUBLIC_TEMPLATES
@@ -72,6 +73,9 @@
 		store.init()
 		store.syncFromServer()
 	})
+
+	onShareAppMessage(() => getShareAppMessage('dietPlan'))
+	onShareTimeline(() => getShareTimeline('dietPlan'))
 
 	const goBack = () => uni.navigateBack()
 

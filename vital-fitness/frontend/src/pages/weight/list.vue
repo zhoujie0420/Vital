@@ -168,6 +168,7 @@
 	import { getWeights, updateWeight, deleteWeight } from '../../api/weight'
 	import { getProfile, updateProfile } from '../../api/user'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
+	import { getShareAppMessage, getShareTimeline } from '../../utils/share'
 	import { BODY_MEASUREMENT_FIELDS, extractLatestMeasurements, formatShortDate } from '../../utils/statsChart'
 	import AppleIcon from '../../components/AppleIcon.vue'
 	import TrendLineChart from '../../components/TrendLineChart.vue'
@@ -234,6 +235,8 @@
 		onShow() { this.refresh() },
 		onPullDownRefresh() { this.refresh().then(() => uni.stopPullDownRefresh()) },
 		onReachBottom() { this.loadMore() },
+		onShareAppMessage() { return getShareAppMessage('weight') },
+		onShareTimeline() { return getShareTimeline('weight') },
 		methods: {
 			async refresh() {
 				this.page = 1

@@ -401,6 +401,7 @@
 	} from '../../utils/workoutSession'
 	import AppleIcon from '../../components/AppleIcon.vue'
 	import TemplateEditorModal from '../../components/TemplateEditorModal.vue'
+	import { getShareAppMessage, getShareTimeline } from '../../utils/share'
 
 	export default {
 		components: { AppleIcon, TemplateEditorModal },
@@ -449,6 +450,8 @@
 			this.refreshOfflineQueue(true)
 			this.refresh()
 		},
+		onShareAppMessage() { return getShareAppMessage('workout') },
+		onShareTimeline() { return getShareTimeline('workout') },
 		onHide() {
 			this.stopDraftTicker()
 		},
