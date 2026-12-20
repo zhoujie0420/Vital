@@ -556,6 +556,29 @@
         "responses": { "200": { "description": "删除成功" } }
       }
     },
+    "/mcp-tokens/": {
+      "get": {
+        "tags": ["MCP"],
+        "summary": "获取当前用户的个人 MCP 访问令牌列表",
+        "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "description": "访问令牌列表与 MCP 端点地址" } }
+      },
+      "post": {
+        "tags": ["MCP"],
+        "summary": "生成新的个人 MCP 访问令牌（原始密钥仅返回一次）",
+        "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "description": "创建成功" } }
+      }
+    },
+    "/mcp-tokens/{id}": {
+      "delete": {
+        "tags": ["MCP"],
+        "summary": "吊销指定的个人 MCP 访问令牌",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "type": "integer", "required": true }],
+        "responses": { "200": { "description": "已吊销" } }
+      }
+    },
     "/water/today": {
       "get": {
         "tags": ["Water"],

@@ -29,3 +29,8 @@ export const exportMyData = () => get('/users/export')
 
 // 注销当前账号并清理关联数据
 export const deleteMyAccount = () => del('/users/account')
+
+// 个人访问令牌（MCP 外部客户端接入）
+export const listMcpTokens = () => get('/mcp-tokens/')
+export const createMcpToken = (data) => post('/mcp-tokens/', data)
+export const revokeMcpToken = (id) => del(`/mcp-tokens/${id}`)

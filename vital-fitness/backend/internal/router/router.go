@@ -45,9 +45,18 @@ func SetupRouter(mode string, wxCfg config.WeChat, dsCfg config.DashScope) *gin.
 	waterHandler := handler.NewWaterHandler()
 	statsHandler := handler.NewStatsHandler(dsCfg)
 	foodRecognitionHandler := handler.NewFoodRecognitionHandler(dsCfg)
+	apiTokenHandler := handler.NewAPITokenHandler()
+	mcpHandler := handler.NewMCPHandler()
 
 	authLimiter := middleware.RateLimitByIP(20, time.Minute)
 	aiLimiter := middleware.RateLimitByUserOrIP(10, time.Minute)
+	mcpLimiter := middleware.RateLimitByIP(60, time.Minute)
+
+	// 开放个人 MCP 端点（Streamable HTTP JSON-RPC 2.0，使用 PAT 鉴权）
+	r.GET("/api/mcp", mcpHandler.Info)
+	r.POST("/api/mcp", mcpLimiter, mcpHandler.HandleRPC)
+	r.GET("/mcp", mcpHandler.Info)
+	r.POST("/mcp", mcpLimiter, mcpHandler.HandleRPC)
 
 	// API v1 路由组
 	v1 := r.Group("/api/v1")
@@ -164,6 +173,14 @@ func SetupRouter(mode string, wxCfg config.WeChat, dsCfg config.DashScope) *gin.
 				foods.POST("/", dietHandler.CreateFood)
 				foods.DELETE("/:id", dietHandler.DeleteFood)
 				foods.POST("/recognize", aiLimiter, foodRecognitionHandler.RecognizeFood)
+			}
+
+			// 个人访问令牌（MCP / 外部客户端接入）
+			mcpTokens := authorized.Group("/mcp-tokens")
+			{
+				mcpTokens.GET("/", apiTokenHandler.List)
+				mcpTokens.POST("/", authLimiter, apiTokenHandler.Create)
+				mcpTokens.DELETE("/:id", apiTokenHandler.Revoke)
 			}
 		}
 	}

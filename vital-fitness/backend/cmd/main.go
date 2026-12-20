@@ -56,6 +56,7 @@ func main() {
 		&model.WaterRecord{},
 		&model.WorkoutTemplate{},
 		&model.MealCombo{},
+		&model.APIToken{},
 	); err != nil {
 		utils.GetLogger().Error("database auto migrate failed: " + err.Error())
 	}

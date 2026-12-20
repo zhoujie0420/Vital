@@ -1,6 +1,13 @@
 <template>
 	<view class="page">
-		<TopSafeHeader title="训练" />
+		<TopSafeHeader title="训练">
+			<template #right>
+				<view class="header-plan-pill" @tap="goToPlan">
+					<AppleIcon name="target" color="#0062CE" :size="26" />
+					<text class="header-plan-text">训练计划</text>
+				</view>
+			</template>
+		</TopSafeHeader>
 
 		<!-- 进行中训练防丢恢复条 -->
 		<view v-if="activeDraft" class="resume-banner" @tap="resumeDraft">
@@ -31,7 +38,46 @@
 			</view>
 		</view>
 
-		<!-- 训记风训练打卡日历 -->
+		<!-- 高频开练主操作区：有今日排程直接一键开练，否则自由训练 + 轻引导 -->
+		<view v-if="todaySchedule && todaySchedule.type !== 'rest'" class="hero-plan-wrap">
+			<view class="today-hero-card" @tap="startTodaySchedule">
+				<view class="thc-left">
+					<text class="thc-eyebrow">今日训练计划</text>
+					<text class="thc-title">{{ todaySchedule.title }}</text>
+				</view>
+				<view class="thc-cta">
+					<AppleIcon name="play" color="#ffffff" :size="26" />
+					<text>开练</text>
+				</view>
+			</view>
+			<view class="hero-sub-actions">
+				<view class="sub-action-btn" @tap="startBlankWorkout">
+					<text>{{ activeDraft ? '开始新的自由训练' : '开始自由训练' }}</text>
+				</view>
+				<view class="sub-action-btn secondary" @tap="goToPlan">
+					<text>换模板 / 排程 ›</text>
+				</view>
+			</view>
+		</view>
+		<view v-else class="hero-free-wrap">
+			<view v-if="todaySchedule && todaySchedule.type === 'rest'" class="rest-notice" @tap="goToPlan">
+				<view class="rn-left">
+					<view class="rn-dot"></view>
+					<text class="rn-text">今日排程：休息日（主动恢复）</text>
+				</view>
+				<text class="rn-link">调整 ›</text>
+			</view>
+			<view class="start-hero-btn" @tap="startBlankWorkout">
+				<AppleIcon name="play" color="#ffffff" :size="30" />
+				<text class="start-hero-text">{{ activeDraft ? '开始新的自由训练' : '开始自由训练' }}</text>
+			</view>
+			<view v-if="!todaySchedule" class="plan-guide-strip" @tap="goToPlan">
+				<text class="pg-text">规划每周分化与 16 套全分化训练模板</text>
+				<text class="pg-link">去设置 ›</text>
+			</view>
+		</view>
+
+		<!-- 紧凑打卡日历（默认单行周视图，点「月历」展开） -->
 		<view class="calendar-card">
 			<view class="cal-header">
 				<view class="cal-title-row">
@@ -87,13 +133,16 @@
 			</view>
 		</view>
 
-		<!-- 肌群恢复状态条（辅助决策今日分化） -->
+		<!-- 肌群恢复状态（默认折叠为单行摘要，不抢占首屏） -->
 		<view v-if="workoutList.length > 0" class="recovery-card">
-			<view class="rec-header">
-				<text class="rec-title">肌群恢复状态</text>
-				<text class="rec-sub">点击部位快速筛选日志</text>
+			<view class="rec-header" @tap="expandRecovery = !expandRecovery">
+				<view class="rec-header-left">
+					<text class="rec-title">肌群恢复</text>
+					<text class="rec-summary-pill">{{ recoverySummaryText }}</text>
+				</view>
+				<text class="rec-toggle">{{ expandRecovery ? '收起' : '详情' }}</text>
 			</view>
-			<view class="rec-grid">
+			<view v-if="expandRecovery" class="rec-grid">
 				<view
 					v-for="m in muscleRecoveryList"
 					:key="m.key"
@@ -115,117 +164,7 @@
 			</view>
 		</view>
 
-		<!-- 每周训练排程（点击星期分配模板或休息日，支持整周一键套用分化） -->
-		<view class="schedule-card">
-			<view class="rec-header">
-				<text class="rec-title">每周训练排程</text>
-				<view class="sched-preset-pill" @tap="openSplitPlanPicker">
-					<text>一键套用分化</text>
-				</view>
-			</view>
-			<view class="sched-grid">
-				<view
-					v-for="wd in scheduleWeekdays"
-					:key="wd.key"
-					class="sched-cell"
-					:class="{
-						today: wd.key === todayWeekdayKey,
-						assigned: workoutSchedule[wd.key] && workoutSchedule[wd.key].type !== 'rest',
-						rest: workoutSchedule[wd.key] && workoutSchedule[wd.key].type === 'rest'
-					}"
-					@tap="openSchedulePicker(wd)"
-				>
-					<text class="sched-day">{{ wd.short }}</text>
-					<text class="sched-tag">{{ getScheduleShortLabel(wd.key) }}</text>
-				</view>
-			</view>
-		</view>
-
-		<!-- 一键开始空白训练主按钮 -->
-		<view class="start-hero-btn" @tap="startBlankWorkout">
-			<AppleIcon name="play" color="#ffffff" :size="30" />
-			<text class="start-hero-text">{{ activeDraft ? '开始新的自由训练' : '开始自由训练' }}</text>
-		</view>
-
-		<!-- 我的训练模板（自定义云端模板 + 全分化内置模板） -->
-		<view class="section-head">
-			<text class="section-title">训练模板</text>
-			<view class="create-tpl-pill" @tap="openCreateTemplate">
-				<AppleIcon name="plus" color="#ffffff" :size="20" />
-				<text>新建模板</text>
-			</view>
-		</view>
-
-		<!-- 分化筛选芯片条 -->
-		<scroll-view scroll-x class="split-filter-scroll" :show-scrollbar="false">
-			<view class="split-filter-bar">
-				<text
-					v-for="cat in splitCategories"
-					:key="cat"
-					class="split-pill"
-					:class="{ active: selectedSplitCat === cat }"
-					@tap="selectedSplitCat = cat"
-				>{{ cat }}</text>
-			</view>
-		</scroll-view>
-
-		<scroll-view scroll-x class="tpl-scroll" :show-scrollbar="false">
-			<view class="tpl-row">
-				<!-- 用户自定义云端模板 -->
-				<view
-					v-for="tpl in visibleCustomTemplates"
-					:key="'custom-' + tpl.id"
-					class="tpl-card custom"
-					@tap="startFromCustomTemplate(tpl)"
-				>
-					<view class="tpl-card-top">
-						<text class="tpl-badge">{{ tpl.use_count > 0 ? '已练 ' + tpl.use_count + ' 次' : '我的模板' }}</text>
-						<view class="tpl-card-ops">
-							<text class="tpl-edit" @tap.stop="openEditTemplate(tpl)">编辑</text>
-							<text class="tpl-del" @tap.stop="confirmDeleteTemplate(tpl)">✕</text>
-						</view>
-					</view>
-					<text class="tpl-name">{{ tpl.name }}</text>
-					<text class="tpl-sub">{{ formatTemplatePreview(tpl) }}</text>
-					<view class="tpl-footer">
-						<text class="tpl-count tabular-nums">{{ (tpl.exercises || []).length }} 个动作</text>
-						<text class="tpl-go">开练 ›</text>
-					</view>
-				</view>
-
-				<!-- 内置全分化模板（二/三/四/五分化 + 全身） -->
-				<view
-					v-for="r in visibleBuiltinTemplates"
-					:key="r.id"
-					class="tpl-card"
-					@tap="startFromRoutine(r)"
-				>
-					<view class="tpl-card-top">
-						<text class="tpl-badge builtin">{{ r.split || '经典分化' }}</text>
-						<text class="tpl-edit" @tap.stop="openCloneRoutine(r)">复制微调</text>
-					</view>
-					<text class="tpl-name">{{ r.title }}</text>
-					<text class="tpl-sub">{{ r.subtitle }}</text>
-					<view class="tpl-footer">
-						<text class="tpl-count tabular-nums">{{ r.exerciseNames.length }} 个动作</text>
-						<text class="tpl-go">开练 ›</text>
-					</view>
-				</view>
-
-				<!-- 空白新建快捷卡（当选「我的」且暂无自定义模板时特别友好） -->
-				<view class="tpl-card add-tpl-card" @tap="openCreateTemplate">
-					<view class="add-tpl-inner">
-						<view class="add-tpl-icon">
-							<AppleIcon name="plus" color="#0062CE" :size="36" />
-						</view>
-						<text class="add-tpl-title">新建自定义模板</text>
-						<text class="add-tpl-sub">从 118+ 动作库自由搭配你的专属分化</text>
-					</view>
-				</view>
-			</view>
-		</scroll-view>
-
-		<!-- 历史训练记录 -->
+		<!-- 历史训练日志（直达第一屏） -->
 		<view class="section-head history-head">
 			<text class="section-title">训练日志</text>
 			<text class="section-hint tabular-nums" v-if="groupedDays.length > 0">共 {{ groupedDays.length }} 天</text>
@@ -254,7 +193,7 @@
 			</view>
 		</view>
 
-		<!-- 训记风按天历史卡片 -->
+		<!-- 按天历史卡片 -->
 		<view class="day-list" v-else>
 			<view v-for="(day, i) in groupedDays" :key="day.date || i" class="day-card" @tap="goToDetail(day.date)">
 				<view class="day-header">
@@ -293,95 +232,20 @@
 				<AppleIcon name="dumbbell" color="#8E8E93" :size="48" />
 			</view>
 			<text class="empty-title">{{ isGuest ? '登录后开始记录' : '暂无训练记录' }}</text>
-			<text class="empty-desc">{{ isGuest ? '登录同步训练数据与自定义模板，追踪渐进超负荷' : '点击上方「开始自由训练」或选择一个模板开练' }}</text>
+			<text class="empty-desc">{{ isGuest ? '登录同步训练数据与自定义模板，追踪渐进超负荷' : '点击上方按钮开始自由训练，或进入「训练计划」选用分化模板' }}</text>
 			<view class="empty-btn" @tap="startBlankWorkout">
 				<text>{{ isGuest ? '去登录' : '开始训练' }}</text>
 			</view>
 		</view>
-
-		<!-- 每周训练排程选择弹窗 -->
-		<view v-if="showScheduleModal && activeScheduleDay" class="tpl-modal-mask" @tap="showScheduleModal = false">
-			<view class="tpl-modal-box" @tap.stop>
-				<text class="tpl-modal-title">安排 {{ activeScheduleDay.label }} 训练计划</text>
-				<scroll-view scroll-y class="sched-opt-scroll">
-					<view class="sched-opt-item" @tap="assignSchedulePlan({ type: 'rest', id: 'rest', title: '休息日' })">
-						<text class="so-name">休息日</text>
-						<text class="so-sub">主动恢复与营养补充</text>
-					</view>
-					<view
-						v-for="tpl in customTemplates"
-						:key="'sc-c-' + tpl.id"
-						class="sched-opt-item"
-						@tap="assignSchedulePlan({ type: 'custom', id: tpl.id, title: tpl.name })"
-					>
-						<text class="so-name">{{ tpl.name }}</text>
-						<text class="so-sub">我的云端模板 · {{ (tpl.exercises || []).length }} 个动作</text>
-					</view>
-					<view
-						v-for="r in builtinTemplates"
-						:key="'sc-b-' + r.id"
-						class="sched-opt-item"
-						@tap="assignSchedulePlan({ type: 'builtin', id: r.id, title: r.title })"
-					>
-						<text class="so-name">{{ r.title }}</text>
-						<text class="so-sub">{{ r.subtitle }}</text>
-					</view>
-					<view v-if="workoutSchedule[activeScheduleDay.key]" class="sched-opt-item clear" @tap="assignSchedulePlan(null)">
-						<text class="so-name danger">清除当天排程</text>
-					</view>
-				</scroll-view>
-				<view class="tpl-modal-actions">
-					<view class="tpl-modal-btn cancel" @tap="showScheduleModal = false"><text>取消</text></view>
-				</view>
-			</view>
-		</view>
-
-		<!-- 一键套用整周分化排程弹窗 -->
-		<view v-if="showSplitPlanModal" class="tpl-modal-mask" @tap="showSplitPlanModal = false">
-			<view class="tpl-modal-box" @tap.stop>
-				<text class="tpl-modal-title">一键套用整周分化</text>
-				<text class="split-modal-sub">套用后仍可点击任意星期单独改为自定义模板或休息日</text>
-				<scroll-view scroll-y class="sched-opt-scroll">
-					<view
-						v-for="sp in splitPlans"
-						:key="sp.id"
-						class="sched-opt-item"
-						@tap="applyWholeWeekSplit(sp)"
-					>
-						<view class="sp-head">
-							<text class="so-name">{{ sp.name }}</text>
-							<text class="sp-badge">{{ sp.badge }}</text>
-						</view>
-						<text class="so-sub">{{ sp.desc }}</text>
-					</view>
-				</scroll-view>
-				<view class="tpl-modal-actions">
-					<view class="tpl-modal-btn cancel" @tap="showSplitPlanModal = false"><text>取消</text></view>
-				</view>
-			</view>
-		</view>
-
-		<!-- 可视化新建 / 编辑自定义训练模板弹窗 -->
-		<TemplateEditorModal
-			:visible="showTplEditor"
-			:initial-template="editingTemplate"
-			@close="showTplEditor = false"
-			@saved="loadTemplates"
-		/>
 	</view>
 </template>
 
 <script>
-	import { getWorkouts, createWorkoutSession, getWorkoutTemplates, deleteWorkoutTemplate } from '../../api/workout'
-	import { getProfile, updateProfile } from '../../api/user'
+	import { getWorkouts, createWorkoutSession } from '../../api/workout'
+	import { getProfile } from '../../api/user'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
 	import { getPendingWorkoutSessions, syncPendingWorkoutSessions } from '../../utils/offlineSync'
 	import {
-		WORKOUT_ROUTINES,
-		WORKOUT_SPLIT_CATEGORIES,
-		WORKOUT_SPLIT_PLANS,
-		SCHEDULE_WEEKDAYS,
-		buildScheduleFromSplitPlan,
 		formatClock,
 		formatDurationLabel,
 		summarizeWorkoutDay,
@@ -391,15 +255,14 @@
 		clearActiveDraft,
 		getDraftElapsedSeconds,
 		computeMuscleRecovery,
-		parseWorkoutSchedule
+		getTodaySchedulePlan
 	} from '../../utils/workoutSession'
 	import AppleIcon from '../../components/AppleIcon.vue'
-	import TemplateEditorModal from '../../components/TemplateEditorModal.vue'
-	import { getShareAppMessage, getShareTimeline } from '../../utils/share'
 	import TopSafeHeader from '../../components/TopSafeHeader.vue'
+	import { getShareAppMessage, getShareTimeline } from '../../utils/share'
 
 	export default {
-		components: { AppleIcon, TemplateEditorModal, TopSafeHeader },
+		components: { AppleIcon, TopSafeHeader },
 		data() {
 			const now = new Date()
 			return {
@@ -409,32 +272,21 @@
 				],
 				currentTab: 0,
 				workoutList: [],
-				customTemplates: [],
-				builtinTemplates: WORKOUT_ROUTINES.filter(r => r.id !== 'free'),
-				splitCategories: WORKOUT_SPLIT_CATEGORIES,
-				selectedSplitCat: '全部',
-				splitPlans: WORKOUT_SPLIT_PLANS,
-				showSplitPlanModal: false,
 				page: 1,
 				pageSize: 60,
 				total: 0,
 				loading: false,
-				// 日历状态
+				// 日历与恢复折叠状态
 				expandCalendar: false,
+				expandRecovery: false,
 				calYear: now.getFullYear(),
 				calMonth: now.getMonth(),
 				// 进行中草稿恢复条
 				activeDraft: null,
 				draftClock: '00:00',
 				draftTimer: null,
-				// 新建 / 编辑自定义模板弹窗
-				showTplEditor: false,
-				editingTemplate: null,
-				// 每周训练排程
-				scheduleWeekdays: SCHEDULE_WEEKDAYS,
-				workoutSchedule: {},
-				showScheduleModal: false,
-				activeScheduleDay: null,
+				// 今日排程摘要
+				rawSchedule: '',
 				// 离线待同步队列
 				pendingOfflineSessions: [],
 				syncingOffline: false
@@ -463,16 +315,8 @@
 			isGuest() {
 				return !checkLoggedIn()
 			},
-			visibleCustomTemplates() {
-				if (this.selectedSplitCat === '全部' || this.selectedSplitCat === '我的') {
-					return this.customTemplates
-				}
-				return []
-			},
-			visibleBuiltinTemplates() {
-				if (this.selectedSplitCat === '我的') return []
-				if (this.selectedSplitCat === '全部') return this.builtinTemplates
-				return this.builtinTemplates.filter(r => r.split === this.selectedSplitCat)
+			todaySchedule() {
+				return getTodaySchedulePlan(this.rawSchedule)
 			},
 			trainedDateSet() {
 				const set = new Set()
@@ -501,9 +345,11 @@
 			muscleRecoveryList() {
 				return computeMuscleRecovery(this.workoutList)
 			},
-			todayWeekdayKey() {
-				const d = new Date().getDay()
-				return d === 0 ? '7' : String(d)
+			recoverySummaryText() {
+				const list = this.muscleRecoveryList || []
+				const fatigued = list.filter(m => m.status !== 'ready')
+				if (fatigued.length === 0) return '各肌群均已恢复就绪'
+				return fatigued.slice(0, 3).map(m => `${m.short} ${m.percent}%`).join(' · ')
 			},
 			groupedDays() {
 				const map = {}
@@ -539,62 +385,33 @@
 				const num = Math.round(v || 0)
 				return num.toLocaleString ? num.toLocaleString() : String(num)
 			},
-			formatTemplatePreview(tpl) {
-				if (tpl.description) return tpl.description
-				const names = (tpl.exercises || []).map(e => e.exercise_name).filter(Boolean)
-				return names.length > 0 ? names.slice(0, 4).join(' / ') : '自定义训练动作组合'
-			},
 			filterByMuscle(catKey) {
 				const idx = this.tabList.findIndex(t => t.name === catKey)
-				if (idx >= 0) {
-					this.changeTab(idx)
+				if (idx >= 0) this.changeTab(idx)
+			},
+			goToPlan() {
+				uni.navigateTo({ url: '/pages/workout/plan' })
+			},
+			startTodaySchedule() {
+				const plan = this.todaySchedule
+				if (!plan || plan.type === 'rest') {
+					this.goToPlan()
+					return
 				}
-			},
-			getScheduleShortLabel(dayKey) {
-				const item = this.workoutSchedule[dayKey]
-				if (!item) return '+'
-				if (item.type === 'rest') return '休'
-				return String(item.title || '练').slice(0, 2)
-			},
-			openSchedulePicker(wd) {
 				if (!checkLoggedIn()) { requireLogin(); return }
-				this.activeScheduleDay = wd
-				this.showScheduleModal = true
-			},
-			openSplitPlanPicker() {
-				if (!checkLoggedIn()) { requireLogin(); return }
-				this.showSplitPlanModal = true
-			},
-			async applyWholeWeekSplit(sp) {
-				const sched = buildScheduleFromSplitPlan(sp.id)
-				if (!sched) return
-				this.workoutSchedule = sched
-				this.showSplitPlanModal = false
-				try {
-					await updateProfile({ workout_schedule: JSON.stringify(sched) })
-					uni.showToast({ title: `已套用「${sp.name}」`, icon: 'success' })
-				} catch (e) {}
-			},
-			async assignSchedulePlan(plan) {
-				if (!this.activeScheduleDay) return
-				const next = { ...this.workoutSchedule }
-				if (!plan) {
-					delete next[this.activeScheduleDay.key]
+				if (plan.type === 'custom' && plan.id) {
+					uni.navigateTo({ url: '/pages/workout/add?templateId=' + plan.id })
+				} else if (plan.id) {
+					uni.navigateTo({ url: '/pages/workout/add?routine=' + plan.id })
 				} else {
-					next[this.activeScheduleDay.key] = plan
+					uni.navigateTo({ url: '/pages/workout/add' })
 				}
-				this.workoutSchedule = next
-				this.showScheduleModal = false
-				try {
-					await updateProfile({ workout_schedule: JSON.stringify(next) })
-					uni.showToast({ title: `${this.activeScheduleDay.label}排程已更新`, icon: 'success' })
-				} catch (e) {}
 			},
 			async loadWorkoutSchedule() {
-				if (!checkLoggedIn()) { this.workoutSchedule = {}; return }
+				if (!checkLoggedIn()) { this.rawSchedule = ''; return }
 				try {
 					const res = await getProfile()
-					this.workoutSchedule = parseWorkoutSchedule(res?.data?.workout_schedule)
+					this.rawSchedule = res?.data?.workout_schedule || ''
 				} catch (e) {}
 			},
 			async refreshOfflineQueue(autoTry = false) {
@@ -686,17 +503,7 @@
 			},
 			async refresh() {
 				this.page = 1
-				await Promise.all([this.load(), this.loadTemplates(), this.loadWorkoutSchedule()])
-			},
-			async loadTemplates() {
-				if (!checkLoggedIn()) {
-					this.customTemplates = []
-					return
-				}
-				try {
-					const res = await getWorkoutTemplates()
-					this.customTemplates = res?.data || []
-				} catch (e) {}
+				await Promise.all([this.load(), this.loadWorkoutSchedule()])
 			},
 			async loadMore() {
 				if (this.loading || this.workoutList.length >= this.total) return
@@ -732,49 +539,6 @@
 				if (!checkLoggedIn()) { requireLogin(); return }
 				uni.navigateTo({ url: '/pages/workout/add' })
 			},
-			startFromRoutine(routine) {
-				if (!checkLoggedIn()) { requireLogin(); return }
-				uni.navigateTo({ url: '/pages/workout/add?routine=' + routine.id })
-			},
-			startFromCustomTemplate(tpl) {
-				if (!checkLoggedIn()) { requireLogin(); return }
-				uni.navigateTo({ url: '/pages/workout/add?templateId=' + tpl.id })
-			},
-			openCreateTemplate() {
-				if (!checkLoggedIn()) { requireLogin(); return }
-				this.editingTemplate = null
-				this.showTplEditor = true
-			},
-			openEditTemplate(tpl) {
-				if (!checkLoggedIn()) { requireLogin(); return }
-				this.editingTemplate = tpl
-				this.showTplEditor = true
-			},
-			openCloneRoutine(routine) {
-				if (!checkLoggedIn()) { requireLogin(); return }
-				this.editingTemplate = {
-					id: 0,
-					name: routine.title + '（自定义）',
-					description: routine.subtitle || '',
-					routineExerciseNames: routine.exerciseNames || []
-				}
-				this.showTplEditor = true
-			},
-			confirmDeleteTemplate(tpl) {
-				uni.showModal({
-					title: '删除模板',
-					content: `确认删除自定义模板「${tpl.name}」？`,
-					success: async (res) => {
-						if (res.confirm) {
-							try {
-								await deleteWorkoutTemplate(tpl.id)
-								uni.showToast({ title: '已删除', icon: 'success' })
-								this.loadTemplates()
-							} catch (e) {}
-						}
-					}
-				})
-			},
 			goToDetail(date) {
 				if (!checkLoggedIn()) { requireLogin(); return }
 				uni.navigateTo({ url: '/pages/workout/detail?date=' + date })
@@ -793,24 +557,17 @@
 	background: $color-bg;
 }
 
-.page-header {
-	display: flex;
-	justify-content: space-between;
+.header-plan-pill {
+	display: inline-flex;
 	align-items: center;
-	margin-bottom: $spacing-md;
+	gap: 8rpx;
+	padding: 10rpx 20rpx;
+	border-radius: $radius-full;
+	background: var(--accent-tint);
+	@include press-effect;
 
-	.page-title { @include page-title; }
-	.header-pill {
-		display: inline-flex;
-		align-items: center;
-		gap: 8rpx;
-		padding: 10rpx 22rpx;
-		border-radius: $radius-full;
-		background: var(--accent-tint);
-		@include press-effect;
-	}
-	.header-action {
-		font-size: $font-footnote;
+	.header-plan-text {
+		font-size: $font-caption1;
 		color: var(--accent-text);
 		font-weight: 600;
 	}
@@ -879,32 +636,226 @@
 	}
 }
 
+// --- Offline Sync Banner ---
+.offline-banner {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16rpx;
+	background: var(--orange-tint);
+	border: 1rpx solid rgba(255, 149, 0, 0.3);
+	border-radius: $radius-lg;
+	padding: 20rpx 22rpx;
+	margin-bottom: $spacing-md;
+}
+.offline-left {
+	display: flex;
+	align-items: center;
+	gap: 14rpx;
+	min-width: 0;
+	flex: 1;
+}
+.offline-dot {
+	width: 16rpx;
+	height: 16rpx;
+	border-radius: 50%;
+	background: #FF9500;
+	flex-shrink: 0;
+}
+.offline-title {
+	display: block;
+	font-size: $font-subhead;
+	font-weight: 700;
+	color: $color-label;
+}
+.offline-sub {
+	display: block;
+	font-size: 22rpx;
+	color: $color-label-secondary;
+	margin-top: 2rpx;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.offline-btn {
+	flex-shrink: 0;
+	padding: 12rpx 22rpx;
+	border-radius: 999rpx;
+	background: #FF9500;
+	@include press-effect;
+	&.loading { opacity: 0.65; }
+	text {
+		font-size: 24rpx;
+		font-weight: 700;
+		color: #ffffff;
+	}
+}
+
+// --- Hero Plan / Start Area ---
+.hero-plan-wrap, .hero-free-wrap {
+	margin-bottom: $spacing-md;
+}
+
+.today-hero-card {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: $spacing-md;
+	background: var(--accent-fill);
+	border-radius: $radius-xl;
+	padding: $spacing-lg $spacing-xl;
+	box-shadow: 0 8rpx 22rpx rgba(0, 98, 206, 0.22);
+	@include press-effect;
+
+	.thc-left {
+		flex: 1;
+		min-width: 0;
+	}
+	.thc-eyebrow {
+		display: block;
+		font-size: $font-caption2;
+		color: rgba(255, 255, 255, 0.8);
+		font-weight: 600;
+	}
+	.thc-title {
+		display: block;
+		font-size: $font-title3;
+		font-weight: 700;
+		color: #ffffff;
+		margin-top: 4rpx;
+	}
+	.thc-cta {
+		display: inline-flex;
+		align-items: center;
+		gap: 8rpx;
+		padding: 14rpx 28rpx;
+		border-radius: $radius-full;
+		background: rgba(255, 255, 255, 0.22);
+		flex-shrink: 0;
+		text {
+			font-size: $font-subhead;
+			font-weight: 700;
+			color: #ffffff;
+		}
+	}
+}
+
+.hero-sub-actions {
+	display: flex;
+	gap: $spacing-sm;
+	margin-top: $spacing-sm;
+}
+
+.sub-action-btn {
+	flex: 1;
+	@include card;
+	padding: 20rpx 16rpx;
+	text-align: center;
+	@include press-effect;
+
+	text {
+		font-size: $font-footnote;
+		font-weight: 600;
+		color: $color-label;
+	}
+	&.secondary text {
+		color: var(--accent-text);
+	}
+}
+
+.rest-notice {
+	@include card;
+	padding: 18rpx $spacing-lg;
+	margin-bottom: $spacing-sm;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	@include press-effect;
+
+	.rn-left {
+		display: flex;
+		align-items: center;
+		gap: 10rpx;
+	}
+	.rn-dot {
+		width: 12rpx;
+		height: 12rpx;
+		border-radius: 50%;
+		background: $color-green;
+	}
+	.rn-text {
+		font-size: $font-footnote;
+		font-weight: 600;
+		color: $color-label;
+	}
+	.rn-link {
+		font-size: $font-footnote;
+		color: var(--accent-text);
+		font-weight: 600;
+	}
+}
+
+.start-hero-btn {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: $spacing-sm;
+	height: 96rpx;
+	border-radius: $radius-lg;
+	background: var(--accent-fill);
+	box-shadow: 0 8rpx 20rpx rgba(0, 98, 206, 0.22);
+	@include press-effect;
+
+	.start-hero-text {
+		font-size: $font-headline;
+		font-weight: 600;
+		color: #ffffff;
+	}
+}
+
+.plan-guide-strip {
+	margin-top: $spacing-sm;
+	@include card;
+	padding: 18rpx $spacing-lg;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	@include press-effect;
+
+	.pg-text {
+		font-size: $font-caption1;
+		color: $color-label-secondary;
+	}
+	.pg-link {
+		font-size: $font-caption1;
+		font-weight: 600;
+		color: var(--accent-text);
+		flex-shrink: 0;
+	}
+}
+
 // --- Calendar Card ---
 .calendar-card {
 	@include card;
 	padding: $spacing-md $spacing-lg;
 	margin-bottom: $spacing-md;
 }
-
 .cal-header {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	margin-bottom: $spacing-md;
+	margin-bottom: $spacing-sm;
 }
-
 .cal-title-row {
 	display: flex;
 	align-items: center;
 	gap: 10rpx;
 }
-
 .cal-month {
 	font-size: $font-subhead;
 	font-weight: 600;
 	color: $color-label;
 }
-
 .cal-stat {
 	font-size: $font-caption2;
 	color: var(--accent-text);
@@ -913,86 +864,73 @@
 	border-radius: $radius-full;
 	font-weight: 600;
 }
-
 .cal-controls {
 	display: flex;
 	align-items: center;
 	gap: $spacing-xs;
 }
-
 .cal-nav-btn {
 	font-size: 32rpx;
 	color: $color-label-secondary;
 	padding: 4rpx 14rpx;
 	font-weight: 500;
 }
-
 .cal-toggle {
 	font-size: $font-caption1;
 	color: var(--accent-text);
 	font-weight: 600;
 	padding: 6rpx 12rpx;
 }
-
 .cal-week-grid {
 	display: grid;
 	grid-template-columns: repeat(7, 1fr);
 	gap: 6rpx;
 }
-
 .cal-week-cell, .cal-month-cell {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	padding: 8rpx 0;
+	padding: 6rpx 0;
 	border-radius: $radius-md;
-
 	&.future { opacity: 0.35; }
 }
-
 .cal-wk-label {
 	font-size: $font-caption2;
 	color: $color-label-quaternary;
-	margin-bottom: 8rpx;
+	margin-bottom: 6rpx;
 }
-
 .cal-day-num-wrap {
-	width: 56rpx;
-	height: 56rpx;
+	width: 52rpx;
+	height: 52rpx;
 	border-radius: 50%;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 }
-
 .cal-week-cell.today .cal-day-num-wrap,
 .cal-month-cell.today .cal-day-num-wrap {
 	background: var(--accent-fill);
 	.cal-day-num { color: #ffffff; font-weight: 700; }
 }
-
 .cal-week-cell.trained:not(.today) .cal-day-num-wrap,
 .cal-month-cell.trained:not(.today) .cal-day-num-wrap {
 	background: var(--accent-tint);
 	.cal-day-num { color: var(--accent-text); font-weight: 700; }
 }
-
 .cal-day-num {
 	font-size: $font-footnote;
 	font-weight: 500;
 	color: $color-label;
 }
-
 .cal-dot {
 	width: 10rpx;
 	height: 10rpx;
 	border-radius: 50%;
-	margin-top: 6rpx;
+	margin-top: 4rpx;
 	background: transparent;
 	&.visible { background: var(--accent-fill); }
 }
-
 .cal-wk-head {
 	display: grid;
 	grid-template-columns: repeat(7, 1fr);
@@ -1003,31 +941,105 @@
 		color: $color-label-quaternary;
 	}
 }
-
 .cal-month-grid {
 	display: grid;
 	grid-template-columns: repeat(7, 1fr);
 	row-gap: 4rpx;
 }
 
-// --- Hero Start Button ---
-.start-hero-btn {
+// --- Collapsible Muscle Recovery Card ---
+.recovery-card {
+	@include card;
+	padding: $spacing-md $spacing-lg;
+	margin-bottom: $spacing-md;
+}
+.rec-header {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: $spacing-sm;
+}
+.rec-header-left {
 	display: flex;
 	align-items: center;
-	justify-content: center;
-	gap: $spacing-sm;
-	height: 96rpx;
-	border-radius: $radius-lg;
-	background: var(--accent-fill);
-	margin-bottom: $spacing-lg;
-	box-shadow: 0 8rpx 20rpx rgba(0, 98, 206, 0.22);
+	gap: 12rpx;
+	min-width: 0;
+	flex: 1;
+}
+.rec-title {
+	font-size: $font-subhead;
+	font-weight: 700;
+	color: $color-label;
+	flex-shrink: 0;
+}
+.rec-summary-pill {
+	font-size: 21rpx;
+	color: $color-label-secondary;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.rec-toggle {
+	font-size: $font-caption1;
+	color: var(--accent-text);
+	font-weight: 600;
+	flex-shrink: 0;
+}
+.rec-grid {
+	margin-top: 14rpx;
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 12rpx;
+}
+.rec-item {
+	background: $color-fill;
+	border-radius: 16rpx;
+	padding: 12rpx 14rpx;
 	@include press-effect;
-
-	.start-hero-text {
-		font-size: $font-headline;
-		font-weight: 600;
-		color: #ffffff;
-	}
+}
+.rec-item-top {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	margin-bottom: 8rpx;
+}
+.rec-name-wrap {
+	display: flex;
+	align-items: center;
+	gap: 6rpx;
+}
+.rec-dot {
+	width: 10rpx;
+	height: 10rpx;
+	border-radius: 50%;
+}
+.rec-name {
+	font-size: 24rpx;
+	font-weight: 700;
+	color: $color-label;
+}
+.rec-pct {
+	font-size: 20rpx;
+	font-weight: 700;
+	&.ready { color: $color-green; }
+	&.recovering { color: #FF9500; }
+	&.fatigued { color: #FA114F; }
+}
+.rec-bar {
+	height: 8rpx;
+	border-radius: 999rpx;
+	background: rgba(128, 128, 128, 0.16);
+	overflow: hidden;
+	margin-bottom: 6rpx;
+}
+.rec-fill {
+	height: 100%;
+	border-radius: 999rpx;
+}
+.rec-ago {
+	display: block;
+	font-size: 18rpx;
+	color: $color-label-tertiary;
 }
 
 // --- Section Heads ---
@@ -1047,103 +1059,8 @@
 		color: $color-label-quaternary;
 	}
 }
-
 .history-head {
-	margin-top: $spacing-lg;
-}
-
-// --- Templates Carousel ---
-.tpl-scroll {
-	width: 100%;
-	white-space: nowrap;
-}
-
-.tpl-row {
-	display: inline-flex;
-	flex-wrap: nowrap;
-	width: max-content;
-	gap: $spacing-sm;
-	padding-right: 12rpx;
-	padding-bottom: 8rpx;
-}
-
-.tpl-card {
-	width: 320rpx;
-	@include card;
-	padding: $spacing-md $spacing-lg;
-	display: inline-flex;
-	flex-direction: column;
-	justify-content: space-between;
-	white-space: normal;
-	vertical-align: top;
-	@include press-effect;
-
-	&.custom {
-		border: 1.5rpx solid var(--accent-tint);
-	}
-}
-
-.tpl-card-top {
-	display: flex;
-	justify-content: space-between;
-	align-items: center;
-	margin-bottom: 10rpx;
-}
-
-.tpl-badge {
-	font-size: 20rpx;
-	font-weight: 600;
-	color: var(--accent-text);
-	background: var(--accent-tint);
-	padding: 4rpx 12rpx;
-	border-radius: $radius-full;
-
-	&.builtin {
-		color: $color-label-tertiary;
-		background: $color-fill;
-	}
-}
-
-.tpl-del {
-	font-size: $font-caption1;
-	color: $color-label-quaternary;
-	padding: 4rpx 8rpx;
-}
-
-.tpl-name {
-	display: block;
-	font-size: $font-subhead;
-	font-weight: 700;
-	color: $color-label;
-	margin-bottom: 6rpx;
-}
-
-.tpl-sub {
-	display: block;
-	font-size: $font-caption2;
-	color: $color-label-tertiary;
-	line-height: 1.4;
-	min-height: 60rpx;
-}
-
-.tpl-footer {
-	display: flex;
-	justify-content: space-between;
-	align-items: center;
-	margin-top: $spacing-sm;
-	padding-top: $spacing-xs;
-	border-top: 0.5rpx solid $color-separator;
-}
-
-.tpl-count {
-	font-size: $font-caption2;
-	color: $color-label-quaternary;
-}
-
-.tpl-go {
-	font-size: $font-caption1;
-	font-weight: 600;
-	color: var(--accent-text);
+	margin-top: $spacing-xs;
 }
 
 // --- Filter Pills ---
@@ -1152,7 +1069,6 @@
 	white-space: nowrap;
 	margin-bottom: $spacing-md;
 }
-
 .filter-bar {
 	display: inline-flex;
 	flex-wrap: nowrap;
@@ -1160,7 +1076,6 @@
 	gap: $spacing-xs;
 	padding: 4rpx 0;
 }
-
 .filter-pill {
 	display: inline-flex;
 	align-items: center;
@@ -1197,38 +1112,32 @@
 		align-items: flex-start;
 		margin-bottom: $spacing-sm;
 	}
-
 	.day-date-wrap {
 		display: flex;
 		flex-direction: column;
 		gap: 4rpx;
 	}
-
 	.day-title {
 		font-size: $font-headline;
 		font-weight: 700;
 		color: $color-label;
 	}
-
 	.day-date {
 		font-size: $font-caption1;
 		color: $color-label-quaternary;
 	}
-
 	.sf-chevron {
 		font-size: 36rpx;
 		color: $color-separator-opaque;
 		font-weight: 300;
 		line-height: 1;
 	}
-
 	.day-metrics {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 10rpx;
 		margin-bottom: $spacing-md;
 	}
-
 	.metric-chip {
 		display: inline-flex;
 		align-items: center;
@@ -1243,13 +1152,11 @@
 			color: var(--accent-text);
 		}
 	}
-
 	.day-tags {
 		display: flex;
 		flex-wrap: wrap;
 		gap: $spacing-xs;
 	}
-
 	.exercise-tag {
 		font-size: $font-caption1;
 		color: $color-label-secondary;
@@ -1259,7 +1166,6 @@
 		font-weight: 500;
 		font-variant-numeric: tabular-nums;
 	}
-
 	.exercise-more {
 		font-size: $font-caption1;
 		color: var(--accent-text);
@@ -1283,508 +1189,7 @@
 .skeleton-tags { display: flex; gap: $spacing-xs; }
 .skeleton-tag { width: 140rpx; height: 48rpx; border-radius: $radius-sm; @include skeleton-shimmer; }
 
-.tpl-card-ops {
-	display: flex;
-	align-items: center;
-	gap: 14rpx;
-}
-
-.tpl-edit {
-	font-size: 22rpx;
-	color: var(--accent-text);
-	font-weight: 600;
-}
-
-.tpl-modal-mask {
-	position: fixed;
-	inset: 0;
-	background: rgba(0, 0, 0, 0.48);
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	z-index: 999;
-	padding: $spacing-lg;
-}
-
-.tpl-modal-box {
-	width: 100%;
-	max-width: 640rpx;
-	background: $color-bg-elevated;
-	border-radius: $radius-xl;
-	padding: $spacing-xl;
-}
-
-.tpl-modal-title {
-	display: block;
-	font-size: $font-headline;
-	font-weight: 700;
-	color: $color-label;
-	margin-bottom: $spacing-md;
-}
-
-.tpl-field {
-	margin-bottom: $spacing-md;
-}
-
-.tpl-field-label {
-	display: block;
-	font-size: $font-caption1;
-	color: $color-label-tertiary;
-	margin-bottom: 8rpx;
-	font-weight: 500;
-}
-
-.tpl-input {
-	height: 76rpx;
-	background: $color-fill;
-	border-radius: $radius-md;
-	padding: 0 $spacing-md;
-	font-size: $font-subhead;
-	color: $color-label;
-}
-
-.tpl-ex-scroll {
-	max-height: 360rpx;
-}
-
-.tpl-ex-row {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 12rpx;
-	padding: 14rpx 16rpx;
-	background: $color-fill;
-	border-radius: $radius-md;
-	margin-bottom: 10rpx;
-}
-
-.tpl-ex-info {
-	display: flex;
-	flex-direction: column;
-	min-width: 0;
-	flex: 1;
-}
-
-.tpl-ex-name {
-	font-size: $font-footnote;
-	font-weight: 600;
-	color: $color-label;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.tpl-ex-rest {
-	font-size: 20rpx;
-	color: $color-label-quaternary;
-}
-
-.tpl-ex-ctrl {
-	display: flex;
-	align-items: center;
-	gap: 8rpx;
-	flex-shrink: 0;
-}
-
-.tpl-step-btn {
-	width: 44rpx;
-	height: 44rpx;
-	border-radius: 10rpx;
-	background: $color-bg-elevated;
-	color: $color-label;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	font-size: 24rpx;
-	font-weight: 700;
-
-	&.disabled { opacity: 0.25; }
-}
-
-.tpl-step-val {
-	font-size: 22rpx;
-	font-weight: 600;
-	color: $color-label;
-	min-width: 56rpx;
-	text-align: center;
-}
-
-.tpl-ex-del {
-	font-size: 24rpx;
-	color: $color-red;
-	padding: 0 6rpx;
-
-	&.disabled { opacity: 0.25; }
-}
-
-.tpl-modal-actions {
-	display: flex;
-	gap: $spacing-sm;
-	margin-top: $spacing-md;
-}
-
-.tpl-modal-btn {
-	flex: 1;
-	height: 82rpx;
-	border-radius: $radius-md;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	font-size: $font-subhead;
-	font-weight: 600;
-
-	&.cancel { background: $color-fill; color: $color-label-secondary; }
-	&.confirm { background: var(--accent-fill); color: #ffffff; }
-}
-
 .empty {
 	@include empty-state;
-}
-
-// --- Muscle Recovery Bar ---
-.recovery-card {
-	@include card;
-	padding: $spacing-md $spacing-lg;
-	margin-bottom: $spacing-md;
-}
-
-.rec-header {
-	display: flex;
-	justify-content: space-between;
-	align-items: center;
-	margin-bottom: 14rpx;
-}
-
-.rec-title {
-	font-size: $font-subhead;
-	font-weight: 700;
-	color: $color-label;
-}
-
-.rec-sub {
-	font-size: 20rpx;
-	color: $color-label-quaternary;
-}
-
-.rec-grid {
-	display: grid;
-	grid-template-columns: repeat(3, 1fr);
-	gap: 12rpx;
-}
-
-.rec-item {
-	background: $color-fill;
-	border-radius: 16rpx;
-	padding: 12rpx 14rpx;
-	@include press-effect;
-}
-
-.rec-item-top {
-	display: flex;
-	justify-content: space-between;
-	align-items: center;
-	margin-bottom: 8rpx;
-}
-
-.rec-name-wrap {
-	display: flex;
-	align-items: center;
-	gap: 6rpx;
-}
-
-.rec-dot {
-	width: 10rpx;
-	height: 10rpx;
-	border-radius: 50%;
-}
-
-.rec-name {
-	font-size: 24rpx;
-	font-weight: 700;
-	color: $color-label;
-}
-
-.rec-pct {
-	font-size: 20rpx;
-	font-weight: 700;
-	&.ready { color: $color-green; }
-	&.recovering { color: #FF9500; }
-	&.fatigued { color: #FA114F; }
-}
-
-.rec-bar {
-	height: 8rpx;
-	border-radius: 999rpx;
-	background: rgba(128, 128, 128, 0.16);
-	overflow: hidden;
-	margin-bottom: 6rpx;
-}
-
-.rec-fill {
-	height: 100%;
-	border-radius: 999rpx;
-}
-
-.rec-ago {
-	display: block;
-	font-size: 18rpx;
-	color: $color-label-tertiary;
-}
-
-// --- Weekly Workout Schedule ---
-.schedule-card {
-	@include card;
-	padding: $spacing-md $spacing-lg;
-	margin-bottom: $spacing-md;
-}
-
-.sched-grid {
-	display: grid;
-	grid-template-columns: repeat(7, 1fr);
-	gap: 8rpx;
-}
-
-.sched-cell {
-	background: $color-fill;
-	border-radius: 14rpx;
-	padding: 10rpx 4rpx;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	gap: 6rpx;
-	border: 2rpx solid transparent;
-	@include press-effect;
-
-	&.today {
-		border-color: var(--accent-fill);
-	}
-	&.assigned {
-		background: var(--accent-tint);
-		.sched-tag { color: var(--accent-text); font-weight: 700; }
-	}
-	&.rest {
-		background: var(--green-tint);
-		.sched-tag { color: $color-green; font-weight: 700; }
-	}
-}
-
-.sched-day {
-	font-size: 20rpx;
-	color: $color-label-tertiary;
-	font-weight: 500;
-}
-
-.sched-tag {
-	font-size: 22rpx;
-	color: $color-label-quaternary;
-	font-weight: 600;
-}
-
-.sched-opt-scroll {
-	max-height: 52vh;
-	margin: $spacing-md 0;
-}
-
-.sched-opt-item {
-	background: $color-fill;
-	border-radius: 16rpx;
-	padding: 18rpx 20rpx;
-	margin-bottom: 10rpx;
-	@include press-effect;
-
-	.so-name {
-		display: block;
-		font-size: $font-subhead;
-		font-weight: 600;
-		color: $color-label;
-		&.danger { color: $color-red; text-align: center; }
-	}
-	.so-sub {
-		display: block;
-		font-size: 22rpx;
-		color: $color-label-tertiary;
-		margin-top: 4rpx;
-	}
-}
-
-.offline-banner {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 16rpx;
-	background: var(--orange-tint);
-	border: 1rpx solid rgba(255, 149, 0, 0.3);
-	border-radius: $radius-lg;
-	padding: 20rpx 22rpx;
-	margin-bottom: $spacing-md;
-}
-
-.offline-left {
-	display: flex;
-	align-items: center;
-	gap: 14rpx;
-	min-width: 0;
-	flex: 1;
-}
-
-.offline-dot {
-	width: 16rpx;
-	height: 16rpx;
-	border-radius: 50%;
-	background: #FF9500;
-	flex-shrink: 0;
-}
-
-.offline-title {
-	display: block;
-	font-size: $font-subhead;
-	font-weight: 700;
-	color: $color-label;
-}
-
-.offline-sub {
-	display: block;
-	font-size: 22rpx;
-	color: $color-label-secondary;
-	margin-top: 2rpx;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.offline-btn {
-	flex-shrink: 0;
-	padding: 12rpx 22rpx;
-	border-radius: 999rpx;
-	background: #FF9500;
-	@include press-effect;
-	&.loading { opacity: 0.65; }
-	text {
-		font-size: 24rpx;
-		font-weight: 700;
-		color: #ffffff;
-	}
-}
-
-.sched-preset-pill {
-	padding: 8rpx 18rpx;
-	border-radius: 999rpx;
-	background: var(--accent-tint);
-	@include press-effect;
-	text {
-		font-size: 22rpx;
-		font-weight: 700;
-		color: var(--accent-text);
-	}
-}
-
-.create-tpl-pill {
-	display: inline-flex;
-	align-items: center;
-	gap: 6rpx;
-	padding: 8rpx 20rpx;
-	border-radius: 999rpx;
-	background: var(--accent-fill);
-	@include press-effect;
-	text {
-		font-size: 22rpx;
-		font-weight: 700;
-		color: #ffffff;
-	}
-}
-
-.split-filter-scroll {
-	width: 100%;
-	white-space: nowrap;
-	margin-bottom: $spacing-sm;
-}
-
-.split-filter-bar {
-	display: inline-flex;
-	flex-wrap: nowrap;
-	width: max-content;
-	gap: 10rpx;
-	padding: 2rpx 0;
-}
-
-.split-pill {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	flex-shrink: 0;
-	white-space: nowrap;
-	padding: 8rpx 22rpx;
-	border-radius: 999rpx;
-	background: $color-bg-elevated;
-	color: $color-label-secondary;
-	font-size: 23rpx;
-	font-weight: 600;
-	&.active {
-		background: var(--accent-fill);
-		color: #ffffff;
-	}
-}
-
-.add-tpl-card {
-	border: 1.5rpx dashed $color-separator-opaque;
-	background: transparent;
-	box-shadow: none;
-	justify-content: center;
-}
-
-.add-tpl-inner {
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	text-align: center;
-	gap: 8rpx;
-	padding: 14rpx 6rpx;
-}
-
-.add-tpl-icon {
-	width: 68rpx;
-	height: 68rpx;
-	border-radius: 50%;
-	background: var(--accent-tint);
-	display: flex;
-	align-items: center;
-	justify-content: center;
-}
-
-.add-tpl-title {
-	font-size: 26rpx;
-	font-weight: 700;
-	color: var(--accent-text);
-}
-
-.add-tpl-sub {
-	font-size: 20rpx;
-	color: $color-label-tertiary;
-	line-height: 1.4;
-}
-
-.split-modal-sub {
-	display: block;
-	font-size: 22rpx;
-	color: $color-label-tertiary;
-	margin-top: 6rpx;
-}
-
-.sp-head {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 10rpx;
-}
-
-.sp-badge {
-	padding: 3rpx 12rpx;
-	border-radius: 999rpx;
-	background: var(--accent-tint);
-	color: var(--accent-text);
-	font-size: 20rpx;
-	font-weight: 700;
-	flex-shrink: 0;
 }
 </style>

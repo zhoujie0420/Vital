@@ -16,6 +16,11 @@ export const SHARE_PRESETS = {
 		timelineTitle: '全分化模板 + 组间倒计时环 + PR 追踪，微信里练铁很顺手',
 		path: '/pages/workout/list'
 	},
+	workoutPlan: {
+		title: '16 套全分化训练计划与自定义模板，一键排好整周',
+		timelineTitle: '全身/二/三/四/五分化一键套用，还能自由搭配 118+ 动作模板',
+		path: '/pages/workout/plan'
+	},
 	diet: {
 		title: '四餐热量、饮水与三大营养素追踪，清爽无广告',
 		timelineTitle: '内置健身食物库与常用餐组合，日常饮食热量和蛋白质一眼看清',

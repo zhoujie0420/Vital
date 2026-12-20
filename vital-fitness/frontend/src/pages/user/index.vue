@@ -85,12 +85,15 @@
 				</view>
 				<AppleIcon name="chevron-right" color="#8E8E93" :size="32" />
 			</view>
-			<view class="menu-row" @tap="goTo('/pages/statistics/index')">
+			<view class="menu-row" @tap="goTo('/pages/workout/plan')">
 				<view class="menu-left">
-					<view class="menu-icon icon-green">
-						<AppleIcon name="chart" color="#ffffff" :size="32" />
+					<view class="menu-icon icon-red">
+						<AppleIcon name="calendar" color="#ffffff" :size="32" />
 					</view>
-					<text class="menu-text">趋势统计与 PR 荣誉墙</text>
+					<view>
+						<text class="menu-text">训练计划与模板</text>
+						<text class="menu-sub">每周排程、16 套全分化与自定义模板</text>
+					</view>
 				</view>
 				<AppleIcon name="chevron-right" color="#8E8E93" :size="32" />
 			</view>
@@ -99,7 +102,10 @@
 					<view class="menu-icon icon-teal">
 						<AppleIcon name="target" color="#ffffff" :size="32" />
 					</view>
-					<text class="menu-text">饮食规划</text>
+					<view>
+						<text class="menu-text">饮食规划</text>
+						<text class="menu-sub">均衡、碳循环与每日营养目标</text>
+					</view>
 				</view>
 				<AppleIcon name="chevron-right" color="#8E8E93" :size="32" />
 			</view>
@@ -250,7 +256,7 @@
 	}
 
 	const goTo = (url) => {
-		const guestAllowed = ['/pages/statistics/index', '/pages/user/settings', '/pages/diet/plan']
+		const guestAllowed = ['/pages/statistics/index', '/pages/user/settings', '/pages/diet/plan', '/pages/workout/plan']
 		if (!guestAllowed.includes(url) && !checkLoggedIn()) {
 			requireLogin()
 			return
@@ -406,6 +412,7 @@
 }
 
 .icon-blue { background: #007AFF; }
+.icon-red { background: #FF3B30; }
 .icon-green { background: #34C759; }
 .icon-teal { background: #00A8C8; }
 .icon-orange { background: #FF9500; }

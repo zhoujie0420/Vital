@@ -6,9 +6,19 @@
  * type 取值：feature(新增) / improvement(优化) / fix(修复) / security(安全)
  */
 
-export const CURRENT_VERSION = '2.14.0'
+export const CURRENT_VERSION = '2.15.0'
 
 export const CHANGELOG = [
+  {
+    version: '2.15.0',
+    date: '2026-12-20',
+    title: '训练计划独立收纳与开放个人 MCP 接入',
+    changes: [
+      { type: 'feature', text: '新增独立二级页「训练计划与模板」，统一收纳每周训练排程与 16 套内置/自定义模板管理，从「我的」与「训练」右上角双入口直达' },
+      { type: 'improvement', text: '「训练」主页瘦身，首屏突出今日计划一键开练、自由训练与训练日志，肌群恢复默认收起为单行摘要；精简「首页」与「我的」重复跳转' },
+      { type: 'feature', text: '新增个人访问令牌（PAT）与标准远程 MCP 端点（POST /api/mcp），开放 10 项训练/饮食计划读写工具，支持外部客户端协助搭建训练模板、每周排程与饮食规划' }
+    ]
+  },
   {
     version: '2.14.0',
     date: '2026-12-20',

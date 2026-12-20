@@ -5,6 +5,7 @@
 		{ "path": "pages/auth/register", "style": { "navigationBarTitleText": "注册" } },
 		{ "path": "pages/workout/add", "style": { "navigationStyle": "custom", "navigationBarTitleText": "" } },
 		{ "path": "pages/workout/list", "style": { "navigationStyle": "custom", "navigationBarTitleText": "", "enablePullDownRefresh": true } },
+		{ "path": "pages/workout/plan", "style": { "navigationStyle": "custom", "navigationBarTitleText": "" } },
 		{ "path": "pages/workout/detail", "style": { "navigationStyle": "custom", "navigationBarTitleText": "" } },
 		{ "path": "pages/diet/add", "style": { "navigationStyle": "custom", "navigationBarTitleText": "" } },
 		{ "path": "pages/diet/list", "style": { "navigationStyle": "custom", "navigationBarTitleText": "", "enablePullDownRefresh": true } },

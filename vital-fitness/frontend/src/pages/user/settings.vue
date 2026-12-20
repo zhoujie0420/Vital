@@ -106,6 +106,21 @@
 					<AppleIcon name="chevron-right" color="#8E8E93" :size="32" />
 				</view>
 			</view>
+			<view v-if="isLoggedIn" class="menu-row" @tap="openMcpModal">
+				<view class="menu-left">
+					<view class="menu-icon icon-indigo">
+						<AppleIcon name="sparkles" color="#ffffff" :size="32" />
+					</view>
+					<view>
+						<text class="menu-text">开发者 MCP 接入</text>
+						<text class="menu-sub">生成个人令牌，接入外部客户端构建训练与饮食计划</text>
+					</view>
+				</view>
+				<view class="menu-row-right">
+					<text class="menu-value">{{ mcpTokens.length > 0 ? mcpTokens.length + ' 个令牌' : '未配置' }}</text>
+					<AppleIcon name="chevron-right" color="#8E8E93" :size="32" />
+				</view>
+			</view>
 			<view v-if="isLoggedIn" class="menu-row" @tap="handleExportData">
 				<view class="menu-left">
 					<view class="menu-icon icon-green">
@@ -229,6 +244,53 @@
 			</view>
 		</view>
 
+		<!-- 开发者 MCP 接入弹窗 -->
+		<view v-if="showMcpModal" class="modal-mask" @tap="showMcpModal = false">
+			<view class="modal-box mcp-modal" @tap.stop>
+				<text class="modal-title">开发者 MCP 接入</text>
+				<text class="modal-desc">通过标准 Streamable HTTP MCP 协议，将你的训练/饮食读写能力安全开放给外部客户端，直接协助搭建训练模板、每周分化与饮食规划。</text>
+
+				<view class="mcp-endpoint-box" @tap="copyMcpUrl">
+					<text class="mcp-endpoint-label">服务端点（点击复制）</text>
+					<text class="mcp-endpoint-val">{{ mcpUrl }}</text>
+				</view>
+
+				<!-- 新生成的原始令牌（仅显示一次） -->
+				<view v-if="newlyCreatedToken" class="mcp-new-token-box">
+					<text class="mcp-new-warn">令牌仅展示这一次，请立即复制保存：</text>
+					<text class="mcp-new-val" selectable>{{ newlyCreatedToken }}</text>
+					<view class="mcp-copy-row">
+						<view class="mcp-mini-btn" @tap="copyRawToken"><text>复制令牌</text></view>
+						<view class="mcp-mini-btn primary" @tap="copyMcpJson"><text>复制 MCP 配置 JSON</text></view>
+					</view>
+				</view>
+
+				<!-- 生成新令牌 -->
+				<view class="mcp-create-row">
+					<input v-model="newTokenName" class="field-input mcp-name-input" placeholder="令牌备注（如 Claude / Cursor）" />
+					<view class="mcp-gen-btn" :class="{ disabled: creatingToken }" @tap="handleCreateToken">
+						<text>{{ creatingToken ? '生成中' : '生成令牌' }}</text>
+					</view>
+				</view>
+
+				<!-- 已有令牌列表 -->
+				<scroll-view v-if="mcpTokens.length > 0" scroll-y class="mcp-token-list">
+					<view v-for="t in mcpTokens" :key="t.id" class="mcp-token-row">
+						<view class="mcp-token-info">
+							<text class="mcp-token-name">{{ t.name }}</text>
+							<text class="mcp-token-prefix tabular-nums">{{ t.token_prefix }}</text>
+						</view>
+						<text class="mcp-revoke" @tap="handleRevokeToken(t)">吊销</text>
+					</view>
+				</scroll-view>
+				<text v-else class="mcp-empty-tip">暂无生效中的访问令牌，点击上方「生成令牌」即可开始。</text>
+
+				<view class="modal-actions">
+					<view class="modal-btn confirm" @tap="showMcpModal = false"><text>完成</text></view>
+				</view>
+			</view>
+		</view>
+
 		<!-- 绑定 Web 登录账号弹窗 -->
 		<view v-if="showBindModal" class="modal-mask" @tap="showBindModal = false">
 			<view class="modal-box" @tap.stop>
@@ -254,10 +316,11 @@
 <script setup>
 	import { computed, ref, reactive } from 'vue'
 	import { onShow } from '@dcloudio/uni-app'
-	import { logout, getProfile, bindAccount, exportMyData, deleteMyAccount } from '../../api/user'
+	import { logout, getProfile, bindAccount, exportMyData, deleteMyAccount, listMcpTokens, createMcpToken, revokeMcpToken } from '../../api/user'
 	import { useUserStore } from '../../store'
 	import { useDietPlanStore } from '../../store/dietPlan'
 	import { CURRENT_VERSION } from '../../utils/changelog'
+	import { DEFAULT_MCP_URL, buildMcpClientConfig } from '../../utils/mcpConfig'
 	import { loadWorkoutPrefs, saveWorkoutPrefs, REST_PRESET_OPTIONS } from '../../utils/workoutPrefs'
 	import AppleIcon from '../../components/AppleIcon.vue'
 	import TopSafeHeader from '../../components/TopSafeHeader.vue'
@@ -286,6 +349,14 @@
 	const deleteConfirmText = ref('')
 	const deleting = ref(false)
 
+	// MCP 个人访问令牌管理
+	const showMcpModal = ref(false)
+	const mcpUrl = ref(DEFAULT_MCP_URL)
+	const mcpTokens = ref([])
+	const newTokenName = ref('')
+	const creatingToken = ref(false)
+	const newlyCreatedToken = ref('')
+
 	const topPadding = computed(() => {
 		const app = getApp()
 		return (app.globalData?.customBarHeight || 88) + 8
@@ -304,7 +375,83 @@
 
 	onShow(() => {
 		loadAccountStatus()
+		loadMcpTokens()
 	})
+
+	const loadMcpTokens = async () => {
+		if (!userStore.isLoggedIn) { mcpTokens.value = []; return }
+		try {
+			const res = await listMcpTokens()
+			if (res?.data) {
+				mcpTokens.value = res.data.tokens || []
+				if (res.data.mcp_url) mcpUrl.value = res.data.mcp_url
+			}
+		} catch (e) {}
+	}
+
+	const openMcpModal = () => {
+		newlyCreatedToken.value = ''
+		newTokenName.value = ''
+		showMcpModal.value = true
+		loadMcpTokens()
+	}
+
+	const handleCreateToken = async () => {
+		if (creatingToken.value) return
+		creatingToken.value = true
+		try {
+			const res = await createMcpToken({ name: newTokenName.value.trim() || 'MCP 客户端' })
+			if (res?.data?.token) {
+				newlyCreatedToken.value = res.data.token
+				if (res.data.mcp_url) mcpUrl.value = res.data.mcp_url
+				newTokenName.value = ''
+				await loadMcpTokens()
+				uni.showToast({ title: '令牌已生成，请及时复制', icon: 'success' })
+			}
+		} catch (e) {
+		} finally {
+			creatingToken.value = false
+		}
+	}
+
+	const handleRevokeToken = (token) => {
+		uni.showModal({
+			title: '吊销访问令牌',
+			content: `吊销后，使用「${token.name}」的外部 MCP 客户端将立即失效，确定继续？`,
+			success: async (res) => {
+				if (res.confirm) {
+					try {
+						await revokeMcpToken(token.id)
+						await loadMcpTokens()
+						uni.showToast({ title: '已吊销', icon: 'success' })
+					} catch (e) {}
+				}
+			}
+		})
+	}
+
+	const copyMcpUrl = () => {
+		uni.setClipboardData({
+			data: mcpUrl.value,
+			success: () => uni.showToast({ title: '端点地址已复制', icon: 'success' })
+		})
+	}
+
+	const copyRawToken = () => {
+		if (!newlyCreatedToken.value) return
+		uni.setClipboardData({
+			data: newlyCreatedToken.value,
+			success: () => uni.showToast({ title: '令牌已复制', icon: 'success' })
+		})
+	}
+
+	const copyMcpJson = () => {
+		const json = buildMcpClientConfig(newlyCreatedToken.value, mcpUrl.value)
+		uni.setClipboardData({
+			data: json,
+			success: () => uni.showToast({ title: 'MCP 配置 JSON 已复制', icon: 'success' })
+		})
+	}
 
 	const openBindModal = () => {
 		bindForm.username = boundUsername.value || ''
@@ -549,6 +696,7 @@
 				flex-shrink: 0;
 			}
 			.icon-blue { background: var(--accent-fill); }
+			.icon-indigo { background: #5856D6; }
 			.icon-green { background: #34C759; }
 			.icon-teal { background: #00A8C8; }
 			.icon-purple { background: #AF52DE; }
@@ -807,5 +955,151 @@
 		background: var(--accent-fill);
 		color: #ffffff;
 	}
+}
+
+// --- MCP Modal ---
+.mcp-modal {
+	max-width: 660rpx;
+}
+.mcp-endpoint-box {
+	background: $color-fill;
+	border-radius: $radius-md;
+	padding: 16rpx 20rpx;
+	margin-bottom: $spacing-md;
+	@include press-effect;
+	.mcp-endpoint-label {
+		display: block;
+		font-size: 20rpx;
+		color: $color-label-tertiary;
+		margin-bottom: 4rpx;
+	}
+	.mcp-endpoint-val {
+		display: block;
+		font-size: 23rpx;
+		font-weight: 600;
+		color: $color-primary;
+		word-break: break-all;
+	}
+}
+.mcp-new-token-box {
+	background: var(--green-tint);
+	border: 1rpx solid rgba(52, 199, 89, 0.35);
+	border-radius: $radius-md;
+	padding: 18rpx 20rpx;
+	margin-bottom: $spacing-md;
+	.mcp-new-warn {
+		display: block;
+		font-size: 21rpx;
+		font-weight: 600;
+		color: $color-green;
+		margin-bottom: 8rpx;
+	}
+	.mcp-new-val {
+		display: block;
+		font-size: 22rpx;
+		color: $color-label;
+		word-break: break-all;
+		background: $color-bg-elevated;
+		padding: 12rpx 14rpx;
+		border-radius: 12rpx;
+		margin-bottom: 14rpx;
+	}
+	.mcp-copy-row {
+		display: flex;
+		gap: 12rpx;
+	}
+	.mcp-mini-btn {
+		flex: 1;
+		text-align: center;
+		padding: 12rpx 10rpx;
+		border-radius: 12rpx;
+		background: $color-bg-elevated;
+		@include press-effect;
+		text {
+			font-size: 22rpx;
+			font-weight: 600;
+			color: $color-label;
+		}
+		&.primary {
+			background: var(--accent-fill);
+			text { color: #ffffff; }
+		}
+	}
+}
+.mcp-create-row {
+	display: flex;
+	align-items: center;
+	gap: 12rpx;
+	margin-bottom: $spacing-md;
+	.mcp-name-input {
+		flex: 1;
+		height: 76rpx;
+		padding: 0 20rpx;
+		background: $color-fill;
+		border-radius: $radius-md;
+		font-size: 26rpx;
+		color: $color-label;
+	}
+	.mcp-gen-btn {
+		flex-shrink: 0;
+		height: 76rpx;
+		padding: 0 24rpx;
+		border-radius: $radius-md;
+		background: var(--accent-fill);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		@include press-effect;
+		&.disabled { opacity: 0.6; }
+		text {
+			font-size: 24rpx;
+			font-weight: 600;
+			color: #ffffff;
+		}
+	}
+}
+.mcp-token-list {
+	max-height: 280rpx;
+	margin-bottom: $spacing-sm;
+}
+.mcp-token-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 16rpx 18rpx;
+	background: $color-fill;
+	border-radius: 14rpx;
+	margin-bottom: 10rpx;
+	.mcp-token-info {
+		min-width: 0;
+		flex: 1;
+		padding-right: 16rpx;
+	}
+	.mcp-token-name {
+		display: block;
+		font-size: 26rpx;
+		font-weight: 600;
+		color: $color-label;
+	}
+	.mcp-token-prefix {
+		display: block;
+		font-size: 21rpx;
+		color: $color-label-tertiary;
+		margin-top: 2rpx;
+	}
+	.mcp-revoke {
+		flex-shrink: 0;
+		font-size: 24rpx;
+		font-weight: 600;
+		color: $color-red;
+		padding: 8rpx 12rpx;
+	}
+}
+.mcp-empty-tip {
+	display: block;
+	font-size: 22rpx;
+	color: $color-label-tertiary;
+	text-align: center;
+	padding: 16rpx 0;
 }
 </style>

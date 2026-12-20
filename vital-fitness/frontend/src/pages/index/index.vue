@@ -159,57 +159,18 @@
 			</view>
 		</view>
 
-		<!-- Apple Health Inset Grouped Categories -->
+		<!-- 身体测量快捷入口（去除与底部 TabBar 重复的训练/饮食/统计跳转） -->
 		<view class="section">
-			<text class="section-title">健康分类</text>
+			<text class="section-title">身体测量</text>
 			<view class="grouped-list">
-				<view class="grouped-row" @tap="goTo('/pages/workout/list')">
-					<view class="row-left">
-						<view class="row-icon icon-move">
-							<AppleIcon name="dumbbell" color="#ffffff" :size="34" />
-						</view>
-						<view class="row-info">
-							<text class="row-title">训练记录</text>
-							<text class="row-sub tabular-nums">累计 {{ dashboard.workout_count || 0 }} 场训练</text>
-						</view>
-					</view>
-					<AppleIcon name="chevron-right" color="#8E8E93" :size="32" />
-				</view>
-
-				<view class="grouped-row" @tap="goTo('/pages/diet/list')">
-					<view class="row-left">
-						<view class="row-icon icon-diet">
-							<AppleIcon name="utensils" color="#ffffff" :size="34" />
-						</view>
-						<view class="row-info">
-							<text class="row-title">饮食记录</text>
-							<text class="row-sub">记录每日餐次与营养摄入</text>
-						</view>
-					</view>
-					<AppleIcon name="chevron-right" color="#8E8E93" :size="32" />
-				</view>
-
-				<view class="grouped-row" @tap="goTo('/pages/weight/list')">
+				<view class="grouped-row last" @tap="goTo('/pages/weight/list')">
 					<view class="row-left">
 						<view class="row-icon icon-body">
 							<AppleIcon name="scale" color="#ffffff" :size="34" />
 						</view>
 						<view class="row-info">
-							<text class="row-title">体重与身体测量</text>
-							<text class="row-sub">{{ dashboard.latest_weight ? `最近 ${dashboard.latest_weight} kg` : '记录体重与 BMI 变化' }}</text>
-						</view>
-					</view>
-					<AppleIcon name="chevron-right" color="#8E8E93" :size="32" />
-				</view>
-
-				<view class="grouped-row last" @tap="goTo('/pages/statistics/index')">
-					<view class="row-left">
-						<view class="row-icon icon-stats">
-							<AppleIcon name="chart" color="#ffffff" :size="34" />
-						</view>
-						<view class="row-info">
-							<text class="row-title">趋势统计</text>
-							<text class="row-sub">按周、月、年查看健康趋势</text>
+							<text class="row-title">体重与围度记录</text>
+							<text class="row-sub">{{ dashboard.latest_weight ? `最近 ${dashboard.latest_weight} kg · 查看趋势与目标` : '记录体重、BMI 与围度变化' }}</text>
 						</view>
 					</view>
 					<AppleIcon name="chevron-right" color="#8E8E93" :size="32" />
@@ -266,7 +227,7 @@
 		const plan = todaySchedule.value
 		if (!plan) return
 		if (plan.type === 'rest') {
-			goTo('/pages/workout/list')
+			goTo('/pages/workout/plan')
 			return
 		}
 		if (plan.type === 'custom' && plan.id) {
@@ -325,7 +286,7 @@
 
 	const goTo = (url) => {
 		const tabbarPages = ['/pages/index/index', '/pages/workout/list', '/pages/diet/list', '/pages/statistics/index', '/pages/user/index']
-		const publicPages = [...tabbarPages, '/pages/auth/login', '/pages/auth/register']
+		const publicPages = [...tabbarPages, '/pages/auth/login', '/pages/auth/register', '/pages/workout/plan', '/pages/diet/plan']
 		const urlPath = url.split('?')[0]
 		if (!publicPages.includes(urlPath) && !checkLoggedIn()) {
 			requireLogin()

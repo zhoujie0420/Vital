@@ -289,6 +289,9 @@ func (s *UserService) DeleteAccount(userID uint) error {
 		if err := tx.Where("user_id = ?", userID).Delete(&model.MealCombo{}).Error; err != nil {
 			return err
 		}
+		if err := tx.Where("user_id = ?", userID).Delete(&model.APIToken{}).Error; err != nil {
+			return err
+		}
 		if err := tx.Where("user_id = ? AND is_custom = ?", userID, true).Delete(&model.Food{}).Error; err != nil {
 			return err
 		}

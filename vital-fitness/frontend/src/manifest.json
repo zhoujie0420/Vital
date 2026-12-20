@@ -2,8 +2,8 @@
 	"name": "Vital Fitness",
 	"appid": "",
 	"description": "身体状态记录系统",
-	"versionName": "2.12.1",
-	"versionCode": "2121",
+	"versionName": "2.15.0",
+	"versionCode": "2150",
 	"transformPx": false,
 	"app-plus": {
 		"usingComponents": true,
