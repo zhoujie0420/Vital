@@ -467,3 +467,85 @@ export function recommendMacroFillers({
 
   return suggestions.slice(0, 3)
 }
+
+/**
+ * 根据食物名称与分类返回更符合国人日常习惯的快捷份量（如 1个鸡蛋50g / 1勺蛋白粉30g / 1小碗米饭150g）
+ * @param {{ name?: string, category?: string }} food
+ * @returns {Array<{ label: string, grams: number }>}
+ */
+export function getSmartPortionPresets(food = {}) {
+  const name = String(food?.name || '')
+  const cat = String(food?.category || '')
+
+  if (/蛋白粉|酪蛋白/.test(name)) {
+    return [
+      { label: '1勺', grams: 30 },
+      { label: '1.5勺', grams: 45 },
+      { label: '2勺', grams: 60 },
+      { label: '100g', grams: 100 }
+    ]
+  }
+  if (/鸡蛋|卤蛋|茶叶蛋/.test(name)) {
+    return [
+      { label: '1个', grams: 50 },
+      { label: '2个', grams: 100 },
+      { label: '3个', grams: 150 },
+      { label: '4个', grams: 200 }
+    ]
+  }
+  if (/橄榄油|花生酱|奇亚籽|巴旦木|核桃|腰果|开心果|黑巧克力/.test(name)) {
+    return [
+      { label: '1勺', grams: 15 },
+      { label: '1小把', grams: 25 },
+      { label: '50g', grams: 50 },
+      { label: '100g', grams: 100 }
+    ]
+  }
+  if (cat === '饮品' || /牛奶|豆浆|燕麦奶|椰子水|咖啡|茶|可乐|酸奶/.test(name)) {
+    return [
+      { label: '半杯', grams: 150 },
+      { label: '1盒/杯', grams: 250 },
+      { label: '大杯', grams: 350 },
+      { label: '1瓶', grams: 500 }
+    ]
+  }
+  if (/面包|吐司|贝果|馒头|包子|饭团|三明治|蛋白棒/.test(name)) {
+    return [
+      { label: '1片/个', grams: 60 },
+      { label: '1份', grams: 100 },
+      { label: '2个', grams: 150 },
+      { label: '200g', grams: 200 }
+    ]
+  }
+  if (cat === '轻食外卖') {
+    return [
+      { label: '半份', grams: 180 },
+      { label: '1小份', grams: 280 },
+      { label: '1标准份', grams: 380 },
+      { label: '大份', grams: 500 }
+    ]
+  }
+  if (cat === '主食') {
+    return [
+      { label: '半碗', grams: 100 },
+      { label: '1小碗', grams: 150 },
+      { label: '1大碗', grams: 220 },
+      { label: '300g', grams: 300 }
+    ]
+  }
+  if (cat === '水果') {
+    return [
+      { label: '小份', grams: 80 },
+      { label: '1个', grams: 150 },
+      { label: '200g', grams: 200 },
+      { label: '300g', grams: 300 }
+    ]
+  }
+  return [
+    { label: '50g', grams: 50 },
+    { label: '100g', grams: 100 },
+    { label: '150g', grams: 150 },
+    { label: '200g', grams: 200 },
+    { label: '300g', grams: 300 }
+  ]
+}

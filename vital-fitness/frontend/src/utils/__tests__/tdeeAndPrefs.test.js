@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { loadWorkoutPrefs, saveWorkoutPrefs, WORKOUT_PREFS_KEY } from '../workoutPrefs'
 import { calculateTDEE, buildPRHallOfFame } from '../tdeeCalc'
-import { recommendMacroFillers } from '../dietPlanCalc'
+import { recommendMacroFillers, getSmartPortionPresets } from '../dietPlanCalc'
 
 describe('workoutPrefs', () => {
   beforeEach(() => {
@@ -86,5 +86,22 @@ describe('tdeeCalc & PR Hall of Fame', () => {
 
     // No recommendations when daily calories are already full
     expect(recommendMacroFillers({ remainingCalories: 40, remainingProtein: 30, remainingCarbs: 20 })).toEqual([])
+  })
+
+  it('returns contextual smart portion presets by food name and category', () => {
+    const whey = getSmartPortionPresets({ name: '乳清蛋白粉', category: '奶制品' })
+    expect(whey[0]).toEqual({ label: '1勺', grams: 30 })
+
+    const egg = getSmartPortionPresets({ name: '全鸡蛋', category: '肉类' })
+    expect(egg[0]).toEqual({ label: '1个', grams: 50 })
+
+    const rice = getSmartPortionPresets({ name: '白米饭', category: '主食' })
+    expect(rice[1]).toEqual({ label: '1小碗', grams: 150 })
+
+    const drink = getSmartPortionPresets({ name: '冰美式咖啡(无糖)', category: '饮品' })
+    expect(drink[1].grams).toBe(250)
+
+    const fallback = getSmartPortionPresets({ name: '鸡胸肉', category: '肉类' })
+    expect(fallback.map(i => i.grams)).toContain(150)
   })
 })

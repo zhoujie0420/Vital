@@ -299,3 +299,50 @@ export function buildLineChartSvg(points, options = {}) {
 
   return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg)
 }
+
+/**
+ * 基于体重记录（任意顺序）计算最近 7 日均值、上一 7 日均值与周均变化率，平滑日常水分波动
+ * @param {Array<{ weight: number, record_date: string }>} records
+ */
+export function computeWeightTrendSummary(records = []) {
+  const valid = (records || [])
+    .map(r => {
+      const w = Number(r?.weight)
+      const t = new Date(r?.record_date || 0).getTime()
+      return Number.isFinite(w) && w > 0 && Number.isFinite(t) && t > 0 ? { weight: w, ts: t } : null
+    })
+    .filter(Boolean)
+    .sort((a, b) => b.ts - a.ts)
+
+  if (valid.length === 0) return null
+
+  const latestTs = valid[0].ts
+  const DAY_MS = 24 * 60 * 60 * 1000
+  const recent7 = valid.filter(r => latestTs - r.ts < 7 * DAY_MS)
+  const prev7 = valid.filter(r => latestTs - r.ts >= 7 * DAY_MS && latestTs - r.ts < 14 * DAY_MS)
+
+  const avg = (arr) => Math.round((arr.reduce((s, r) => s + r.weight, 0) / arr.length) * 10) / 10
+  const avg7 = avg(recent7)
+  const prevAvg7 = prev7.length > 0 ? avg(prev7) : null
+
+  let weeklyDelta = null
+  if (prevAvg7 !== null) {
+    weeklyDelta = Math.round((avg7 - prevAvg7) * 10) / 10
+  } else if (valid.length >= 2) {
+    const oldest = valid[valid.length - 1]
+    const spanDays = Math.max(1, (latestTs - oldest.ts) / DAY_MS)
+    if (spanDays >= 2) {
+      weeklyDelta = Math.round(((valid[0].weight - oldest.weight) / spanDays) * 7 * 10) / 10
+    }
+  }
+
+  return {
+    latest: Math.round(valid[0].weight * 10) / 10,
+    avg7,
+    prevAvg7,
+    recentCount: recent7.length,
+    weeklyDelta,
+    minWeight: Math.round(Math.min(...valid.map(r => r.weight)) * 10) / 10,
+    maxWeight: Math.round(Math.max(...valid.map(r => r.weight)) * 10) / 10
+  }
+}

@@ -1,10 +1,6 @@
 <template>
-	<view class="page" :style="{ paddingTop: topPadding + 'px' }">
-		<view class="nav-bar">
-			<text class="nav-back" @tap="goBack">‹ 返回</text>
-			<text class="nav-title">{{ pageTitle }}</text>
-			<view class="nav-placeholder"></view>
-		</view>
+	<view class="page">
+		<TopSafeHeader :title="pageTitle || '饮食方案'" show-back />
 
 		<!-- 步骤1：选择预设模板（仅 mode=system） -->
 		<view v-if="mode === 'system' && !templateId" class="card">
@@ -167,8 +163,10 @@
 	import { useUserStore } from '../../store'
 	import { PUBLIC_TEMPLATES } from '../../utils/dietPlanTemplates'
 	import { calculateMacrosFromTemplate, validatePlanInput, validateCycleConfig, validateTaperConfig } from '../../utils/dietPlanCalc'
+	import TopSafeHeader from '../../components/TopSafeHeader.vue'
 
 	export default {
+		components: { TopSafeHeader },
 		data() {
 			return {
 				mode: 'custom', templateId: '', planId: '',

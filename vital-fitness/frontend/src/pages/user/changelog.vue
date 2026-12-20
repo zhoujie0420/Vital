@@ -1,10 +1,6 @@
 <template>
-	<view class="page" :style="{ paddingTop: topPadding + 'px' }">
-		<view class="nav-bar">
-			<text class="nav-back" @tap="goBack">‹ 返回</text>
-			<text class="nav-title">版本变动</text>
-			<view class="nav-placeholder"></view>
-		</view>
+	<view class="page">
+		<TopSafeHeader title="版本变动" show-back />
 
 		<!-- 当前版本卡片 -->
 		<view class="current-card">
@@ -54,6 +50,7 @@
 <script setup>
 	import { computed } from 'vue'
 	import { CHANGELOG, CURRENT_VERSION, TYPE_LABELS } from '../../utils/changelog'
+	import TopSafeHeader from '../../components/TopSafeHeader.vue'
 
 	const changelog = CHANGELOG
 	const currentVersion = CURRENT_VERSION

@@ -1,10 +1,10 @@
 <template>
-	<view class="page" :style="{ paddingTop: topPadding + 'px' }">
-		<view class="nav-bar">
-			<text class="nav-back" @tap="goBack">‹ 返回</text>
-			<text class="nav-title">{{ dayLabel }}</text>
-			<text class="nav-action" @tap="goAdd">+ 添加</text>
-		</view>
+	<view class="page">
+		<TopSafeHeader :title="dayLabel || '饮食详情'" show-back>
+			<template #right>
+				<text class="nav-action" @tap="goAdd">+ 添加</text>
+			</template>
+		</TopSafeHeader>
 
 		<!-- 当天汇总 -->
 		<view class="summary-card" v-if="records.length > 0">
@@ -127,6 +127,7 @@
 	import { useDietPlanStore } from '../../store/dietPlan'
 	import { getTodayTargets } from '../../utils/dietPlanCalc'
 	import AppleIcon from '../../components/AppleIcon.vue'
+	import TopSafeHeader from '../../components/TopSafeHeader.vue'
 
 	function toLocalDateKey(input) {
 		const d = new Date(input)
@@ -135,7 +136,7 @@
 	}
 
 	export default {
-		components: { AppleIcon },
+		components: { AppleIcon, TopSafeHeader },
 		data() {
 			return {
 				date: '', records: [],
@@ -318,11 +319,13 @@
 	background: $color-bg;
 }
 
-.nav-bar {
-	@include nav-bar;
-	.nav-back { font-size: $font-callout; color: $color-primary; font-weight: 500; }
-	.nav-title { font-size: $font-headline; font-weight: 600; color: $color-label; }
-	.nav-action { font-size: $font-subhead; color: $color-primary; font-weight: 600; }
+.nav-action {
+	font-size: $font-footnote;
+	color: var(--accent-text);
+	background: var(--accent-tint);
+	padding: 8rpx 18rpx;
+	border-radius: $radius-full;
+	font-weight: 600;
 }
 
 // --- Summary Card ---

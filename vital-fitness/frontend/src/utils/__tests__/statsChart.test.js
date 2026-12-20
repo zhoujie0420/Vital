@@ -6,7 +6,8 @@ import {
   getMuscleColor,
   getStreakLevel,
   buildFallback30Days,
-  extractLatestMeasurements
+  extractLatestMeasurements,
+  computeWeightTrendSummary
 } from '../statsChart'
 
 describe('statsChart utilities', () => {
@@ -104,5 +105,23 @@ describe('statsChart utilities', () => {
     expect(waist.delta).toBe(-1.5)
     expect(arm.value).toBe(36.2)
     expect(arm.delta).toBe(0.4)
+  })
+
+  it('computes 7-day moving average and weekly rate for weight records', () => {
+    expect(computeWeightTrendSummary([])).toBeNull()
+    const summary = computeWeightTrendSummary([
+      { weight: 70.0, record_date: '2026-12-20T08:00:00Z' },
+      { weight: 70.4, record_date: '2026-12-18T08:00:00Z' },
+      { weight: 70.2, record_date: '2026-12-16T08:00:00Z' },
+      { weight: 71.0, record_date: '2026-12-12T08:00:00Z' },
+      { weight: 71.2, record_date: '2026-12-10T08:00:00Z' }
+    ])
+    expect(summary.latest).toBe(70)
+    expect(summary.avg7).toBe(70.2)
+    expect(summary.prevAvg7).toBe(71.1)
+    expect(summary.weeklyDelta).toBe(-0.9)
+    expect(summary.recentCount).toBe(3)
+    expect(summary.minWeight).toBe(70)
+    expect(summary.maxWeight).toBe(71.2)
   })
 })

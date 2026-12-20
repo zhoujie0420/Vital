@@ -58,7 +58,7 @@ func (d *DietDAO) FindFoods(keyword string, category string, userID uint) ([]mod
 	if category != "" && category != "全部" && category != "undefined" {
 		query = query.Where("category = ?", category)
 	}
-	err := query.Order("is_custom ASC, category, name").Limit(200).Find(&foods).Error
+	err := query.Order("is_custom ASC, category, name").Limit(300).Find(&foods).Error
 	return foods, err
 }
 

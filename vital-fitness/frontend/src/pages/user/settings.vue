@@ -1,10 +1,6 @@
 <template>
-	<view class="page" :style="{ paddingTop: topPadding + 'px' }">
-		<view class="nav-bar">
-			<text class="nav-back" @tap="goBack">‹ 返回</text>
-			<text class="nav-title">设置</text>
-			<view class="nav-placeholder"></view>
-		</view>
+	<view class="page">
+		<TopSafeHeader title="设置" show-back />
 
 		<!-- 训练偏好设置 -->
 		<text class="section-label">训练偏好（实时生效）</text>
@@ -264,6 +260,7 @@
 	import { CURRENT_VERSION } from '../../utils/changelog'
 	import { loadWorkoutPrefs, saveWorkoutPrefs, REST_PRESET_OPTIONS } from '../../utils/workoutPrefs'
 	import AppleIcon from '../../components/AppleIcon.vue'
+	import TopSafeHeader from '../../components/TopSafeHeader.vue'
 
 	const currentVersion = CURRENT_VERSION
 	const restPresetOptions = REST_PRESET_OPTIONS

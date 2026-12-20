@@ -5,8 +5,14 @@
 			:style="{ paddingTop: statusBarHeight + 'px', height: headerBarHeight + 'px' }"
 		>
 			<view class="safe-left">
-				<text v-if="subtitle" class="safe-subtitle">{{ subtitle }}</text>
-				<text class="safe-title" :class="{ compact: !!subtitle }">{{ title }}</text>
+				<view v-if="showBack" class="safe-back-btn" @tap="handleBack">
+					<text class="safe-back-chevron">‹</text>
+					<text v-if="backText" class="safe-back-text">{{ backText }}</text>
+				</view>
+				<view class="safe-title-col">
+					<text v-if="subtitle" class="safe-subtitle">{{ subtitle }}</text>
+					<text class="safe-title" :class="{ compact: !!subtitle || showBack }">{{ title }}</text>
+				</view>
 			</view>
 			<view class="safe-right">
 				<slot name="right" />
@@ -22,8 +28,12 @@
 		props: {
 			title: { type: String, required: true },
 			subtitle: { type: String, default: '' },
+			showBack: { type: Boolean, default: false },
+			backText: { type: String, default: '返回' },
+			customBack: { type: Boolean, default: false },
 			extraGap: { type: Number, default: 10 }
 		},
+		emits: ['back'],
 		computed: {
 			statusBarHeight() {
 				const app = getApp()
@@ -34,6 +44,17 @@
 				const custom = app.globalData?.customBarHeight || 88
 				const minH = this.subtitle ? 58 : 52
 				return Math.max(minH, custom)
+			}
+		},
+		methods: {
+			handleBack() {
+				this.$emit('back')
+				if (this.customBack) return
+				uni.navigateBack({
+					fail: () => {
+						uni.switchTab({ url: '/pages/index/index' })
+					}
+				})
 			}
 		}
 	}
@@ -55,7 +76,7 @@
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: 16rpx;
+	gap: 12rpx;
 	padding-left: $spacing-lg;
 	padding-right: 210rpx;
 	background: rgba(242, 242, 247, 0.88);
@@ -88,6 +109,40 @@
 
 .safe-left {
 	display: flex;
+	align-items: center;
+	gap: 14rpx;
+	min-width: 0;
+	flex: 1;
+}
+
+.safe-back-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 2rpx;
+	padding: 6rpx 12rpx 6rpx 4rpx;
+	margin-left: -6rpx;
+	border-radius: $radius-full;
+	flex-shrink: 0;
+	cursor: pointer;
+	@include press-effect;
+}
+
+.safe-back-chevron {
+	font-size: 40rpx;
+	line-height: 1;
+	font-weight: 500;
+	color: var(--accent-text);
+	margin-top: -4rpx;
+}
+
+.safe-back-text {
+	font-size: 26rpx;
+	font-weight: 600;
+	color: var(--accent-text);
+}
+
+.safe-title-col {
+	display: flex;
 	flex-direction: column;
 	justify-content: center;
 	min-width: 0;
@@ -114,7 +169,7 @@
 	white-space: nowrap;
 
 	&.compact {
-		font-size: 34rpx;
+		font-size: 32rpx;
 		margin-top: 2rpx;
 	}
 }
@@ -122,6 +177,7 @@
 .safe-right {
 	display: flex;
 	align-items: center;
+	gap: 10rpx;
 	flex-shrink: 0;
 }
 

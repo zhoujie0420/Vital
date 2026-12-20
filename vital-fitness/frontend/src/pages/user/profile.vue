@@ -1,10 +1,6 @@
 <template>
-	<view class="page" :style="{ paddingTop: topPadding + 'px' }">
-		<view class="nav-bar">
-			<text class="nav-back" @tap="goBack">‹ 返回</text>
-			<text class="nav-title">个人资料</text>
-			<view class="nav-placeholder"></view>
-		</view>
+	<view class="page">
+		<TopSafeHeader title="个人资料" show-back />
 
 		<view class="card">
 			<text class="card-label">昵称</text>
@@ -89,8 +85,10 @@
 	import { getProfile, updateProfile } from '../../api/user'
 	import { useUserStore } from '../../store'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
+	import TopSafeHeader from '../../components/TopSafeHeader.vue'
 
 	export default {
+		components: { TopSafeHeader },
 		data() {
 			return {
 				saving: false,

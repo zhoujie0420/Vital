@@ -1,10 +1,6 @@
 <template>
-	<view class="page" :style="{ paddingTop: topPadding + 'px' }">
-		<view class="nav-bar">
-			<text class="nav-back" @tap="goBack">‹ 返回</text>
-			<text class="nav-title">记录体重与围度</text>
-			<view class="nav-placeholder"></view>
-		</view>
+	<view class="page">
+		<TopSafeHeader title="记录体重与围度" show-back />
 
 		<view class="card weight-card">
 			<view class="weight-input-area" @tap="focusInput">
@@ -134,6 +130,7 @@
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
 	import { BODY_MEASUREMENT_FIELDS } from '../../utils/statsChart'
 	import AppleIcon from '../../components/AppleIcon.vue'
+	import TopSafeHeader from '../../components/TopSafeHeader.vue'
 
 	function formatLocalDate(d = new Date()) {
 		const y = d.getFullYear()
@@ -143,7 +140,7 @@
 	}
 
 	export default {
-		components: { AppleIcon },
+		components: { AppleIcon, TopSafeHeader },
 		data() {
 			const today = formatLocalDate()
 			return {

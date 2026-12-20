@@ -1,10 +1,6 @@
 <template>
-	<view class="page" :style="{ paddingTop: topPadding + 'px' }">
-		<view class="nav-bar">
-			<text class="nav-back" @tap="goBack">‹ 返回</text>
-			<text class="nav-title">记录饮食</text>
-			<view class="nav-placeholder"></view>
-		</view>
+	<view class="page">
+		<TopSafeHeader title="记录饮食" show-back />
 
 		<!-- 餐次与日期选择 -->
 		<view class="card">
@@ -82,7 +78,7 @@
 							<text class="food-name">{{ f.name }}</text>
 							<text v-if="f.is_custom" class="custom-badge">自定义</text>
 						</view>
-						<text class="food-detail">{{ f.calories }} kcal/100g</text>
+						<text class="food-detail tabular-nums">{{ f.calories }} kcal/100g · 蛋{{ f.protein }}g · 碳{{ f.carbs }}g · 脂{{ f.fat }}g</text>
 					</view>
 					<view class="food-row-right">
 						<text v-if="f.is_custom" class="food-del-link" @tap.stop="confirmDeleteCustomFood(f)">删除</text>
@@ -211,12 +207,18 @@
 			<text class="portion-food-name">{{ portionFood.name }}</text>
 			<text class="portion-per100">每100g：{{ portionFood.calories }} kcal · 蛋白{{ portionFood.protein }}g · 碳水{{ portionFood.carbs }}g · 脂肪{{ portionFood.fat }}g</text>
 
-			<!-- 快捷份量 -->
+			<!-- 快捷份量（按食材自动匹配 1个/1勺/1小碗/1盒） -->
 			<view class="portion-quick">
-				<text v-for="g in quickGrams" :key="g" class="portion-chip"
-					:class="{ active: portionGrams === String(g) }" @tap="portionGrams = String(g)">
-					{{ g }}g
-				</text>
+				<view
+					v-for="p in smartPortions"
+					:key="p.label + '-' + p.grams"
+					class="portion-chip"
+					:class="{ active: portionGrams === String(p.grams) }"
+					@tap="portionGrams = String(p.grams)"
+				>
+					<text class="portion-chip-label">{{ p.label }}</text>
+					<text v-if="p.label !== p.grams + 'g'" class="portion-chip-sub tabular-nums">{{ p.grams }}g</text>
+				</view>
 			</view>
 
 			<!-- 自定义克数 -->
@@ -297,12 +299,14 @@
 	import { getFoods, createFood, deleteCustomFood, createDietRecord, getDietRecords, getMealCombos, createMealCombo, deleteMealCombo, recognizeFood } from '../../api/diet'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
 	import { convertToSelectedFood } from '../../utils/foodRecognitionCalc'
+	import { getSmartPortionPresets } from '../../utils/dietPlanCalc'
 	import AppleIcon from '../../components/AppleIcon.vue'
+	import TopSafeHeader from '../../components/TopSafeHeader.vue'
 
 	const MEAL_COMBOS_KEY = 'vital_meal_combos_v1'
 
 	export default {
-		components: { AppleIcon },
+		components: { AppleIcon, TopSafeHeader },
 		data() {
 			const now = new Date()
 			const p = (n) => String(n).padStart(2, '0')
@@ -319,7 +323,7 @@
 					{ type: 'dinner', name: '晚餐' },
 					{ type: 'snack', name: '加餐' }
 				],
-				categories: ['全部', '主食', '肉类', '蔬菜', '水果', '奶制品', '零食'],
+				categories: ['全部', '主食', '肉类', '蔬菜', '水果', '奶制品', '饮品', '零食', '轻食外卖'],
 				foodList: [],
 				selectedFoods: [],
 				frequentFoods: [],
@@ -332,9 +336,8 @@
 			}
 		},
 		computed: {
-			topPadding() {
-				const app = getApp()
-				return (app.globalData?.customBarHeight || 88) + 8
+			smartPortions() {
+				return getSmartPortionPresets(this.portionFood)
 			},
 			// 份量计算（按比例）
 			calcCal() {
@@ -556,7 +559,9 @@
 			},
 			openPortion(f) {
 				this.portionFood = { ...f }
-				this.portionGrams = '100'
+				const presets = getSmartPortionPresets(f)
+				const preferred = presets.find(p => p.grams === 100) || presets[1] || presets[0]
+				this.portionGrams = String(preferred ? preferred.grams : 100)
 				this.showPortion = true
 			},
 			confirmPortion() {
@@ -788,10 +793,8 @@
 
 // --- Category Scroll ---
 .cat-scroll {
-	width: calc(100% + #{$spacing-xl} * 2);
+	width: 100%;
 	white-space: nowrap;
-	margin: 0 -#{$spacing-xl};
-	padding: 0 $spacing-xl;
 	margin-bottom: $spacing-md;
 	box-sizing: border-box;
 
@@ -1098,9 +1101,24 @@
 		&.active {
 			background: var(--accent-fill);
 			color: #ffffff;
+			.portion-chip-label, .portion-chip-sub { color: #ffffff; }
 		}
 		&:active { transform: scale(0.94); }
 	}
+}
+
+.portion-chip-label {
+	display: block;
+	font-size: $font-footnote;
+	font-weight: 600;
+	line-height: 1.2;
+}
+
+.portion-chip-sub {
+	display: block;
+	font-size: 20rpx;
+	opacity: 0.72;
+	margin-top: 2rpx;
 }
 
 // --- Portion Input ---

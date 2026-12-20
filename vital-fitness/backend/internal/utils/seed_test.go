@@ -28,12 +28,12 @@ func TestDefaultSeedDataIntegrity(t *testing.T) {
 	}
 
 	validFoodCats := map[string]bool{
-		"主食": true, "肉类": true, "蔬菜": true, "水果": true, "奶制品": true, "零食": true,
+		"主食": true, "肉类": true, "蔬菜": true, "水果": true, "奶制品": true, "饮品": true, "零食": true, "轻食外卖": true,
 	}
 	seenFood := map[string]bool{}
 	foods := DefaultFoods()
-	if len(foods) < 30 {
-		t.Fatalf("expected at least 30 default foods, got %d", len(foods))
+	if len(foods) < 120 {
+		t.Fatalf("expected at least 120 default foods, got %d", len(foods))
 	}
 	for _, f := range foods {
 		if f.Name == "" {

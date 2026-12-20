@@ -1,10 +1,6 @@
 <template>
-	<view class="page" :style="{ paddingTop: topPadding + 'px' }">
-		<view class="nav-bar">
-			<text class="nav-back" @tap="goBack">‹ 返回</text>
-			<text class="nav-title">饮食规划</text>
-			<view class="nav-placeholder"></view>
-		</view>
+	<view class="page">
+		<TopSafeHeader title="饮食规划" show-back />
 
 		<!-- 当前方案 — 压缩为一行 -->
 		<view v-if="store.activePlan" class="active-bar" @tap="editPlan(store.activePlan.id)">
@@ -60,6 +56,7 @@
 	import { useDietPlanStore } from '../../store/dietPlan'
 	import { PUBLIC_TEMPLATES } from '../../utils/dietPlanTemplates'
 	import { getShareAppMessage, getShareTimeline } from '../../utils/share'
+	import TopSafeHeader from '../../components/TopSafeHeader.vue'
 
 	const store = useDietPlanStore()
 	const systemTemplates = PUBLIC_TEMPLATES

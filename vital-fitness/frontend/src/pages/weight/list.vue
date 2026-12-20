@@ -1,10 +1,10 @@
 <template>
-	<view class="page" :style="{ paddingTop: topPadding + 'px' }">
-		<view class="page-header">
-			<text class="nav-back" @tap="goBack">‹</text>
-			<text class="page-title">体重与围度</text>
-			<text class="header-action" @tap="addWeight">+ 记录</text>
-		</view>
+	<view class="page">
+		<TopSafeHeader title="体重与围度" show-back>
+			<template #right>
+				<text class="header-action" @tap="addWeight">+ 记录</text>
+			</template>
+		</TopSafeHeader>
 
 		<!-- 目标体重卡片 -->
 		<view class="goal-card" @tap="openGoalModal">
@@ -42,6 +42,25 @@
 				:target-value="targetWeight"
 				:target-label="targetWeight > 0 ? '目标 ' + targetWeight + ' kg' : ''"
 			/>
+			<view v-if="weightSummary" class="trend-summary-strip">
+				<view class="ts-cell">
+					<text class="ts-label">近7日均值</text>
+					<text class="ts-val tabular-nums">{{ weightSummary.avg7 }} kg</text>
+				</view>
+				<view class="ts-divider"></view>
+				<view class="ts-cell">
+					<text class="ts-label">周均变化</text>
+					<text
+						class="ts-val tabular-nums"
+						:class="weightSummary.weeklyDelta !== null ? (weightSummary.weeklyDelta < 0 ? 'down' : (weightSummary.weeklyDelta > 0 ? 'up' : '')) : ''"
+					>{{ weightWeeklyDeltaText }}</text>
+				</view>
+				<view class="ts-divider"></view>
+				<view class="ts-cell">
+					<text class="ts-label">近期区间</text>
+					<text class="ts-val tabular-nums">{{ weightSummary.minWeight }}–{{ weightSummary.maxWeight }}</text>
+				</view>
+			</view>
 		</view>
 
 		<!-- 最新身体围度快照 -->
@@ -169,12 +188,13 @@
 	import { getProfile, updateProfile } from '../../api/user'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
 	import { getShareAppMessage, getShareTimeline } from '../../utils/share'
-	import { BODY_MEASUREMENT_FIELDS, extractLatestMeasurements, formatShortDate } from '../../utils/statsChart'
+	import { BODY_MEASUREMENT_FIELDS, extractLatestMeasurements, formatShortDate, computeWeightTrendSummary } from '../../utils/statsChart'
 	import AppleIcon from '../../components/AppleIcon.vue'
 	import TrendLineChart from '../../components/TrendLineChart.vue'
+	import TopSafeHeader from '../../components/TopSafeHeader.vue'
 
 	export default {
-		components: { AppleIcon, TrendLineChart },
+		components: { AppleIcon, TrendLineChart, TopSafeHeader },
 		data() {
 			return {
 				weightList: [],
@@ -204,10 +224,6 @@
 			}
 		},
 		computed: {
-			topPadding() {
-				const app = getApp()
-				return (app.globalData?.customBarHeight || 88) + 8
-			},
 			latestWeight() {
 				return this.weightList.length > 0 ? this.weightList[0].weight : 0
 			},
@@ -230,6 +246,15 @@
 			},
 			latestMeasurements() {
 				return extractLatestMeasurements(this.weightList)
+			},
+			weightSummary() {
+				return computeWeightTrendSummary(this.weightList)
+			},
+			weightWeeklyDeltaText() {
+				const s = this.weightSummary
+				if (!s || s.weeklyDelta === null) return '数据积累中'
+				if (s.weeklyDelta === 0) return '持平'
+				return `${s.weeklyDelta > 0 ? '+' : ''}${s.weeklyDelta} kg/周`
 			}
 		},
 		onShow() { this.refresh() },
@@ -389,31 +414,49 @@
 	background: $color-bg;
 }
 
-.page-header {
-	display: flex;
-	justify-content: space-between;
-	align-items: center;
-	margin-bottom: $spacing-lg;
+.header-action {
+	font-size: $font-footnote;
+	color: var(--accent-text);
+	background: var(--accent-tint);
+	padding: 8rpx 18rpx;
+	border-radius: $radius-full;
+	font-weight: 600;
+}
 
-	.nav-back {
-		font-size: 48rpx;
-		color: $color-primary;
-		font-weight: 300;
-		line-height: 1;
-		width: 60rpx;
-	}
-	.page-title {
-		font-size: $font-headline;
-		font-weight: 600;
-		color: $color-label;
-	}
-	.header-action {
-		font-size: $font-subhead;
-		color: $color-primary;
-		font-weight: 600;
-		width: 100rpx;
-		text-align: right;
-	}
+.trend-summary-strip {
+	display: flex;
+	align-items: center;
+	margin-top: $spacing-md;
+	padding-top: $spacing-md;
+	border-top: 0.5rpx solid $color-separator;
+}
+
+.ts-cell {
+	flex: 1;
+	text-align: center;
+}
+
+.ts-label {
+	display: block;
+	font-size: 20rpx;
+	color: $color-label-tertiary;
+	margin-bottom: 4rpx;
+}
+
+.ts-val {
+	display: block;
+	font-size: $font-footnote;
+	font-weight: 700;
+	color: $color-label;
+
+	&.down { color: $color-green; }
+	&.up { color: $color-orange; }
+}
+
+.ts-divider {
+	width: 1rpx;
+	height: 36rpx;
+	background: $color-separator;
 }
 
 // --- Goal Card ---

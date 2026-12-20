@@ -1,13 +1,10 @@
 <template>
-	<view class="page" :style="{ paddingTop: topPadding + 'px' }">
-		<view class="nav-bar">
-			<text class="nav-back" @tap="goBack">‹ 返回</text>
-			<text class="nav-title">{{ dayLabel }}</text>
-			<view class="nav-actions">
-				<text v-if="workouts.length > 0" class="nav-poster-btn" @tap="showPosterModal = true">战报海报</text>
+	<view class="page">
+		<TopSafeHeader :title="dayLabel || '训练详情'" show-back>
+			<template #right>
 				<text class="nav-action" @tap="goAdd">+ 添加</text>
-			</view>
-		</view>
+			</template>
+		</TopSafeHeader>
 
 		<!-- 当日汇总概览条（训记风） -->
 		<view v-if="workouts.length > 0" class="day-summary-card">
@@ -194,9 +191,10 @@
 	import AppleIcon from '../../components/AppleIcon.vue'
 	import WorkoutPosterModal from '../../components/WorkoutPosterModal.vue'
 	import ExerciseTutorialModal from '../../components/ExerciseTutorialModal.vue'
+	import TopSafeHeader from '../../components/TopSafeHeader.vue'
 
 	export default {
-		components: { AppleIcon, WorkoutPosterModal, ExerciseTutorialModal },
+		components: { AppleIcon, WorkoutPosterModal, ExerciseTutorialModal, TopSafeHeader },
 		data() {
 			return {
 				date: '',
@@ -400,13 +398,13 @@
 	background: $color-bg;
 }
 
-.nav-bar {
-	@include nav-bar;
-	.nav-back { font-size: $font-callout; color: $color-primary; font-weight: 500; }
-	.nav-title { font-size: $font-headline; font-weight: 600; color: $color-label; }
-	.nav-actions { display: flex; align-items: center; gap: $spacing-sm; }
-	.nav-poster-btn { font-size: $font-footnote; color: var(--accent-text); font-weight: 600; }
-	.nav-action { font-size: $font-subhead; color: $color-primary; font-weight: 600; }
+.nav-action {
+	font-size: $font-footnote;
+	color: var(--accent-text);
+	background: var(--accent-tint);
+	padding: 8rpx 18rpx;
+	border-radius: $radius-full;
+	font-weight: 600;
 }
 
 // --- Day Summary Card ---
