@@ -16,6 +16,48 @@
 			@dismiss="dismissOnboarding"
 		/>
 
+		<!-- 新用户行为驱动起步清单（Endowed Progress：建档后直达第一餐与第一场训练） -->
+		<view class="section" v-if="showStarterChecklist">
+			<view class="starter-card">
+				<view class="sc-head">
+					<view class="sc-head-left">
+						<text class="sc-title">开启你的健康记录</text>
+						<text class="sc-progress tabular-nums">{{ starterDoneCount }}/3 已完成</text>
+					</view>
+					<text class="sc-dismiss" @tap="dismissStarterChecklist">不再显示</text>
+				</view>
+				<view class="sc-bar-track">
+					<view class="sc-bar-fill" :style="{ width: Math.round((starterDoneCount / 3) * 100) + '%' }"></view>
+				</view>
+				<view class="sc-items">
+					<view class="sc-item" :class="{ done: starterSteps.plan }" @tap="!starterSteps.plan && goTo('/pages/diet/plan')">
+						<view class="sc-check"><text>{{ starterSteps.plan ? '✓' : '1' }}</text></view>
+						<view class="sc-item-body">
+							<text class="sc-item-title">设定身体目标与饮食规划</text>
+							<text class="sc-item-sub">按体重自动算出每日热量与蛋白质额度</text>
+						</view>
+						<text v-if="!starterSteps.plan" class="sc-go">去设置 ›</text>
+					</view>
+					<view class="sc-item" :class="{ done: starterSteps.diet }" @tap="!starterSteps.diet && goTo('/pages/diet/add')">
+						<view class="sc-check"><text>{{ starterSteps.diet ? '✓' : '2' }}</text></view>
+						<view class="sc-item-body">
+							<text class="sc-item-title">记下第一餐饮食</text>
+							<text class="sc-item-sub">134 种食物或 3 秒极速记热量，实时看缺口</text>
+						</view>
+						<text v-if="!starterSteps.diet" class="sc-go">去记录 ›</text>
+					</view>
+					<view class="sc-item last" :class="{ done: starterSteps.workout }" @tap="!starterSteps.workout && goTo('/pages/workout/add')">
+						<view class="sc-check"><text>{{ starterSteps.workout ? '✓' : '3' }}</text></view>
+						<view class="sc-item-body">
+							<text class="sc-item-title">完成第一场力量训练</text>
+							<text class="sc-item-sub">下次练同动作自动带出上次重量与历史 PR</text>
+						</view>
+						<text v-if="!starterSteps.workout" class="sc-go">去开练 ›</text>
+					</view>
+				</view>
+			</view>
+		</view>
+
 		<!-- Signature Element: Apple Fitness Activity Trio SVG Rings -->
 		<ActivityRings
 			:date-label="todayStr"
@@ -62,11 +104,14 @@
 			</view>
 		</view>
 
-		<!-- 30 天连续训练打卡与活跃热力点阵 -->
+		<!-- 30 天训练节律与活跃热力点阵（周达标优先，减少合理休息日断签焦虑） -->
 		<StreakCard
 			:current-streak="Number(dashboard.current_streak || 0)"
 			:longest-streak="Number(dashboard.longest_streak || 0)"
 			:active-days-30="Number(dashboard.active_days_30 || 0)"
+			:weekly-workouts="Number(dashboard.weekly_workouts || 0)"
+			:weekly-goal="Number(dashboard.weekly_workout_goal || 4)"
+			:weekly-streak="Number(dashboard.weekly_streak || 0)"
 			:recent-30-days="dashboard.recent_30_days || []"
 			@tap-card="goTo('/pages/workout/list')"
 		/>
@@ -74,7 +119,17 @@
 		<!-- 今日饮食规划 -->
 		<view class="section" v-if="dietPlanStore.activePlan">
 			<view class="section-header">
-				<text class="section-title">今日营养</text>
+				<view class="section-title-group">
+					<text class="section-title">今日营养</text>
+					<view
+						v-if="carbCycleInfo"
+						class="carb-day-pill"
+						:class="carbCycleInfo.dayType"
+						@tap="toggleTodayCarbDay"
+					>
+						<text>{{ carbCycleInfo.dayType === 'high' ? '高碳训练日' : '低碳休息日' }} · 切换</text>
+					</view>
+				</view>
 				<text class="section-link" @tap="goTo('/pages/diet/plan')">方案设置</text>
 			</view>
 			<view class="diet-plan-card">
@@ -190,7 +245,7 @@
 	import { getDietRecords } from '../../api/diet'
 	import { getDailyWater, addWaterRecord, deleteWaterRecord } from '../../api/water'
 	import { getProfile } from '../../api/user'
-	import { getTodayTargets } from '../../utils/dietPlanCalc'
+	import { getTodayTargets, getCarbCycleDayType } from '../../utils/dietPlanCalc'
 	import { getTodaySchedulePlan } from '../../utils/workoutSession'
 	import { getPendingWorkoutSessions, syncPendingWorkoutSessions } from '../../utils/offlineSync'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
@@ -202,6 +257,7 @@
 	import TopSafeHeader from '../../components/TopSafeHeader.vue'
 
 	const ONBOARDING_DISMISS_KEY = 'vital_onboarding_dismissed_v1'
+	const STARTER_DISMISS_KEY = 'vital_starter_checklist_dismissed_v1'
 
 	function getLocalTodayKey() {
 		const d = new Date()
@@ -217,11 +273,47 @@
 	const waterRecords = ref([])
 	const profileIncomplete = ref(false)
 	const onboardingDismissed = ref(false)
+	const starterDismissed = ref(false)
+	const todayCarbOverride = ref(null)
 	const pendingOfflineCount = ref(0)
 	const syncingOffline = ref(false)
 	const isLoggedIn = computed(() => !!userStore.token)
 	const showOnboarding = computed(() => isLoggedIn.value && profileIncomplete.value && !onboardingDismissed.value)
+	const starterSteps = computed(() => ({
+		plan: !!dietPlanStore.activePlan,
+		diet: todayDietRecords.value.length > 0 || Number(dashboard.value?.today_calories || 0) > 0,
+		workout: Number(dashboard.value?.workout_count || 0) > 0
+	}))
+	const starterDoneCount = computed(() => {
+		const s = starterSteps.value
+		return (s.plan ? 1 : 0) + (s.diet ? 1 : 0) + (s.workout ? 1 : 0)
+	})
+	const showStarterChecklist = computed(() => {
+		return isLoggedIn.value && !showOnboarding.value && !starterDismissed.value && starterDoneCount.value < 3
+	})
 	const todaySchedule = computed(() => getTodaySchedulePlan(dashboard.value?.workout_schedule))
+
+	const carbCycleInfo = computed(() => {
+		const plan = dietPlanStore.activePlan
+		if (!plan || plan.type !== 'carb_cycle') return null
+		return getCarbCycleDayType(plan, new Date(), {
+			workoutSchedule: dashboard.value?.workout_schedule,
+			overrideType: todayCarbOverride.value
+		})
+	})
+
+	const toggleTodayCarbDay = () => {
+		if (!carbCycleInfo.value) return
+		const next = carbCycleInfo.value.dayType === 'high' ? 'low' : 'high'
+		todayCarbOverride.value = next
+		dietPlanStore.setCarbOverride(getLocalTodayKey(), next)
+		uni.showToast({ title: next === 'high' ? '今日已切换为高碳训练日' : '今日已切换为低碳休息日', icon: 'none' })
+	}
+
+	const dismissStarterChecklist = () => {
+		starterDismissed.value = true
+		try { uni.setStorageSync(STARTER_DISMISS_KEY, '1') } catch (e) {}
+	}
 
 	const startTodaySchedule = () => {
 		const plan = todaySchedule.value
@@ -243,7 +335,10 @@
 
 	const todayTargets = computed(() => {
 		if (!dietPlanStore.activePlan) return { calories: 0, protein: 0, carbs: 0, fat: 0 }
-		return getTodayTargets(dietPlanStore.activePlan, new Date())
+		return getTodayTargets(dietPlanStore.activePlan, new Date(), {
+			workoutSchedule: dashboard.value?.workout_schedule,
+			overrideType: todayCarbOverride.value
+		})
 	})
 
 	const todayConsumed = computed(() => {
@@ -356,6 +451,7 @@
 		}
 		try {
 			onboardingDismissed.value = !!uni.getStorageSync(ONBOARDING_DISMISS_KEY)
+			starterDismissed.value = !!uni.getStorageSync(STARTER_DISMISS_KEY)
 		} catch (e) {}
 		try {
 			const res = await getProfile()
@@ -395,6 +491,7 @@
 	}
 
 	onShow(() => {
+		todayCarbOverride.value = dietPlanStore.getCarbOverride(getLocalTodayKey())
 		loadDashboard()
 		syncOfflineWorkouts(true)
 		dietPlanStore.init()
@@ -855,5 +952,123 @@
 		font-weight: 700;
 		flex-shrink: 0;
 	}
+}
+
+.section-title-group {
+	display: flex;
+	align-items: center;
+	gap: 14rpx;
+}
+
+.carb-day-pill {
+	padding: 6rpx 16rpx;
+	border-radius: 999rpx;
+	font-size: 22rpx;
+	font-weight: 600;
+	@include press-effect;
+	&.high {
+		background: rgba(255, 149, 0, 0.14);
+		color: #B25000;
+	}
+	&.low {
+		background: var(--accent-soft);
+		color: var(--accent-text);
+	}
+}
+
+.starter-card {
+	@include card;
+	padding: $spacing-lg;
+	border: 1rpx solid rgba(0, 98, 206, 0.18);
+}
+.sc-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 14rpx;
+}
+.sc-head-left {
+	display: flex;
+	align-items: baseline;
+	gap: 12rpx;
+}
+.sc-title {
+	font-size: $font-headline;
+	font-weight: 700;
+	color: var(--label);
+}
+.sc-progress {
+	font-size: 22rpx;
+	font-weight: 600;
+	color: var(--accent-text);
+}
+.sc-dismiss {
+	font-size: 24rpx;
+	color: var(--label-3);
+}
+.sc-bar-track {
+	height: 10rpx;
+	border-radius: 999rpx;
+	background: var(--fill-2);
+	overflow: hidden;
+	margin-bottom: 18rpx;
+}
+.sc-bar-fill {
+	height: 100%;
+	border-radius: 999rpx;
+	background: var(--accent-fill);
+	transition: width 0.25s ease;
+}
+.sc-items {
+	display: flex;
+	flex-direction: column;
+}
+.sc-item {
+	display: flex;
+	align-items: center;
+	gap: 16rpx;
+	padding: 16rpx 0;
+	border-bottom: 1rpx solid var(--separator);
+	&.last { border-bottom: none; padding-bottom: 4rpx; }
+	&.done { opacity: 0.62; }
+}
+.sc-check {
+	width: 44rpx;
+	height: 44rpx;
+	border-radius: 50%;
+	background: var(--fill-2);
+	color: var(--label-2);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 24rpx;
+	font-weight: 700;
+	flex-shrink: 0;
+	.sc-item.done & {
+		background: var(--accent-fill);
+		color: #ffffff;
+	}
+}
+.sc-item-body {
+	flex: 1;
+	min-width: 0;
+}
+.sc-item-title {
+	display: block;
+	font-size: $font-subhead;
+	font-weight: 600;
+	color: var(--label);
+}
+.sc-item-sub {
+	display: block;
+	font-size: 22rpx;
+	color: var(--label-3);
+	margin-top: 2rpx;
+}
+.sc-go {
+	font-size: 24rpx;
+	font-weight: 600;
+	color: var(--accent-text);
+	flex-shrink: 0;
 }
 </style>

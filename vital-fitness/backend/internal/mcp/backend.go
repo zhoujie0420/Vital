@@ -14,8 +14,10 @@ type ServiceBackend struct {
 	userService     *service.UserService
 	workoutService  *service.WorkoutService
 	templateService *service.WorkoutTemplateService
+	dietService     *service.DietService
 	dietPlanService *service.DietPlanService
 	comboService    *service.MealComboService
+	waterService    *service.WaterService
 	weightService   *service.WeightService
 }
 
@@ -24,8 +26,10 @@ func NewServiceBackend() *ServiceBackend {
 		userService:     service.NewUserService(),
 		workoutService:  service.NewWorkoutService(),
 		templateService: service.NewWorkoutTemplateService(),
+		dietService:     service.NewDietService(),
 		dietPlanService: service.NewDietPlanService(),
 		comboService:    service.NewMealComboService(),
+		waterService:    service.NewWaterService(),
 		weightService:   service.NewWeightService(),
 	}
 }
@@ -183,4 +187,16 @@ func (b *ServiceBackend) LogWeight(userID uint, req *model.CreateWeightRequest) 
 		}
 	}
 	return b.weightService.Create(userID, req)
+}
+
+func (b *ServiceBackend) LogDiet(userID uint, req *model.CreateDietRequest) (*model.DietRecord, error) {
+	return b.dietService.CreateRecord(userID, req)
+}
+
+func (b *ServiceBackend) LogWorkout(userID uint, req *model.CreateWorkoutSessionRequest) (*model.WorkoutSessionSummary, error) {
+	return b.workoutService.CreateWorkoutSession(userID, req)
+}
+
+func (b *ServiceBackend) LogWater(userID uint, req *model.AddWaterRequest) (*model.DailyWaterResponse, error) {
+	return b.waterService.Add(userID, req)
 }

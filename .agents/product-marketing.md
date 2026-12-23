@@ -1,7 +1,7 @@
 # Product Marketing Context — Vital Fitness
 
-**Document version:** v2
-**Last updated:** 2026-12-16
+**Document version:** v3
+**Last updated:** 2026-12-23
 
 > 本文档为 Vital Fitness 的统一产品营销与运营基准上下文（所有后续内容、社媒、发版、增长方案均以此为准）。标有 `[待确认]` 的条目由代码现状自动推演，建议结合你的实际运营决策进行微调。
 
@@ -191,8 +191,8 @@
 ## Proof Points
 
 **Metrics:**
-- v2.12.1 已完成全站 Apple HIG 视觉重构、前后端自动化测试与自动化 CI/CD 部署，并全站打通微信转发好友、朋友圈分享与原生意见反馈。
-- 系统开箱内置：118+ 动作库（含动作教学与示范）、16 套全分化训练模板（全身/二/三/四/五分化 + 可视化自定义模板编辑器）、沉浸式深色训练座舱与全屏组间倒计时环、TDEE 与杠铃片/1RM 计算器、48+ 常见健身食物与常用餐组合、5 套科学饮食规划模板（均衡/碳循环/碳水渐降/高蛋白增肌/低碳减脂）、体重围度趋势与 PR 荣誉墙/周报海报。
+- v2.16.0 已完成全站 Apple HIG 视觉重构、前后端自动化测试与自动化 CI/CD 部署，全站打通微信转发好友、朋友圈分享、原生意见反馈与微信小程序端 AI 合规隔离。
+- 系统开箱内置：118+ 动作库（含动作教学与示范）、16 套全分化训练模板（全身/二/三/四/五分化 + 独立「训练计划与模板」二级页）、沉浸式深色训练座舱与全屏组间倒计时环、TDEE 与杠铃片/1RM 计算器、**134 种**常见健身/中式/轻食外卖食物与 3 秒极速记热量、5 套科学饮食规划模板（支持**碳循环自动跟随每周训练排程**与体重变化重算）、周达标连胜节律与 PR 荣誉墙/周报海报，以及 **13 项个人 MCP 开放工具**（支持外部 AI 客户端协助制定计划与日常对话记账）。
 - `[待补充]` 首批种子用户数、7 日留存率、累计记录训练组数（冷启动满 2 周后补录）。
 
 **Customers / Testimonials:**
@@ -229,5 +229,6 @@
 
 ## Changelog
 *Newest first. One line per revision: what changed and why.*
+- v3 (2026-12-23) — Synced proof points & differentiation to v2.16.0 (134 foods, quick-calorie log, schedule-linked carb cycle, weekly streak, 13 personal MCP tools, MP-WEIXIN AI compliance guards).
 - v2 (2026-12-16) — Synced proof points & live capabilities to v2.12.1 (118+ exercises, 16 split templates, immersive cockpit, TDEE/plate calculators, PR wall, WeChat share & feedback).
 - v1 (2026-12-14) — Initial context auto-drafted from Vital Fitness v2.0.1 codebase for cold-start operations.

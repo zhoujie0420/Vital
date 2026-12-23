@@ -90,6 +90,9 @@
 			</view>
 
 			<view class="food-actions">
+				<view class="custom-link" @tap="showQuickCal = true">
+					<text>⚡ 极速记热量</text>
+				</view>
 				<view class="custom-link" @tap="showCustom = true">
 					<text>+ 自定义食物</text>
 				</view>
@@ -248,6 +251,48 @@
 			</view>
 		</view>
 
+		<!-- 极速估算记热量弹窗（外食/聚餐 3 秒记录） -->
+		<view class="mask" v-if="showQuickCal" @tap="showQuickCal = false"></view>
+		<view class="custom-sheet" v-if="showQuickCal">
+			<view class="sheet-handle"></view>
+			<text class="sheet-title">极速记热量</text>
+			<text class="sheet-hint">外食或聚餐不便称重时，只需填估算热量即可闭合今日记录</text>
+			<view class="portion-quick">
+				<view
+					v-for="preset in [300, 450, 600, 800]"
+					:key="preset"
+					class="portion-chip"
+					:class="{ active: quickCalForm.calories === String(preset) }"
+					@tap="quickCalForm.calories = String(preset)"
+				>
+					<text class="portion-chip-label tabular-nums">{{ preset }} kcal</text>
+				</view>
+			</view>
+			<view class="sheet-field">
+				<text class="sheet-label">名称（可选）</text>
+				<view class="sheet-input-wrap">
+					<input v-model="quickCalForm.name" placeholder="例如：外食简餐 / 奶茶 / 聚餐" class="sheet-input" />
+				</view>
+			</view>
+			<view class="sheet-row">
+				<view class="sheet-field sheet-half">
+					<text class="sheet-label">热量 (kcal) *</text>
+					<view class="sheet-input-wrap">
+						<input v-model="quickCalForm.calories" type="digit" placeholder="500" class="sheet-input" />
+					</view>
+				</view>
+				<view class="sheet-field sheet-half">
+					<text class="sheet-label">蛋白质 (g，可选)</text>
+					<view class="sheet-input-wrap">
+						<input v-model="quickCalForm.protein" type="digit" placeholder="20" class="sheet-input" />
+					</view>
+				</view>
+			</view>
+			<view class="sheet-save" @tap="confirmQuickCal">
+				<text>加入本餐</text>
+			</view>
+		</view>
+
 		<!-- 自定义食物弹窗 -->
 		<view class="mask" v-if="showCustom" @tap="showCustom = false"></view>
 		<view class="custom-sheet" v-if="showCustom">
@@ -312,8 +357,13 @@
 			const p = (n) => String(n).padStart(2, '0')
 			const today = `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`
 			return {
-				saving: false, showCustom: false, showPortion: false,
+				saving: false, showCustom: false, showPortion: false, showQuickCal: false,
+				// #ifdef MP-WEIXIN
+				enablePhotoRecognition: false,
+				// #endif
+				// #ifndef MP-WEIXIN
 				enablePhotoRecognition: true,
+				// #endif
 				showRecognition: false, recognizing: false, recognizedFoods: [], recognitionError: '',
 				todayStr: today, recordDate: today,
 				mealType: 'lunch', keyword: '', currentCat: '全部',
@@ -332,7 +382,8 @@
 				portionFood: {},
 				portionGrams: '100',
 				quickGrams: [50, 100, 150, 200, 300],
-				customFood: { name: '', calories: '', protein: '', carbs: '', fat: '' }
+				customFood: { name: '', calories: '', protein: '', carbs: '', fat: '' },
+				quickCalForm: { name: '', calories: '', protein: '' }
 			}
 		},
 		computed: {
@@ -732,6 +783,27 @@
 				this.selectedFoods.push(...converted)
 				this.showRecognition = false
 				this.recognizedFoods = []
+			},
+			confirmQuickCal() {
+				const cal = Math.round(parseFloat(this.quickCalForm.calories) || 0)
+				if (cal <= 0 || cal > 5000) {
+					uni.showToast({ title: '请输入 1-5000 之间的热量', icon: 'none' })
+					return
+				}
+				const protein = Math.max(0, Math.round((parseFloat(this.quickCalForm.protein) || 0) * 10) / 10)
+				const name = (this.quickCalForm.name || '').trim() || '快速估算热量'
+				this.selectedFoods.push({
+					food_id: 0,
+					name,
+					grams: 100,
+					calories: cal,
+					protein,
+					carbs: 0,
+					fat: 0
+				})
+				this.quickCalForm = { name: '', calories: '', protein: '' }
+				this.showQuickCal = false
+				uni.showToast({ title: `已加入 ${cal} kcal`, icon: 'success' })
 			}
 		}
 	}

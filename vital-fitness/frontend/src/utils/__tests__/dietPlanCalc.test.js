@@ -6,9 +6,12 @@ import {
   validatePlanInput,
   validateTaperConfig,
   validateCycleConfig,
+  getTodayTargets,
+  getCarbCycleDayType,
   getCarbCycleDayTargets,
   getCarbTaperDayTargets,
-  calculateRemaining
+  calculateRemaining,
+  checkWeightDriftForPlan
 } from '../dietPlanCalc.js'
 
 /**
@@ -405,5 +408,47 @@ describe('Property 12: Remaining calories calculation', () => {
       ),
       { numRuns: 100 }
     )
+  })
+})
+
+describe('v2.16 Carb-cycle workout schedule linkage & weight drift prompt', () => {
+  const cyclePlan = {
+    type: 'carb_cycle',
+    templateId: 'tpl_carb_cycle',
+    bodyWeight: 75,
+    cycleConfig: {
+      followWorkoutSchedule: true,
+      dayMap: { 0: 'low', 1: 'high', 2: 'low', 3: 'high', 4: 'low', 5: 'high', 6: 'low' },
+      highDayTargets: { calories: 2400, protein: 165, carbs: 300, fat: 55 },
+      lowDayTargets: { calories: 1850, protein: 165, carbs: 140, fat: 65 }
+    }
+  }
+
+  it('follows weekly workout schedule when enabled (training day -> high, rest day -> low)', () => {
+    const schedule = JSON.stringify({
+      '2': { type: 'builtin', id: 'push', title: '推日' }, // Tuesday training -> high even though dayMap[2] is low
+      '3': { type: 'rest', id: 'rest', title: '休息日' }   // Wednesday rest -> low even though dayMap[3] is high
+    })
+    const tue = new Date('2026-12-22T12:00:00') // Tuesday
+    const wed = new Date('2026-12-23T12:00:00') // Wednesday
+
+    expect(getCarbCycleDayType(cyclePlan, tue, { workoutSchedule: schedule })).toEqual({ dayType: 'high', source: 'schedule' })
+    expect(getTodayTargets(cyclePlan, tue, { workoutSchedule: schedule }).calories).toBe(2400)
+
+    expect(getCarbCycleDayType(cyclePlan, wed, { workoutSchedule: schedule })).toEqual({ dayType: 'low', source: 'schedule' })
+    expect(getTodayTargets(cyclePlan, wed, { workoutSchedule: schedule }).calories).toBe(1850)
+  })
+
+  it('respects manual today override over schedule and static dayMap', () => {
+    const schedule = { '3': { type: 'rest', title: '休息日' } }
+    const wed = new Date('2026-12-23T12:00:00')
+    expect(getCarbCycleDayType(cyclePlan, wed, { workoutSchedule: schedule, overrideType: 'high' })).toEqual({ dayType: 'high', source: 'override' })
+    expect(getTodayTargets(cyclePlan, wed, { workoutSchedule: schedule, overrideType: 'high' }).calories).toBe(2400)
+  })
+
+  it('prompts weight recalculation when drift >= 2kg', () => {
+    expect(checkWeightDriftForPlan(cyclePlan, 73.5, 2).shouldPrompt).toBe(false)
+    expect(checkWeightDriftForPlan(cyclePlan, 72.8, 2)).toEqual({ shouldPrompt: true, deltaKg: -2.2, baseWeight: 75 })
+    expect(checkWeightDriftForPlan(cyclePlan, 77.5, 2)).toEqual({ shouldPrompt: true, deltaKg: 2.5, baseWeight: 75 })
   })
 })

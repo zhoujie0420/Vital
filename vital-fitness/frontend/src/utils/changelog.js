@@ -6,9 +6,21 @@
  * type 取值：feature(新增) / improvement(优化) / fix(修复) / security(安全)
  */
 
-export const CURRENT_VERSION = '2.15.0'
+export const CURRENT_VERSION = '2.16.0'
 
 export const CHANGELOG = [
+  {
+    version: '2.16.0',
+    date: '2026-12-23',
+    title: '训练排程联动碳循环、饮食极速记热量、周达标节律与 MCP 日常记录',
+    changes: [
+      { type: 'feature', text: '碳循环饮食规划支持「自动跟随每周训练排程」（训练日自动高碳、休息日自动低碳），首页支持一键临时切换今日高/低碳，体重变化 ≥2kg 时自动提示一键重算营养目标' },
+      { type: 'feature', text: '饮食记录新增「极速记热量」入口，外食/聚餐 3 秒估算录入即可闭合今日热量；首页新增新用户「起步三步」行为引导清单' },
+      { type: 'improvement', text: '首页训练节律卡片升级为「连续达标周数」优先展示，对齐每周训练目标，消除合理休息日带来的连签清零焦虑' },
+      { type: 'feature', text: '个人 MCP 服务端点扩展至 13 项工具，新增 log_diet、log_workout、log_water 支持外部 AI 客户端对话式记录日常饮食、训练与饮水' },
+      { type: 'improvement', text: '补齐微信小程序端 AI 入口与文案合规隔离，并清理饮食 Tab 历史遗留图标命名' }
+    ]
+  },
   {
     version: '2.15.0',
     date: '2026-12-20',

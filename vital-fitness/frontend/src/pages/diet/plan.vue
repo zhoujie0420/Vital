@@ -15,6 +15,28 @@
 			<text class="np-text">暂未启用方案</text>
 		</view>
 
+		<!-- 碳循环 ↔ 每周训练排程自动联动开关 -->
+		<view v-if="store.activePlan && store.activePlan.type === 'carb_cycle'" class="sync-card">
+			<view class="sync-left">
+				<text class="sync-title">自动跟随每周训练排程</text>
+				<text class="sync-desc">开启后，训练日自动采用高碳目标、休息日自动采用低碳目标</text>
+			</view>
+			<switch
+				:checked="followScheduleEnabled"
+				color="#0062CE"
+				@change="onToggleFollowSchedule"
+			/>
+		</view>
+
+		<!-- 体重变化 ≥2kg 重算目标轻提示 -->
+		<view v-if="weightDrift.shouldPrompt" class="recalc-card">
+			<view class="recalc-left">
+				<text class="recalc-title">体重已{{ weightDrift.deltaKg > 0 ? '增加' : '下降' }} {{ Math.abs(weightDrift.deltaKg) }} kg</text>
+				<text class="recalc-desc">可按当前体重 {{ latestWeight }} kg 重新计算每日热量与碳蛋脂目标</text>
+			</view>
+			<view class="recalc-btn" @tap="recalcActivePlan"><text>重算</text></view>
+		</view>
+
 		<!-- 我的方案列表 -->
 		<view v-if="store.plans.length > 0" class="section">
 			<text class="section-title">我的方案</text>
@@ -51,15 +73,27 @@
 </template>
 
 <script setup>
-	import { computed } from 'vue'
+	import { ref, computed } from 'vue'
 	import { onShow, onShareAppMessage, onShareTimeline } from '@dcloudio/uni-app'
 	import { useDietPlanStore } from '../../store/dietPlan'
+	import { useUserStore } from '../../store'
 	import { PUBLIC_TEMPLATES } from '../../utils/dietPlanTemplates'
+	import { checkWeightDriftForPlan } from '../../utils/dietPlanCalc'
 	import { getShareAppMessage, getShareTimeline } from '../../utils/share'
 	import TopSafeHeader from '../../components/TopSafeHeader.vue'
 
 	const store = useDietPlanStore()
+	const userStore = useUserStore()
 	const systemTemplates = PUBLIC_TEMPLATES
+	const latestWeight = ref(0)
+
+	const followScheduleEnabled = computed(() => {
+		return Boolean(store.activePlan?.cycleConfig?.followWorkoutSchedule)
+	})
+
+	const weightDrift = computed(() => {
+		return checkWeightDriftForPlan(store.activePlan, latestWeight.value, 2)
+	})
 
 	const topPadding = computed(() => {
 		const app = getApp()
@@ -69,7 +103,27 @@
 	onShow(() => {
 		store.init()
 		store.syncFromServer()
+		latestWeight.value = Number(userStore.userInfo?.weight || 0)
 	})
+
+	const onToggleFollowSchedule = (e) => {
+		const plan = store.activePlan
+		if (!plan || plan.type !== 'carb_cycle') return
+		const enabled = Boolean(e?.detail?.value)
+		store.updatePlan(plan.id, {
+			cycleConfig: {
+				...(plan.cycleConfig || {}),
+				followWorkoutSchedule: enabled
+			}
+		})
+		uni.showToast({ title: enabled ? '已联动每周训练排程' : '已切换为固定星期映射', icon: 'none' })
+	}
+
+	const recalcActivePlan = () => {
+		if (!store.activePlan || latestWeight.value <= 0) return
+		store.recalculatePlanForWeight(store.activePlan.id, latestWeight.value)
+		uni.showToast({ title: `已按 ${latestWeight.value} kg 重算目标`, icon: 'success' })
+	}
 
 	onShareAppMessage(() => getShareAppMessage('dietPlan'))
 	onShareTimeline(() => getShareTimeline('dietPlan'))
@@ -149,6 +203,27 @@
 	text-align: center;
 
 	.np-text { font-size: $font-subhead; color: $color-label-quaternary; }
+}
+
+.sync-card, .recalc-card {
+	@include card;
+	padding: $spacing-md $spacing-lg;
+	margin-bottom: $spacing-lg;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: $spacing-md;
+}
+.sync-left, .recalc-left { flex: 1; }
+.sync-title, .recalc-title { display: block; font-size: $font-subhead; font-weight: 600; color: $color-label; }
+.sync-desc, .recalc-desc { display: block; font-size: $font-caption2; color: $color-label-tertiary; margin-top: 4rpx; line-height: 1.4; }
+.recalc-card { border-color: rgba(0, 98, 206, 0.25); background: var(--accent-soft); }
+.recalc-btn {
+	flex-shrink: 0;
+	padding: 10rpx 24rpx;
+	border-radius: 999rpx;
+	background: var(--accent-fill);
+	text { font-size: $font-caption1; font-weight: 600; color: #ffffff; }
 }
 
 // --- Section ---

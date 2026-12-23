@@ -213,6 +213,7 @@ export const useDietPlanStore = defineStore('dietPlan', {
         type: template.type,
         startedAt: overrides.startedAt || now,
         createdAt: now,
+        bodyWeight: Number(bodyWeight) || 0,
         macroTargets: null,
         cycleConfig: null,
         taperConfig: null
@@ -224,6 +225,7 @@ export const useDietPlanStore = defineStore('dietPlan', {
         const lowTargets = overrides.lowDayTargets || calculatedMacros.low || { calories: 0, protein: 0, carbs: 0, fat: 0 }
         plan.macroTargets = { ...highTargets } // 使用高碳日作为基础目标
         plan.cycleConfig = {
+          followWorkoutSchedule: overrides.followWorkoutSchedule !== undefined ? Boolean(overrides.followWorkoutSchedule) : true,
           dayMap: overrides.dayMap
             ? { ...overrides.dayMap }
             : (template.defaultCycleConfig ? { ...template.defaultCycleConfig } : {}),
@@ -300,6 +302,67 @@ export const useDietPlanStore = defineStore('dietPlan', {
       this._persist()
       this._syncCreate(plan)
       return plan
+    },
+
+    /**
+     * 按最新体重重新计算基于模板创建的方案目标
+     *
+     * @param {string} planId
+     * @param {number} newWeight
+     * @returns {object|null}
+     */
+    recalculatePlanForWeight(planId, newWeight) {
+      const plan = this.plans.find(p => p.id === planId)
+      const w = Number(newWeight) || 0
+      if (!plan || !plan.templateId || w <= 0) return null
+      const template = this.allTemplates.find(t => t.id === plan.templateId)
+      if (!template) return null
+
+      const calculated = calculateMacrosFromTemplate(template, w)
+      if (plan.type === 'carb_cycle' && calculated.high && calculated.low) {
+        plan.macroTargets = { ...calculated.high }
+        plan.cycleConfig = {
+          ...(plan.cycleConfig || {}),
+          highDayTargets: { ...calculated.high },
+          lowDayTargets: { ...calculated.low }
+        }
+      } else if (plan.type === 'carb_taper') {
+        plan.macroTargets = { ...calculated }
+        if (plan.taperConfig) {
+          plan.taperConfig = {
+            ...plan.taperConfig,
+            initialCarbs: calculated.carbs
+          }
+        }
+      } else {
+        plan.macroTargets = { ...calculated }
+      }
+      plan.bodyWeight = w
+      this._persist()
+      this._syncUpdate(plan)
+      return plan
+    },
+
+    /**
+     * 读取/写入指定日期的碳循环临时覆盖（'high' | 'low' | null）
+     */
+    getCarbOverride(dateKey) {
+      try {
+        const v = uni.getStorageSync(`vital_carb_override_${dateKey}`)
+        return v === 'high' || v === 'low' ? v : null
+      } catch (e) {
+        return null
+      }
+    },
+
+    setCarbOverride(dateKey, dayType) {
+      try {
+        if (dayType === 'high' || dayType === 'low') {
+          uni.setStorageSync(`vital_carb_override_${dateKey}`, dayType)
+        } else {
+          uni.removeStorageSync(`vital_carb_override_${dateKey}`)
+        }
+      } catch (e) {}
     },
 
     /**

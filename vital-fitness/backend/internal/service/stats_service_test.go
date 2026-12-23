@@ -262,3 +262,27 @@ func TestComputeWeeklyReport(t *testing.T) {
 		t.Fatalf("unexpected weekly metrics: %+v", rep)
 	}
 }
+
+func TestComputeWeeklyStreak(t *testing.T) {
+	loc := time.Local
+	// Wednesday 2026-12-23 (Monday is 2026-12-21)
+	now := time.Date(2026, 12, 23, 18, 0, 0, 0, loc)
+
+	// Last 2 completed weeks met goal=3, current week has only 1 session so far (mid-week rest shouldn't break streak)
+	dateCounts := map[string]int{
+		"2026-12-21": 1, // current week (1/3)
+		"2026-12-14": 1, "2026-12-16": 1, "2026-12-18": 1, // prev week 1 (3/3)
+		"2026-12-07": 1, "2026-12-09": 1, "2026-12-11": 1, // prev week 2 (3/3)
+		"2026-12-01": 1, // prev week 3 (1/3 -> stops)
+	}
+	if got := ComputeWeeklyStreak(dateCounts, 3, now); got != 2 {
+		t.Fatalf("expected 2 consecutive completed weeks, got %d", got)
+	}
+
+	// Once current week hits goal=3, streak increments to 3
+	dateCounts["2026-12-22"] = 1
+	dateCounts["2026-12-23"] = 1
+	if got := ComputeWeeklyStreak(dateCounts, 3, now); got != 3 {
+		t.Fatalf("expected 3 consecutive completed weeks, got %d", got)
+	}
+}

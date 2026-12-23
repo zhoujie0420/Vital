@@ -143,14 +143,15 @@ function calculateCarbTaperMacros(calcConfig, bodyWeight) {
  *
  * 根据 plan.type 分发到对应计算函数：
  * - fixed: 直接返回 plan.macroTargets
- * - carb_cycle: 委托给 getCarbCycleDayTargets
+ * - carb_cycle: 委托给 getCarbCycleDayTargets（支持联动每周训练排程与当日手动覆盖）
  * - carb_taper: 委托给 getCarbTaperDayTargets
  *
  * @param {import('../store/dietPlan').UserDietPlan} plan - 用户饮食方案
  * @param {Date} [date=new Date()] - 目标日期
+ * @param {{ workoutSchedule?: object|string, overrideType?: 'high'|'low'|null }} [options={}]
  * @returns {{ calories: number, protein: number, carbs: number, fat: number }}
  */
-export function getTodayTargets(plan, date = new Date()) {
+export function getTodayTargets(plan, date = new Date(), options = {}) {
   if (!plan) {
     return { calories: 0, protein: 0, carbs: 0, fat: 0 }
   }
@@ -159,7 +160,7 @@ export function getTodayTargets(plan, date = new Date()) {
     case 'fixed':
       return { ...plan.macroTargets }
     case 'carb_cycle':
-      return getCarbCycleDayTargets(plan, date)
+      return getCarbCycleDayTargets(plan, date, options)
     case 'carb_taper':
       return getCarbTaperDayTargets(plan, date)
     default:
@@ -168,27 +169,90 @@ export function getTodayTargets(plan, date = new Date()) {
 }
 
 /**
- * 获取碳循环方案当日目标
+ * 解析碳循环当日类型（高碳 / 低碳）及判定来源
  *
- * 根据 date 的星期几（0=周日..6=周六）查找 cycleConfig.dayMap，
- * 返回对应的 highDayTargets 或 lowDayTargets。
+ * 优先级：
+ * 1. options.overrideType（用户今日手动临时切换）
+ * 2. plan.cycleConfig.followWorkoutSchedule && options.workoutSchedule（跟随每周训练排程：训练日=高碳，休息日=低碳）
+ * 3. plan.cycleConfig.dayMap[dayOfWeek]（方案静态周映射）
+ *
+ * @param {object} plan
+ * @param {Date} [date=new Date()]
+ * @param {{ workoutSchedule?: object|string, overrideType?: 'high'|'low'|null }} [options={}]
+ * @returns {{ dayType: 'high'|'low', source: 'override'|'schedule'|'plan' }}
+ */
+export function getCarbCycleDayType(plan, date = new Date(), options = {}) {
+  if (options?.overrideType === 'high' || options?.overrideType === 'low') {
+    return { dayType: options.overrideType, source: 'override' }
+  }
+
+  const dayOfWeek = date.getDay() // 0=Sunday..6=Saturday
+  const followSchedule = plan?.cycleConfig?.followWorkoutSchedule !== false && Boolean(plan?.cycleConfig?.followWorkoutSchedule)
+
+  if (followSchedule && options?.workoutSchedule) {
+    let sched = options.workoutSchedule
+    if (typeof sched === 'string') {
+      try {
+        sched = JSON.parse(sched)
+      } catch (e) {
+        sched = null
+      }
+    }
+    if (sched && typeof sched === 'object') {
+      const schedKey = dayOfWeek === 0 ? '7' : String(dayOfWeek)
+      const entry = sched[schedKey]
+      if (entry && typeof entry === 'object') {
+        const isRest = entry.type === 'rest'
+        return { dayType: isRest ? 'low' : 'high', source: 'schedule' }
+      }
+    }
+  }
+
+  const dayType = plan?.cycleConfig?.dayMap?.[dayOfWeek] === 'high' ? 'high' : 'low'
+  return { dayType, source: 'plan' }
+}
+
+/**
+ * 获取碳循环方案当日目标
  *
  * @param {object} plan - 碳循环方案，包含 cycleConfig
  * @param {Date} date - 目标日期
+ * @param {{ workoutSchedule?: object|string, overrideType?: 'high'|'low'|null }} [options={}]
  * @returns {{ calories: number, protein: number, carbs: number, fat: number }}
  */
-export function getCarbCycleDayTargets(plan, date) {
+export function getCarbCycleDayTargets(plan, date, options = {}) {
   if (!plan || !plan.cycleConfig) {
     return { calories: 0, protein: 0, carbs: 0, fat: 0 }
   }
 
-  const dayOfWeek = date.getDay() // 0=Sunday..6=Saturday
-  const dayType = plan.cycleConfig.dayMap[dayOfWeek]
+  const { dayType } = getCarbCycleDayType(plan, date, options)
 
   if (dayType === 'high') {
     return { ...plan.cycleConfig.highDayTargets }
   }
   return { ...plan.cycleConfig.lowDayTargets }
+}
+
+/**
+ * 判断用户当前体重相对饮食方案基准体重是否变化超过阈值（默认 2kg）
+ *
+ * @param {object|null} plan
+ * @param {number} latestWeight
+ * @param {number} [thresholdKg=2]
+ * @returns {{ shouldPrompt: boolean, deltaKg: number, baseWeight: number }}
+ */
+export function checkWeightDriftForPlan(plan, latestWeight, thresholdKg = 2) {
+  const cur = Number(latestWeight) || 0
+  const base = Number(plan?.bodyWeight) || 0
+  if (!plan || !plan.templateId || cur <= 0 || base <= 0) {
+    return { shouldPrompt: false, deltaKg: 0, baseWeight: base }
+  }
+  const deltaKg = round1(cur - base)
+  return {
+    shouldPrompt: Math.abs(deltaKg) >= thresholdKg,
+    deltaKg,
+    baseWeight: base
+  }
 }
 
 /**

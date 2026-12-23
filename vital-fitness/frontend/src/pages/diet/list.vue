@@ -210,8 +210,9 @@
 <script>
 	import { getDietRecords, createDietRecord } from '../../api/diet'
 	import { getDailyWater, addWaterRecord, deleteWaterRecord } from '../../api/water'
+	import { getProfile } from '../../api/user'
 	import { useDietPlanStore } from '../../store/dietPlan'
-	import { getTodayTargets, recommendMacroFillers } from '../../utils/dietPlanCalc'
+	import { getTodayTargets, getCarbCycleDayType, recommendMacroFillers } from '../../utils/dietPlanCalc'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
 	import { getShareAppMessage, getShareTimeline } from '../../utils/share'
 	import AppleIcon from '../../components/AppleIcon.vue'
@@ -233,6 +234,8 @@
 				loggingFillerId: '',
 				todayKey: today,
 				selectedDate: today,
+				workoutSchedule: '',
+				carbOverride: null,
 				waterTotal: 0, waterGoal: 2000, waterRecords: [],
 				mealSections: [
 					{ type: 'breakfast', name: '早餐' },
@@ -269,8 +272,21 @@
 			},
 			planTargets() {
 				const store = useDietPlanStore()
-				if (store.activePlan) return getTodayTargets(store.activePlan, new Date(this.selectedDate + 'T12:00:00'))
+				if (store.activePlan) {
+					return getTodayTargets(store.activePlan, new Date(this.selectedDate + 'T12:00:00'), {
+						workoutSchedule: this.workoutSchedule,
+						overrideType: this.carbOverride
+					})
+				}
 				return null
+			},
+			carbCycleInfo() {
+				const store = useDietPlanStore()
+				if (!store.activePlan || store.activePlan.type !== 'carb_cycle') return null
+				return getCarbCycleDayType(store.activePlan, new Date(this.selectedDate + 'T12:00:00'), {
+					workoutSchedule: this.workoutSchedule,
+					overrideType: this.carbOverride
+				})
 			},
 			targetCal() { return this.planTargets?.calories || 2000 },
 			remainingCal() { return Math.round(this.targetCal - (parseFloat(this.todayCal) || 0)) },
@@ -334,12 +350,14 @@
 				const next = toLocalDateKey(d)
 				if (next > this.todayKey) return
 				this.selectedDate = next
+				this.carbOverride = useDietPlanStore().getCarbOverride(this.selectedDate)
 				this.loadWater()
 			},
 			onPickDate(e) {
 				const val = e.detail?.value
 				if (val && val <= this.todayKey) {
 					this.selectedDate = val
+					this.carbOverride = useDietPlanStore().getCarbOverride(this.selectedDate)
 					this.loadWater()
 				}
 			},
@@ -350,9 +368,17 @@
 			async refresh() {
 				this.todayKey = toLocalDateKey()
 				if (this.selectedDate > this.todayKey) this.selectedDate = this.todayKey
+				this.carbOverride = useDietPlanStore().getCarbOverride(this.selectedDate)
 				this.page = 1
 				this.dietList = []
-				await Promise.all([this.load(), this.loadWater()])
+				await Promise.all([this.load(), this.loadWater(), this.loadSchedule()])
+			},
+			async loadSchedule() {
+				if (!checkLoggedIn()) return
+				try {
+					const res = await getProfile()
+					this.workoutSchedule = res?.data?.workout_schedule || ''
+				} catch (e) {}
 			},
 			async loadWater() {
 				if (!checkLoggedIn()) { this.waterTotal = 0; this.waterRecords = []; return }

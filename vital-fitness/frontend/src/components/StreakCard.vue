@@ -2,16 +2,16 @@
 	<view class="streak-card" @tap="$emit('tap-card')">
 		<view class="streak-top">
 			<view class="streak-main">
-				<view class="streak-flame" :class="{ active: currentStreak > 0 }">
-					<AppleIcon name="flame" :color="currentStreak > 0 ? '#FFFFFF' : '#8E8E93'" :size="32" />
+				<view class="streak-flame" :class="{ active: isStreakActive }">
+					<AppleIcon name="flame" :color="isStreakActive ? '#FFFFFF' : '#8E8E93'" :size="32" />
 				</view>
 				<view class="streak-title-col">
 					<view class="streak-headline">
-						<text class="streak-num tabular-nums">{{ currentStreak }}</text>
-						<text class="streak-unit">天连续训练</text>
+						<text class="streak-num tabular-nums">{{ headlineNumber }}</text>
+						<text class="streak-unit">{{ headlineUnit }}</text>
 					</view>
 					<text class="streak-sub tabular-nums">
-						近 30 天打卡 {{ activeDays30 }}/30 天 · 历史最长 {{ longestStreak }} 天
+						本周 {{ weeklyWorkouts }}/{{ weeklyGoal }} 场 · 近 30 天打卡 {{ activeDays30 }} 天{{ longestStreak > 0 ? ` · 最长 ${longestStreak} 天` : '' }}
 					</text>
 				</view>
 			</view>
@@ -55,10 +55,23 @@ const props = defineProps({
 	currentStreak: { type: Number, default: 0 },
 	longestStreak: { type: Number, default: 0 },
 	activeDays30: { type: Number, default: 0 },
+	weeklyWorkouts: { type: Number, default: 0 },
+	weeklyGoal: { type: Number, default: 4 },
+	weeklyStreak: { type: Number, default: 0 },
 	recent30Days: { type: Array, default: () => [] }
 })
 
 defineEmits(['tap-card'])
+
+const isStreakActive = computed(() => props.weeklyStreak > 0 || props.weeklyWorkouts > 0 || props.currentStreak > 0)
+const headlineNumber = computed(() => {
+	if (props.weeklyStreak > 0) return props.weeklyStreak
+	return props.weeklyWorkouts
+})
+const headlineUnit = computed(() => {
+	if (props.weeklyStreak > 0) return '周连续达标'
+	return `/ ${props.weeklyGoal} 场本周训练`
+})
 
 const normalizedDays = computed(() => {
 	if (Array.isArray(props.recent30Days) && props.recent30Days.length === 30) {

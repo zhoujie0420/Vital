@@ -13,7 +13,7 @@ import (
 const (
 	ProtocolVersion = "2025-03-26"
 	ServerName      = "vital-fitness-mcp"
-	ServerVersion   = "2.15.0"
+	ServerVersion   = "2.16.0"
 )
 
 // JSONRPCRequest 标准 JSON-RPC 2.0 请求结构
@@ -76,6 +76,9 @@ type Backend interface {
 	CreateDietPlan(userID uint, req *model.UpsertDietPlanRequest, activate bool) (*model.DietPlanDTO, error)
 	CreateMealCombo(userID uint, req *model.CreateMealComboRequest) (*model.MealComboDTO, error)
 	LogWeight(userID uint, req *model.CreateWeightRequest) (*model.WeightRecord, error)
+	LogDiet(userID uint, req *model.CreateDietRequest) (*model.DietRecord, error)
+	LogWorkout(userID uint, req *model.CreateWorkoutSessionRequest) (*model.WorkoutSessionSummary, error)
+	LogWater(userID uint, req *model.AddWaterRequest) (*model.DailyWaterResponse, error)
 }
 
 type Server struct {
@@ -134,7 +137,7 @@ func (s *Server) HandleRequest(ctx context.Context, userID uint, req *JSONRPCReq
 					"name":    ServerName,
 					"version": ServerVersion,
 				},
-				"instructions": "Vital Fitness personal MCP server. Always call get_profile_and_goals and list_exercises before creating workout templates so every exercise_id is real. Use create_workout_template + set_weekly_schedule to build complete weekly workout splits, and create_diet_plan / create_meal_combo to build personalized nutrition plans.",
+				"instructions": "Vital Fitness personal MCP server. Always call get_profile_and_goals and list_exercises before creating workout templates or logging workouts so every exercise_id is real. Use create_workout_template + set_weekly_schedule for training splits, create_diet_plan / create_meal_combo for nutrition plans, and log_workout / log_diet / log_water / log_weight for daily logging.",
 			},
 		}, false
 
@@ -407,9 +410,148 @@ func (s *Server) executeTool(_ context.Context, userID uint, name string, rawArg
 			"record": rec,
 		})
 
+	case "log_diet":
+		var args struct {
+			MealType      string                `json:"meal_type"`
+			RecordDate    string                `json:"record_date"`
+			TotalCalories float64               `json:"total_calories"`
+			Protein       float64               `json:"protein"`
+			Carbs         float64               `json:"carbs"`
+			Fat           float64               `json:"fat"`
+			Items         []model.MealComboItem `json:"items"`
+			Notes         string                `json:"notes"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil {
+			return toolError("invalid arguments: " + err.Error())
+		}
+		mealType := strings.TrimSpace(args.MealType)
+		switch mealType {
+		case "breakfast", "lunch", "dinner", "snack":
+		default:
+			return toolError("meal_type must be one of: breakfast, lunch, dinner, snack")
+		}
+		if len(args.Items) > 0 && args.TotalCalories <= 0 {
+			for _, it := range args.Items {
+				args.TotalCalories += it.Calories
+				args.Protein += it.Protein
+				args.Carbs += it.Carbs
+				args.Fat += it.Fat
+			}
+		}
+		if args.TotalCalories <= 0 {
+			return toolError("total_calories must be > 0 (or provide items with calories)")
+		}
+		if len(args.Items) == 0 {
+			name := strings.TrimSpace(args.Notes)
+			if name == "" {
+				name = "AI 对话记录饮食"
+			}
+			args.Items = []model.MealComboItem{{
+				Name:     name,
+				Grams:    100,
+				Calories: args.TotalCalories,
+				Protein:  args.Protein,
+				Carbs:    args.Carbs,
+				Fat:      args.Fat,
+			}}
+		}
+		itemsJSON, err := json.Marshal(args.Items)
+		if err != nil {
+			return toolError("failed to serialize items: " + err.Error())
+		}
+		recordTime := parseFlexibleDate(args.RecordDate)
+		rec, err := s.backend.LogDiet(userID, &model.CreateDietRequest{
+			RecordDate:    recordTime,
+			MealType:      mealType,
+			FoodItems:     string(itemsJSON),
+			TotalCalories: args.TotalCalories,
+			Protein:       args.Protein,
+			Carbs:         args.Carbs,
+			Fat:           args.Fat,
+			Notes:         strings.TrimSpace(args.Notes),
+		})
+		if err != nil {
+			return toolError(err.Error())
+		}
+		return toolJSON(map[string]interface{}{
+			"status": "logged",
+			"record": rec,
+		})
+
+	case "log_workout":
+		var args struct {
+			SessionTitle    string                       `json:"session_title"`
+			WorkoutDate     string                       `json:"workout_date"`
+			DurationSeconds int                          `json:"duration_seconds"`
+			Notes           string                       `json:"notes"`
+			Items           []model.WorkoutSessionItem   `json:"items"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil {
+			return toolError("invalid arguments: " + err.Error())
+		}
+		if len(args.Items) == 0 {
+			return toolError("items must contain at least 1 exercise with exercise_id and set_details (call list_exercises first)")
+		}
+		for i := range args.Items {
+			if args.Items[i].ExerciseID == 0 || len(args.Items[i].SetDetails) == 0 {
+				return toolError("each workout item requires exercise_id and non-empty set_details")
+			}
+		}
+		summary, err := s.backend.LogWorkout(userID, &model.CreateWorkoutSessionRequest{
+			SessionTitle:    strings.TrimSpace(args.SessionTitle),
+			WorkoutDate:     parseFlexibleDate(args.WorkoutDate),
+			DurationSeconds: args.DurationSeconds,
+			Notes:           strings.TrimSpace(args.Notes),
+			Items:           args.Items,
+		})
+		if err != nil {
+			return toolError(err.Error())
+		}
+		return toolJSON(map[string]interface{}{
+			"status":  "logged",
+			"summary": summary,
+		})
+
+	case "log_water":
+		var args struct {
+			AmountML   int    `json:"amount_ml"`
+			RecordDate string `json:"record_date"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil {
+			return toolError("invalid arguments: " + err.Error())
+		}
+		if args.AmountML <= 0 || args.AmountML > 5000 {
+			return toolError("amount_ml must be between 1 and 5000")
+		}
+		resp, err := s.backend.LogWater(userID, &model.AddWaterRequest{
+			AmountML:   args.AmountML,
+			RecordDate: strings.TrimSpace(args.RecordDate),
+		})
+		if err != nil {
+			return toolError(err.Error())
+		}
+		return toolJSON(map[string]interface{}{
+			"status": "logged",
+			"water":  resp,
+		})
+
 	default:
 		return toolError(fmt.Sprintf("Unknown tool: %s", name))
 	}
+}
+
+func parseFlexibleDate(raw string) time.Time {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return time.Now()
+	}
+	if parsed, err := time.Parse("2006-01-02", s); err == nil {
+		return time.Date(parsed.Year(), parsed.Month(), parsed.Day(), 12, 0, 0, 0, time.Local)
+	}
+	if parsedRFC, err := time.Parse(time.RFC3339, s); err == nil {
+		return parsedRFC
+	}
+	return time.Now()
 }
 
 func normalizeWeeklySchedule(raw map[string]WeeklyScheduleDay) (map[string]WeeklyScheduleDay, error) {
@@ -637,6 +779,57 @@ func buildToolDefinitions() []ToolDefinition {
 					"body_fat":    map[string]interface{}{"type": "number", "description": "Optional body fat percentage"},
 					"waist":       map[string]interface{}{"type": "number", "description": "Optional waist circumference in cm"},
 					"note":        map[string]interface{}{"type": "string", "description": "Optional note"},
+				},
+			},
+		},
+		{
+			Name:        "log_diet",
+			Description: "Log a meal (breakfast, lunch, dinner, or snack) with total calories/macros and optional itemized food entries.",
+			InputSchema: map[string]interface{}{
+				"type":     "object",
+				"required": []string{"meal_type"},
+				"properties": map[string]interface{}{
+					"meal_type":      map[string]interface{}{"type": "string", "enum": []string{"breakfast", "lunch", "dinner", "snack"}},
+					"record_date":    map[string]interface{}{"type": "string", "description": "Optional YYYY-MM-DD local date (defaults to today)"},
+					"total_calories": map[string]interface{}{"type": "number", "description": "Total meal calories (kcal); auto-summed from items if omitted"},
+					"protein":        map[string]interface{}{"type": "number", "description": "Protein in grams"},
+					"carbs":          map[string]interface{}{"type": "number", "description": "Carbs in grams"},
+					"fat":            map[string]interface{}{"type": "number", "description": "Fat in grams"},
+					"items": map[string]interface{}{
+						"type":        "array",
+						"description": "Optional itemized foods: [{ name, grams, calories, protein, carbs, fat }]",
+					},
+					"notes": map[string]interface{}{"type": "string", "description": "Optional meal note"},
+				},
+			},
+		},
+		{
+			Name:        "log_workout",
+			Description: "Log a completed workout session with one or more exercises and set details. Always call list_exercises first to use real exercise_id values.",
+			InputSchema: map[string]interface{}{
+				"type":     "object",
+				"required": []string{"items"},
+				"properties": map[string]interface{}{
+					"session_title":    map[string]interface{}{"type": "string", "description": "Optional session title, e.g. '推日训练'"},
+					"workout_date":     map[string]interface{}{"type": "string", "description": "Optional YYYY-MM-DD local date (defaults to today)"},
+					"duration_seconds": map[string]interface{}{"type": "integer", "description": "Optional session duration in seconds"},
+					"notes":            map[string]interface{}{"type": "string", "description": "Optional session notes"},
+					"items": map[string]interface{}{
+						"type":        "array",
+						"description": "Exercises performed: [{ exercise_id, set_details: [{ weight, reps, type }] }]",
+					},
+				},
+			},
+		},
+		{
+			Name:        "log_water",
+			Description: "Log water intake in milliliters (e.g. 250, 500) for today or a specified date.",
+			InputSchema: map[string]interface{}{
+				"type":     "object",
+				"required": []string{"amount_ml"},
+				"properties": map[string]interface{}{
+					"amount_ml":   map[string]interface{}{"type": "integer", "description": "Water intake in ml (1-5000)"},
+					"record_date": map[string]interface{}{"type": "string", "description": "Optional YYYY-MM-DD local date (defaults to today)"},
 				},
 			},
 		},

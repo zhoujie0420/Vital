@@ -15,6 +15,9 @@ type fakeBackend struct {
 	activatedPlan   bool
 	createdCombo    *model.CreateMealComboRequest
 	loggedWeight    *model.CreateWeightRequest
+	loggedDiet      *model.CreateDietRequest
+	loggedWorkout   *model.CreateWorkoutSessionRequest
+	loggedWater     *model.AddWaterRequest
 }
 
 func (f *fakeBackend) GetProfile(userID uint) (*model.UserProfile, error) {
@@ -60,6 +63,18 @@ func (f *fakeBackend) LogWeight(userID uint, req *model.CreateWeightRequest) (*m
 	f.loggedWeight = req
 	return &model.WeightRecord{ID: 55, UserID: userID, Weight: req.Weight}, nil
 }
+func (f *fakeBackend) LogDiet(userID uint, req *model.CreateDietRequest) (*model.DietRecord, error) {
+	f.loggedDiet = req
+	return &model.DietRecord{ID: 66, UserID: userID, MealType: req.MealType, TotalCalories: req.TotalCalories}, nil
+}
+func (f *fakeBackend) LogWorkout(userID uint, req *model.CreateWorkoutSessionRequest) (*model.WorkoutSessionSummary, error) {
+	f.loggedWorkout = req
+	return &model.WorkoutSessionSummary{SessionID: "sess_mcp_1", SessionTitle: req.SessionTitle, ExerciseCount: len(req.Items)}, nil
+}
+func (f *fakeBackend) LogWater(userID uint, req *model.AddWaterRequest) (*model.DailyWaterResponse, error) {
+	f.loggedWater = req
+	return &model.DailyWaterResponse{RecordDate: "2026-12-23", TotalML: req.AmountML, GoalML: 2000}, nil
+}
 
 func TestMCPHandshakeAndToolCatalog(t *testing.T) {
 	srv := NewServer(&fakeBackend{})
@@ -90,8 +105,8 @@ func TestMCPHandshakeAndToolCatalog(t *testing.T) {
 	if listResp.Error != nil {
 		t.Fatalf("tools/list error: %+v", listResp.Error)
 	}
-	if len(srv.Tools()) != 10 {
-		t.Fatalf("expected 10 MCP tools, got %d", len(srv.Tools()))
+	if len(srv.Tools()) != 13 {
+		t.Fatalf("expected 13 MCP tools, got %d", len(srv.Tools()))
 	}
 }
 
@@ -188,5 +203,62 @@ func TestMCPPlanningToolsEndToEnd(t *testing.T) {
 	res = resp.Result.(ToolCallResult)
 	if res.IsError || fb.loggedWeight == nil || fb.loggedWeight.Weight != 72.6 {
 		t.Fatalf("log_weight failed: %+v", res)
+	}
+
+	// 6. Log diet (itemized auto-sum)
+	resp, _ = srv.HandleRequest(context.Background(), 7, &JSONRPCRequest{
+		JSONRPC: "2.0",
+		ID:      json.RawMessage(`15`),
+		Method:  "tools/call",
+		Params: json.RawMessage(`{
+			"name": "log_diet",
+			"arguments": {
+				"meal_type": "breakfast",
+				"items": [
+					{"name": "水煮蛋", "grams": 100, "calories": 144, "protein": 13, "carbs": 1, "fat": 9},
+					{"name": "黑咖啡", "grams": 250, "calories": 5, "protein": 0, "carbs": 1, "fat": 0}
+				]
+			}
+		}`),
+	})
+	res = resp.Result.(ToolCallResult)
+	if res.IsError || fb.loggedDiet == nil || fb.loggedDiet.TotalCalories != 149 {
+		t.Fatalf("log_diet failed: %+v", res)
+	}
+
+	// 7. Log workout session
+	resp, _ = srv.HandleRequest(context.Background(), 7, &JSONRPCRequest{
+		JSONRPC: "2.0",
+		ID:      json.RawMessage(`16`),
+		Method:  "tools/call",
+		Params: json.RawMessage(`{
+			"name": "log_workout",
+			"arguments": {
+				"session_title": "推日",
+				"duration_seconds": 3600,
+				"items": [
+					{"exercise_id": 1, "set_details": [{"weight": 80, "reps": 8}, {"weight": 80, "reps": 8}]}
+				]
+			}
+		}`),
+	})
+	res = resp.Result.(ToolCallResult)
+	if res.IsError || fb.loggedWorkout == nil || len(fb.loggedWorkout.Items) != 1 {
+		t.Fatalf("log_workout failed: %+v", res)
+	}
+
+	// 8. Log water
+	resp, _ = srv.HandleRequest(context.Background(), 7, &JSONRPCRequest{
+		JSONRPC: "2.0",
+		ID:      json.RawMessage(`17`),
+		Method:  "tools/call",
+		Params: json.RawMessage(`{
+			"name": "log_water",
+			"arguments": {"amount_ml": 500}
+		}`),
+	})
+	res = resp.Result.(ToolCallResult)
+	if res.IsError || fb.loggedWater == nil || fb.loggedWater.AmountML != 500 {
+		t.Fatalf("log_water failed: %+v", res)
 	}
 }

@@ -68,6 +68,7 @@ func (h *StatsHandler) GetDashboard(c *gin.Context) {
 	db.Table("diet_records").Where("user_id = ? AND DATE(record_date) = ? AND deleted_at IS NULL", userID, today).Count(&todayDietCount)
 
 	streak := service.ComputeWorkoutStreak(dateCounts, now)
+	weeklyStreak := service.ComputeWeeklyStreak(dateCounts, weeklyGoal, now)
 
 	c.JSON(http.StatusOK, gin.H{
 		"code": 200,
@@ -77,6 +78,7 @@ func (h *StatsHandler) GetDashboard(c *gin.Context) {
 			"today_workouts":      todayWorkouts,
 			"weekly_workouts":     weeklyWorkouts,
 			"weekly_workout_goal": weeklyGoal,
+			"weekly_streak":       weeklyStreak,
 			"daily_water_goal":    waterGoal,
 			"workout_schedule":    user.WorkoutSchedule,
 			"target_weight":       user.TargetWeight,

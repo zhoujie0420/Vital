@@ -120,6 +120,40 @@ func ComputeWorkoutStreak(dateCounts map[string]int, now time.Time) model.Streak
 	return summary
 }
 
+// ComputeWeeklyStreak 计算连续达成每周训练目标（weeklyGoal）的周数。
+// 若本周已达标则计入本周并向前连续累加；若本周尚未结束且暂未达标，则从上周起向前统计，避免合理休息日打断连胜。
+func ComputeWeeklyStreak(dateCounts map[string]int, weeklyGoal int, now time.Time) int {
+	goal := EffectiveWeeklyGoal(weeklyGoal)
+	monday, _ := WeekBounds(now)
+
+	weekTotal := func(weekStart time.Time) int {
+		sum := 0
+		for i := 0; i < 7; i++ {
+			sum += dateCounts[weekStart.AddDate(0, 0, i).Format("2006-01-02")]
+		}
+		return sum
+	}
+
+	streak := 0
+	cursor := monday
+	if weekTotal(cursor) >= goal {
+		streak++
+		cursor = cursor.AddDate(0, 0, -7)
+	} else {
+		cursor = monday.AddDate(0, 0, -7)
+	}
+
+	for i := 0; i < 104; i++ {
+		if weekTotal(cursor) >= goal {
+			streak++
+			cursor = cursor.AddDate(0, 0, -7)
+		} else {
+			break
+		}
+	}
+	return streak
+}
+
 // ComputeMuscleVolumeDistribution 计算肌群有效容量与组数分布（排除热身组）
 func ComputeMuscleVolumeDistribution(workouts []model.Workout) (stats []model.MuscleVolumeStat, totalVolume float64, totalSets int) {
 	byCat := make(map[string]*model.MuscleVolumeStat)

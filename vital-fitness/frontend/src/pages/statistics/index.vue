@@ -59,7 +59,12 @@
 				<view class="coach-head">
 					<view class="coach-badge">
 						<AppleIcon name="sparkles" color="#ffffff" :size="20" />
-						<text>{{ weeklyCoach.source === 'ai' ? 'AI 教练点评' : '智能教练点评' }}</text>
+						<!-- #ifdef MP-WEIXIN -->
+						<text>周度训练复盘</text>
+						<!-- #endif -->
+						<!-- #ifndef MP-WEIXIN -->
+						<text>{{ weeklyCoach.source === 'ai' ? 'AI 教练点评' : '周度训练复盘' }}</text>
+						<!-- #endif -->
 					</view>
 				</view>
 				<text class="coach-summary">{{ weeklyCoach.summary }}</text>
