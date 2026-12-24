@@ -76,6 +76,18 @@
 					<text v-for="(tip, idx) in weeklyCoach.next_week_tips" :key="'tip-' + idx" class="coach-tip">{{ idx + 1 }}. {{ tip }}</text>
 				</view>
 			</view>
+			<!-- 减载周智能提醒（Deload Radar） -->
+			<view v-if="deloadAdvice.shouldSuggest && !deloadDismissed" class="deload-card">
+				<view class="dl-head">
+					<text class="dl-badge">恢复雷达</text>
+					<text class="dl-dismiss" @tap="dismissDeload">本周不再提示</text>
+				</view>
+				<text class="dl-title">{{ deloadAdvice.title }}</text>
+				<text class="dl-reason">{{ deloadAdvice.reason }}</text>
+				<view class="dl-tips">
+					<text v-for="(tip, idx) in deloadAdvice.tips" :key="'dl-' + idx" class="dl-tip">• {{ tip }}</text>
+				</view>
+			</view>
 		</view>
 
 		<!-- 时间段选择 -->
@@ -193,7 +205,7 @@
 					</view>
 					<view class="pr-wall-foot">
 						<text class="pr-wall-sub tabular-nums">最重 {{ pr.max_weight }}kg</text>
-						<text v-if="pr.bw_ratio > 0" class="pr-wall-bw tabular-nums">{{ pr.bw_ratio }}×BW</text>
+						<text class="pr-wall-share" @tap.stop="openPRPoster(pr)">晒卡</text>
 					</view>
 				</view>
 			</view>
@@ -438,6 +450,14 @@
 			:nickname="userNickname"
 			@close="showWeeklyPoster = false"
 		/>
+
+		<!-- 单动作新 PR 纪念海报弹窗 -->
+		<PRPosterModal
+			:visible="showPRPoster"
+			:pr="activePRForPoster"
+			:nickname="userNickname"
+			@close="showPRPoster = false"
+		/>
 	</view>
 </template>
 
@@ -447,16 +467,17 @@
 	import { isLoggedIn as checkLoggedIn } from '../../utils/authGuard'
 	import { isGuestDemoEnabled, getGuestDemoStats, getGuestDemoWeeklyReport } from '../../utils/demoData'
 	import { getShareAppMessage, getShareTimeline } from '../../utils/share'
-	import { BODY_MEASUREMENT_FIELDS, formatShortDate, formatVolume, getMuscleColor } from '../../utils/statsChart'
+	import { BODY_MEASUREMENT_FIELDS, formatShortDate, formatVolume, getMuscleColor, evaluateDeloadNeed } from '../../utils/statsChart'
 	import { formatDurationLabel } from '../../utils/workoutSession'
 	import { buildPRHallOfFame } from '../../utils/tdeeCalc'
 	import AppleIcon from '../../components/AppleIcon.vue'
 	import TrendLineChart from '../../components/TrendLineChart.vue'
 	import WeeklyReportModal from '../../components/WeeklyReportModal.vue'
+	import PRPosterModal from '../../components/PRPosterModal.vue'
 	import TopSafeHeader from '../../components/TopSafeHeader.vue'
 
 	export default {
-		components: { AppleIcon, TrendLineChart, WeeklyReportModal, TopSafeHeader },
+		components: { AppleIcon, TrendLineChart, WeeklyReportModal, PRPosterModal, TopSafeHeader },
 		data() {
 			return {
 				stats: {},
@@ -464,6 +485,9 @@
 				weeklyCoach: null,
 				coachLoading: false,
 				showWeeklyPoster: false,
+				showPRPoster: false,
+				activePRForPoster: null,
+				deloadDismissed: false,
 				currentPeriod: 'week',
 				periods: [
 					{ key: 'week', label: '周' },
@@ -645,6 +669,12 @@
 				if (this.weightDeltaValue === 0) return ''
 				return this.weightDeltaValue < 0 ? 'delta-up' : 'delta-neutral'
 			},
+			deloadAdvice() {
+				return evaluateDeloadNeed({
+					weeklyReport: this.weeklyReport,
+					weeklyStreak: Number(this.stats?.weekly_streak || 0)
+				})
+			},
 			targetWeightValue() {
 				return Number(this.stats.target_weight || 0)
 			},
@@ -744,6 +774,21 @@
 				if (this.selectedExerciseId === exerciseId) return
 				this.selectedExerciseId = exerciseId
 				await this.loadExerciseProgress()
+			},
+			openPRPoster(pr) {
+				if (!pr) return
+				this.activePRForPoster = {
+					exercise_name: pr.name,
+					category: pr.category,
+					estimated_1rm: pr.estimated_1rm,
+					max_weight: pr.max_weight,
+					bw_ratio: pr.bw_ratio,
+					sessions: pr.sessions
+				}
+				this.showPRPoster = true
+			},
+			dismissDeload() {
+				this.deloadDismissed = true
 			},
 			async selectProgressPeriod(period) {
 				if (this.progressPeriod === period) return
@@ -1563,5 +1608,64 @@
 	font-size: 20rpx;
 	font-weight: 700;
 	color: var(--accent-text);
+}
+
+.pr-wall-share {
+	padding: 4rpx 12rpx;
+	border-radius: 999rpx;
+	background: var(--orange-tint);
+	color: var(--orange);
+	font-size: 20rpx;
+	font-weight: 700;
+}
+
+.deload-card {
+	margin-top: 20rpx;
+	padding: 20rpx 22rpx;
+	border-radius: 20rpx;
+	background: var(--orange-tint);
+	border: 1rpx solid var(--separator);
+}
+.dl-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 10rpx;
+}
+.dl-badge {
+	padding: 4rpx 12rpx;
+	border-radius: 999rpx;
+	background: var(--orange);
+	color: #ffffff;
+	font-size: 20rpx;
+	font-weight: 700;
+}
+.dl-dismiss {
+	font-size: 22rpx;
+	color: var(--label-3);
+}
+.dl-title {
+	display: block;
+	font-size: 28rpx;
+	font-weight: 700;
+	color: var(--label);
+}
+.dl-reason {
+	display: block;
+	font-size: 23rpx;
+	color: var(--label-2);
+	margin-top: 6rpx;
+	line-height: 1.45;
+}
+.dl-tips {
+	margin-top: 10rpx;
+	display: flex;
+	flex-direction: column;
+	gap: 6rpx;
+}
+.dl-tip {
+	font-size: 22rpx;
+	color: var(--label-2);
+	line-height: 1.4;
 }
 </style>

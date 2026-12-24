@@ -390,3 +390,42 @@ export function estimateWeightGoalETA({ currentWeight, targetWeight, weeklyDelta
     text: `按当前周均 ${rate > 0 ? '+' : ''}${rate}kg 趋势，预计约 ${weeks} 周后达成（${etaDate}）`
   }
 }
+
+/**
+ * 减载周智能提醒（Deload Radar）
+ * 根据连续高强度达标周数、本周容量增幅与总组数，温和提醒是否安排 1 周减载恢复。
+ * @param {{ weeklyReport?: object|null, weeklyStreak?: number }} params
+ * @returns {{ shouldSuggest: boolean, title: string, reason: string, tips: string[] }}
+ */
+export function evaluateDeloadNeed({ weeklyReport = null, weeklyStreak = 0 } = {}) {
+  const streak = Number(weeklyStreak) || 0
+  const sets = Number(weeklyReport?.total_sets) || 0
+  const volChange = Number(weeklyReport?.volume_change_pct) || 0
+
+  if (streak >= 4 && sets >= 30) {
+    return {
+      shouldSuggest: true,
+      title: '建议下周安排 1 次减载周（Deload）',
+      reason: `你已连续 ${streak} 周达成训练目标（本周 ${sets} 组），中枢神经与关节疲劳逐步累积。`,
+      tips: [
+        '保持原有训练频率与动作模式，总组数减半（例如 4 组改为 2 组）',
+        '工作重量降至平时的 70%–75%，离力竭保留 3–4 次余量',
+        '蛋白质保持正常摄入，利用这 1 周让肌肉与肌腱超量恢复'
+      ]
+    }
+  }
+
+  if (volChange >= 25 && sets >= 45) {
+    return {
+      shouldSuggest: true,
+      title: '本周容量跳升较快，注意恢复节奏',
+      reason: `本周有效训练容量环比上涨 ${volChange}%（累计 ${sets} 组），短期负荷增幅偏高。`,
+      tips: [
+        '若下周感觉热身组偏沉或睡眠变差，可主动安排 1 周减载',
+        '优先保证大肌群间隔 48–72 小时恢复与充足睡眠'
+      ]
+    }
+  }
+
+  return { shouldSuggest: false, title: '', reason: '', tips: [] }
+}

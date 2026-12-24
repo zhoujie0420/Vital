@@ -6,9 +6,19 @@
  * type 取值：feature(新增) / improvement(优化) / fix(修复) / security(安全)
  */
 
-export const CURRENT_VERSION = '2.19.0'
+export const CURRENT_VERSION = '2.20.0'
 
 export const CHANGELOG = [
+  {
+    version: '2.20.0',
+    date: '2026-12-24',
+    title: '同肌群换器械替补、PR 突破纪念卡与减载周恢复雷达',
+    changes: [
+      { type: 'feature', text: '训练中点击「替换」新增「同肌群换器械推荐」：铁馆高峰期卧推架/深蹲架被占时，优先推荐同肌群哑铃/绳索/固定器械动作 1 秒平替' },
+      { type: 'feature', text: '数据统计「PR 荣誉墙」新增单动作「晒卡」入口：一键生成 Apple 深色琥珀金风格 PR 突破纪念海报并保存相册' },
+      { type: 'feature', text: '新增「恢复雷达（Deload Radar）」：连续 4 周以上高负荷达标或单周容量大幅跳升时，温和提示安排减载周防疲劳停滞' }
+    ]
+  },
   {
     version: '2.19.0',
     date: '2026-12-24',

@@ -678,6 +678,21 @@
 					<input v-model="exSearch" class="picker-search-input" placeholder="搜索动作、肌群或器械（如 上胸 / 哑铃 / 龙门架）" />
 				</view>
 
+				<!-- 铁馆高峰期「同肌群换器械」智能替补推荐 -->
+				<view v-if="replaceTargetIdx >= 0 && alternativeExercisesList.length > 0 && !exSearch" class="recent-ex-wrap">
+					<text class="recent-ex-label">✨ 同肌群换器械推荐（器械被占一键平替）</text>
+					<scroll-view scroll-x class="recent-ex-scroll" :show-scrollbar="false">
+						<view class="recent-ex-row">
+							<text
+								v-for="alt in alternativeExercisesList"
+								:key="'alt-' + alt.id"
+								class="recent-ex-chip"
+								@tap="onPickerExerciseTap(alt)"
+							>{{ alt.name }} · {{ alt._equipLabel }}</text>
+						</view>
+					</scroll-view>
+				</view>
+
 				<!-- 最近练过快捷芯片 -->
 				<view v-if="recentExercisesList.length > 0 && !exSearch" class="recent-ex-wrap">
 					<text class="recent-ex-label">最近练过</text>
@@ -923,7 +938,8 @@
 		loadRecentExerciseIds,
 		recordRecentExerciseIds,
 		findNextPendingSet,
-		computeOverloadSuggestion
+		computeOverloadSuggestion,
+		recommendAlternativeExercises
 	} from '../../utils/workoutSession'
 	import AppleIcon from '../../components/AppleIcon.vue'
 	import WorkoutPosterModal from '../../components/WorkoutPosterModal.vue'
@@ -1062,6 +1078,11 @@
 				if (!this.recentExerciseIds.length || !this.allExercises.length) return []
 				const map = new Map(this.allExercises.map(e => [e.id, e]))
 				return this.recentExerciseIds.map(id => map.get(id)).filter(Boolean).slice(0, 8)
+			},
+			alternativeExercisesList() {
+				if (this.replaceTargetIdx < 0) return []
+				const cur = this.sessionItems[this.replaceTargetIdx]?.exercise
+				return recommendAlternativeExercises(cur, this.allExercises, 8)
 			},
 			keypadVisible() {
 				return !!(this.activeRow && this.sessionItems[this.activeRow.eIdx]?.sets?.[this.activeRow.sIdx])

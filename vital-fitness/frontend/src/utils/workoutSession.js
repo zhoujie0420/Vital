@@ -925,3 +925,47 @@ export function computeOverloadSuggestion(history, unit = 'kg', isTimed = false)
     reason: `上次 ${refDisplay}${unit}×${refReps}`
   }
 }
+
+/**
+ * 从动作名称或器械字段推断主要器械类型（用于铁馆高峰期同肌群换器械推荐）
+ */
+export function inferEquipmentType(exercise = {}) {
+  const text = `${exercise?.name || ''} ${exercise?.equipment || ''}`
+  if (/史密斯/.test(text)) return '史密斯'
+  if (/杠铃|卧推架|深蹲架|硬拉/.test(text)) return '杠铃'
+  if (/哑铃|壶铃/.test(text)) return '哑铃'
+  if (/绳索|龙门架|滑轮|高位下拉|面拉/.test(text)) return '绳索'
+  if (/器械|坐姿推胸|哈克|腿举|倒蹬|蝴蝶机|倒立蹬|腿屈伸|腿弯举/.test(text)) return '固定器械'
+  if (/俯卧撑|引体|双杠|平板支撑|卷腹|悬垂|自重|波比/.test(text)) return '自重'
+  return '其他'
+}
+
+/**
+ * 铁馆高峰期「同肌群换器械」智能替补推荐
+ * 优先推荐：同目标肌群 + 不同器械的动作，其次补充同肌群其他动作，排除当前动作本身。
+ */
+export function recommendAlternativeExercises(currentExercise, allExercises = [], limit = 8) {
+  if (!currentExercise || !Array.isArray(allExercises) || allExercises.length === 0) {
+    return []
+  }
+  const curId = currentExercise.id
+  const curCat = currentExercise.category || ''
+  const curEquip = inferEquipmentType(currentExercise)
+
+  const sameCatDiffEquip = []
+  const sameCatSameEquip = []
+
+  for (const ex of allExercises) {
+    if (!ex || ex.id === curId) continue
+    if (curCat && ex.category !== curCat) continue
+    const eq = inferEquipmentType(ex)
+    const enriched = { ...ex, _equipLabel: eq }
+    if (eq !== curEquip) {
+      sameCatDiffEquip.push(enriched)
+    } else {
+      sameCatSameEquip.push(enriched)
+    }
+  }
+
+  return [...sameCatDiffEquip, ...sameCatSameEquip].slice(0, limit)
+}
