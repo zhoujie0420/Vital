@@ -1,7 +1,7 @@
 # Product Marketing Context — Vital Fitness
 
-**Document version:** v3
-**Last updated:** 2026-12-23
+**Document version:** v4
+**Last updated:** 2026-12-24
 
 > 本文档为 Vital Fitness 的统一产品营销与运营基准上下文（所有后续内容、社媒、发版、增长方案均以此为准）。标有 `[待确认]` 的条目由代码现状自动推演，建议结合你的实际运营决策进行微调。
 
@@ -229,6 +229,7 @@
 
 ## Changelog
 *Newest first. One line per revision: what changed and why.*
+- v4 (2026-12-24) — Synced to v2.17.0 (guest demo data preview, workout history batch set editing, HIG semantic color cleanup, cohort retention SQL/service, WeChat subscription reminder hook).
 - v3 (2026-12-23) — Synced proof points & differentiation to v2.16.0 (134 foods, quick-calorie log, schedule-linked carb cycle, weekly streak, 13 personal MCP tools, MP-WEIXIN AI compliance guards).
 - v2 (2026-12-16) — Synced proof points & live capabilities to v2.12.1 (118+ exercises, 16 split templates, immersive cockpit, TDEE/plate calculators, PR wall, WeChat share & feedback).
 - v1 (2026-12-14) — Initial context auto-drafted from Vital Fitness v2.0.1 codebase for cold-start operations.

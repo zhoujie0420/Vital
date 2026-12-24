@@ -445,6 +445,7 @@
 	import { getStats, getExerciseProgress, getWeeklyReport, getWeeklyCoach } from '../../api/stats'
 	import { useUserStore } from '../../store'
 	import { isLoggedIn as checkLoggedIn } from '../../utils/authGuard'
+	import { isGuestDemoEnabled, getGuestDemoStats, getGuestDemoWeeklyReport } from '../../utils/demoData'
 	import { getShareAppMessage, getShareTimeline } from '../../utils/share'
 	import { BODY_MEASUREMENT_FIELDS, formatShortDate, formatVolume, getMuscleColor } from '../../utils/statsChart'
 	import { formatDurationLabel } from '../../utils/workoutSession'
@@ -701,8 +702,13 @@
 		methods: {
 			async load() {
 				if (!checkLoggedIn()) {
-					this.stats = {}
-					this.weeklyReport = null
+					if (isGuestDemoEnabled()) {
+						this.stats = getGuestDemoStats()
+						this.weeklyReport = getGuestDemoWeeklyReport()
+					} else {
+						this.stats = {}
+						this.weeklyReport = null
+					}
 					this.progressData = null
 					this.selectedExerciseId = 0
 					return

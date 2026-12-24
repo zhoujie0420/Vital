@@ -217,7 +217,7 @@
 .sync-left, .recalc-left { flex: 1; }
 .sync-title, .recalc-title { display: block; font-size: $font-subhead; font-weight: 600; color: $color-label; }
 .sync-desc, .recalc-desc { display: block; font-size: $font-caption2; color: $color-label-tertiary; margin-top: 4rpx; line-height: 1.4; }
-.recalc-card { border-color: rgba(0, 98, 206, 0.25); background: var(--accent-soft); }
+.recalc-card { border-color: var(--separator); background: var(--accent-tint); }
 .recalc-btn {
 	flex-shrink: 0;
 	padding: 10rpx 24rpx;

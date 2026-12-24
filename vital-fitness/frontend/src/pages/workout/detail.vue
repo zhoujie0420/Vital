@@ -70,7 +70,7 @@
 						<text class="stat-unit">次</text>
 					</view>
 				</view>
-				<view v-if="parseSetDetails(w).length > 0" class="set-chips">
+				<view v-if="parseSetDetails(w).length > 0" class="set-chips" @tap="startEdit(w)">
 					<text
 						v-for="(s, idx) in parseSetDetails(w)"
 						:key="idx"
@@ -103,6 +103,13 @@
 			<view class="sheet-head-row">
 				<text class="sheet-title">编辑 · {{ editExerciseName }}</text>
 				<text class="sheet-tip">点击组号切换 W热身/D递减/F力竭</text>
+			</view>
+
+			<!-- 批量调整快捷条 -->
+			<view class="batch-bar">
+				<text class="batch-chip" @tap="batchAdjustWeight(-2.5)">全组 -2.5kg</text>
+				<text class="batch-chip" @tap="batchAdjustWeight(2.5)">全组 +2.5kg</text>
+				<text class="batch-chip" @tap="batchSyncFromFirst">按第1组同步正式组</text>
 			</view>
 
 			<view class="edit-set-head">
@@ -336,6 +343,22 @@
 			removeEditSet(idx) {
 				if (this.editSets.length <= 1) return
 				this.editSets.splice(idx, 1)
+			},
+			batchAdjustWeight(delta) {
+				this.editSets = this.editSets.map(s => {
+					const cur = parseFloat(s.weight) || 0
+					const next = Math.max(0, Math.round((cur + delta) * 10) / 10)
+					return { ...s, weight: String(next) }
+				})
+			},
+			batchSyncFromFirst() {
+				const firstNormal = this.editSets.find(s => s.set_type !== 'warmup') || this.editSets[0]
+				if (!firstNormal) return
+				this.editSets = this.editSets.map(s => {
+					if (s.set_type === 'warmup') return s
+					return { ...s, weight: String(firstNormal.weight ?? '0'), reps: String(firstNormal.reps ?? '10') }
+				})
+				uni.showToast({ title: '已同步全部正式组', icon: 'none' })
 			},
 			async saveEdit() {
 				const validSets = []
@@ -848,6 +871,24 @@
 	background: var(--accent-tint);
 	padding: 6rpx 14rpx;
 	border-radius: 999rpx;
+	@include press-effect;
+}
+
+.batch-bar {
+	display: flex;
+	align-items: center;
+	gap: 12rpx;
+	margin-bottom: 18rpx;
+	flex-wrap: wrap;
+}
+
+.batch-chip {
+	padding: 8rpx 18rpx;
+	border-radius: 999rpx;
+	background: var(--accent-tint);
+	color: var(--accent-text);
+	font-size: 22rpx;
+	font-weight: 600;
 	@include press-effect;
 }
 </style>

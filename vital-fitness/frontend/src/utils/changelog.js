@@ -6,9 +6,20 @@
  * type 取值：feature(新增) / improvement(优化) / fix(修复) / security(安全)
  */
 
-export const CURRENT_VERSION = '2.16.0'
+export const CURRENT_VERSION = '2.17.0'
 
 export const CHANGELOG = [
+  {
+    version: '2.17.0',
+    date: '2026-12-24',
+    title: '游客示例数据预览、训练历史批量改组、HIG 语义色收口与留存体系建设',
+    changes: [
+      { type: 'feature', text: '新增游客态「示例数据预览」模式：未登录首次打开首页与统计页即可直观预览三环进度、周达标点阵、营养额度与肌群图表，支持一键切换或直达登录' },
+      { type: 'feature', text: '训练详情页支持点击任意组标签直达编辑，并新增「全组 ±2.5kg / 按第 1 组同步正式组」历史批量编辑能力' },
+      { type: 'improvement', text: '收口首页、饮食规划与训练详情页的 Apple HIG 语义色令牌，提升深色模式与高对比度一致性' },
+      { type: 'feature', text: '设置页新增「训练日提醒（微信订阅消息预埋）」开关，并补齐后端成熟队列 48h 激活率 / W4 留存率计算服务与 MySQL 留存分析 SQL' }
+    ]
+  },
   {
     version: '2.16.0',
     date: '2026-12-23',

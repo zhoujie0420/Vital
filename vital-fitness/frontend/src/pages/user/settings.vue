@@ -74,7 +74,7 @@
 					@change="(e) => updatePref({ autoStartRest: !!e.detail.value })"
 				/>
 			</view>
-			<view class="pref-row last">
+			<view class="pref-row">
 				<view>
 					<text class="menu-text">休息结束与最后 3 秒震动提醒</text>
 					<text class="menu-sub">倒计时 3-2-1 轻震提示，归零强震提醒开下一组</text>
@@ -83,6 +83,17 @@
 					:checked="prefs.restVibrate"
 					color="#007AFF"
 					@change="(e) => updatePref({ restVibrate: !!e.detail.value })"
+				/>
+			</view>
+			<view class="pref-row last">
+				<view>
+					<text class="menu-text">训练日提醒（微信订阅消息）</text>
+					<text class="menu-sub">训练日 {{ reminderPrefs.time }} 轻提醒开练，不打扰休息日</text>
+				</view>
+				<switch
+					:checked="reminderPrefs.enabled"
+					color="#007AFF"
+					@change="onToggleReminder"
 				/>
 			</view>
 		</view>
@@ -322,16 +333,37 @@
 	import { CURRENT_VERSION } from '../../utils/changelog'
 	import { DEFAULT_MCP_URL, buildMcpClientConfig } from '../../utils/mcpConfig'
 	import { loadWorkoutPrefs, saveWorkoutPrefs, REST_PRESET_OPTIONS } from '../../utils/workoutPrefs'
+	import { getReminderPrefs, saveReminderPrefs, requestWorkoutReminderSubscribe } from '../../utils/reminder'
 	import AppleIcon from '../../components/AppleIcon.vue'
 	import TopSafeHeader from '../../components/TopSafeHeader.vue'
 
 	const currentVersion = CURRENT_VERSION
 	const restPresetOptions = REST_PRESET_OPTIONS
 	const prefs = reactive(loadWorkoutPrefs())
+	const reminderPrefs = reactive(getReminderPrefs())
 	const updatePref = (patch) => {
 		const next = saveWorkoutPrefs(patch)
 		Object.assign(prefs, next)
 		uni.showToast({ title: '训练偏好已保存', icon: 'none' })
+	}
+	const onToggleReminder = async (e) => {
+		const enabled = !!e?.detail?.value
+		if (enabled) {
+			const res = await requestWorkoutReminderSubscribe()
+			const next = saveReminderPrefs({ enabled: true })
+			Object.assign(reminderPrefs, next)
+			if (res.ok) {
+				uni.showToast({ title: '已开启训练日订阅提醒', icon: 'success' })
+			} else if (res.reason === 'template_unconfigured' || res.reason === 'unsupported_platform') {
+				uni.showToast({ title: '已记录提醒偏好（小程序端配置模板后生效）', icon: 'none' })
+			} else {
+				uni.showToast({ title: '已保存偏好，可在小程序内重新授权', icon: 'none' })
+			}
+		} else {
+			const next = saveReminderPrefs({ enabled: false })
+			Object.assign(reminderPrefs, next)
+			uni.showToast({ title: '已关闭训练日提醒', icon: 'none' })
+		}
 	}
 	const userStore = useUserStore()
 	const dietPlanStore = useDietPlanStore()

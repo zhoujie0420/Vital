@@ -9,6 +9,28 @@
 			</template>
 		</TopSafeHeader>
 
+		<!-- 游客态示例数据预览条（让新用户首屏看到真实效果，支持一键登录或关闭） -->
+		<view class="section" v-if="isGuestDemoActive">
+			<view class="guest-demo-bar">
+				<view class="gdb-left">
+					<text class="gdb-badge">示例预览</text>
+					<text class="gdb-text">正在预览示例数据，登录后记录你的真实进度</text>
+				</view>
+				<view class="gdb-actions">
+					<text class="gdb-exit" @tap="toggleGuestDemo(false)">退出</text>
+					<text class="gdb-login" @tap="goTo('/pages/auth/login')">去登录</text>
+				</view>
+			</view>
+		</view>
+		<view class="section" v-else-if="!isLoggedIn">
+			<view class="guest-demo-bar muted">
+				<text class="gdb-text">当前为游客空白视图</text>
+				<view class="gdb-actions">
+					<text class="gdb-login" @tap="toggleGuestDemo(true)">看示例效果</text>
+				</view>
+			</view>
+		</view>
+
 		<!-- 新用户 3 步快速建档引导（资料未完善时显示） -->
 		<OnboardingCard
 			v-if="showOnboarding"
@@ -117,7 +139,7 @@
 		/>
 
 		<!-- 今日饮食规划 -->
-		<view class="section" v-if="dietPlanStore.activePlan">
+		<view class="section" v-if="dietPlanStore.activePlan || isGuestDemoActive">
 			<view class="section-header">
 				<view class="section-title-group">
 					<text class="section-title">今日营养</text>
@@ -250,6 +272,13 @@
 	import { getPendingWorkoutSessions, syncPendingWorkoutSessions } from '../../utils/offlineSync'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
 	import { getShareAppMessage, getShareTimeline } from '../../utils/share'
+	import {
+		isGuestDemoEnabled,
+		setGuestDemoEnabled,
+		getGuestDemoDashboard,
+		getGuestDemoTodayDiet,
+		getGuestDemoTargets
+	} from '../../utils/demoData'
 	import AppleIcon from '../../components/AppleIcon.vue'
 	import ActivityRings from '../../components/ActivityRings.vue'
 	import StreakCard from '../../components/StreakCard.vue'
@@ -278,6 +307,24 @@
 	const pendingOfflineCount = ref(0)
 	const syncingOffline = ref(false)
 	const isLoggedIn = computed(() => !!userStore.token)
+	const guestDemoEnabled = ref(isGuestDemoEnabled())
+	const isGuestDemoActive = computed(() => !isLoggedIn.value && guestDemoEnabled.value)
+
+	const toggleGuestDemo = (enabled) => {
+		guestDemoEnabled.value = enabled
+		setGuestDemoEnabled(enabled)
+		if (enabled) {
+			dashboard.value = getGuestDemoDashboard()
+			todayDietRecords.value = getGuestDemoTodayDiet()
+			waterTotal.value = 1500
+			waterGoal.value = 2200
+		} else {
+			dashboard.value = {}
+			todayDietRecords.value = []
+			waterTotal.value = 0
+			waterGoal.value = 2000
+		}
+	}
 	const showOnboarding = computed(() => isLoggedIn.value && profileIncomplete.value && !onboardingDismissed.value)
 	const starterSteps = computed(() => ({
 		plan: !!dietPlanStore.activePlan,
@@ -334,6 +381,9 @@
 	}
 
 	const todayTargets = computed(() => {
+		if (isGuestDemoActive.value && !dietPlanStore.activePlan) {
+			return getGuestDemoTargets()
+		}
 		if (!dietPlanStore.activePlan) return { calories: 0, protein: 0, carbs: 0, fat: 0 }
 		return getTodayTargets(dietPlanStore.activePlan, new Date(), {
 			workoutSchedule: dashboard.value?.workout_schedule,
@@ -395,7 +445,10 @@
 	}
 
 	const loadDashboard = async () => {
-		if (!checkLoggedIn()) return
+		if (!checkLoggedIn()) {
+			dashboard.value = guestDemoEnabled.value ? getGuestDemoDashboard() : {}
+			return
+		}
 		try {
 			const res = await getDashboard()
 			dashboard.value = res.data || {}
@@ -407,7 +460,8 @@
 
 	const loadTodayWater = async () => {
 		if (!checkLoggedIn()) {
-			waterTotal.value = 0
+			waterTotal.value = guestDemoEnabled.value ? 1500 : 0
+			waterGoal.value = guestDemoEnabled.value ? 2200 : 2000
 			waterRecords.value = []
 			return
 		}
@@ -505,7 +559,10 @@
 	onShareTimeline(() => getShareTimeline('home'))
 
 	const loadTodayDiet = async () => {
-		if (!checkLoggedIn()) return
+		if (!checkLoggedIn()) {
+			todayDietRecords.value = guestDemoEnabled.value ? getGuestDemoTodayDiet() : []
+			return
+		}
 		try {
 			const res = await getDietRecords({ page: 1, page_size: 50 })
 			const all = res.data || []
@@ -967,11 +1024,11 @@
 	font-weight: 600;
 	@include press-effect;
 	&.high {
-		background: rgba(255, 149, 0, 0.14);
-		color: #B25000;
+		background: var(--orange-tint);
+		color: var(--orange);
 	}
 	&.low {
-		background: var(--accent-soft);
+		background: var(--accent-tint);
 		color: var(--accent-text);
 	}
 }
@@ -1070,5 +1127,60 @@
 	font-weight: 600;
 	color: var(--accent-text);
 	flex-shrink: 0;
+}
+
+.guest-demo-bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 14rpx;
+	padding: 16rpx 22rpx;
+	border-radius: 20rpx;
+	background: var(--accent-tint);
+	border: 1rpx solid var(--separator);
+
+	&.muted {
+		background: var(--bg-cell);
+		border-color: var(--separator);
+	}
+}
+.gdb-left {
+	display: flex;
+	align-items: center;
+	gap: 10rpx;
+	flex: 1;
+	min-width: 0;
+}
+.gdb-badge {
+	padding: 4rpx 12rpx;
+	border-radius: 999rpx;
+	background: var(--accent-fill);
+	color: #ffffff;
+	font-size: 20rpx;
+	font-weight: 700;
+	flex-shrink: 0;
+}
+.gdb-text {
+	font-size: 22rpx;
+	color: var(--label-2);
+	line-height: 1.35;
+}
+.gdb-actions {
+	display: flex;
+	align-items: center;
+	gap: 14rpx;
+	flex-shrink: 0;
+}
+.gdb-exit {
+	font-size: 22rpx;
+	color: var(--label-3);
+}
+.gdb-login {
+	padding: 8rpx 18rpx;
+	border-radius: 999rpx;
+	background: var(--accent-fill);
+	color: #ffffff;
+	font-size: 22rpx;
+	font-weight: 600;
 }
 </style>
