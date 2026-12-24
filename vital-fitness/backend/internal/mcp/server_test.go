@@ -75,6 +75,14 @@ func (f *fakeBackend) LogWater(userID uint, req *model.AddWaterRequest) (*model.
 	f.loggedWater = req
 	return &model.DailyWaterResponse{RecordDate: "2026-12-23", TotalML: req.AmountML, GoalML: 2000}, nil
 }
+func (f *fakeBackend) SearchFoods(userID uint, keyword, category string) ([]model.Food, error) {
+	return []model.Food{
+		{ID: 10, Name: "鸡胸肉", Category: "肉类", Calories: 133, Protein: 24.6, Carbs: 0.5, Fat: 3.2},
+	}, nil
+}
+func (f *fakeBackend) GetWeeklyReport(userID uint) (*model.WeeklyReportResponse, error) {
+	return &model.WeeklyReportResponse{WeekStart: "2026-12-21", WeekEnd: "2026-12-27", Sessions: 3, WeeklyGoal: 4, TotalVolume: 12500}, nil
+}
 
 func TestMCPHandshakeAndToolCatalog(t *testing.T) {
 	srv := NewServer(&fakeBackend{})
@@ -105,8 +113,8 @@ func TestMCPHandshakeAndToolCatalog(t *testing.T) {
 	if listResp.Error != nil {
 		t.Fatalf("tools/list error: %+v", listResp.Error)
 	}
-	if len(srv.Tools()) != 13 {
-		t.Fatalf("expected 13 MCP tools, got %d", len(srv.Tools()))
+	if len(srv.Tools()) != 15 {
+		t.Fatalf("expected 15 MCP tools, got %d", len(srv.Tools()))
 	}
 }
 
@@ -260,5 +268,35 @@ func TestMCPPlanningToolsEndToEnd(t *testing.T) {
 	res = resp.Result.(ToolCallResult)
 	if res.IsError || fb.loggedWater == nil || fb.loggedWater.AmountML != 500 {
 		t.Fatalf("log_water failed: %+v", res)
+	}
+
+	// 9. Search foods
+	resp, _ = srv.HandleRequest(context.Background(), 7, &JSONRPCRequest{
+		JSONRPC: "2.0",
+		ID:      json.RawMessage(`18`),
+		Method:  "tools/call",
+		Params: json.RawMessage(`{
+			"name": "search_foods",
+			"arguments": {"keyword": "鸡胸肉"}
+		}`),
+	})
+	res = resp.Result.(ToolCallResult)
+	if res.IsError || !strings.Contains(res.Content[0].Text, "鸡胸肉") {
+		t.Fatalf("search_foods failed: %+v", res)
+	}
+
+	// 10. Get weekly report
+	resp, _ = srv.HandleRequest(context.Background(), 7, &JSONRPCRequest{
+		JSONRPC: "2.0",
+		ID:      json.RawMessage(`19`),
+		Method:  "tools/call",
+		Params: json.RawMessage(`{
+			"name": "get_weekly_report",
+			"arguments": {}
+		}`),
+	})
+	res = resp.Result.(ToolCallResult)
+	if res.IsError || !strings.Contains(res.Content[0].Text, "12500") {
+		t.Fatalf("get_weekly_report failed: %+v", res)
 	}
 }

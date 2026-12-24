@@ -13,7 +13,7 @@ import (
 const (
 	ProtocolVersion = "2025-03-26"
 	ServerName      = "vital-fitness-mcp"
-	ServerVersion   = "2.16.0"
+	ServerVersion   = "2.19.0"
 )
 
 // JSONRPCRequest 标准 JSON-RPC 2.0 请求结构
@@ -79,6 +79,8 @@ type Backend interface {
 	LogDiet(userID uint, req *model.CreateDietRequest) (*model.DietRecord, error)
 	LogWorkout(userID uint, req *model.CreateWorkoutSessionRequest) (*model.WorkoutSessionSummary, error)
 	LogWater(userID uint, req *model.AddWaterRequest) (*model.DailyWaterResponse, error)
+	SearchFoods(userID uint, keyword, category string) ([]model.Food, error)
+	GetWeeklyReport(userID uint) (*model.WeeklyReportResponse, error)
 }
 
 type Server struct {
@@ -535,6 +537,54 @@ func (s *Server) executeTool(_ context.Context, userID uint, name string, rawArg
 			"water":  resp,
 		})
 
+	case "search_foods":
+		var args struct {
+			Keyword  string `json:"keyword"`
+			Category string `json:"category"`
+			Limit    int    `json:"limit"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil {
+			return toolError("invalid arguments: " + err.Error())
+		}
+		foods, err := s.backend.SearchFoods(userID, strings.TrimSpace(args.Keyword), strings.TrimSpace(args.Category))
+		if err != nil {
+			return toolError(err.Error())
+		}
+		limit := args.Limit
+		if limit <= 0 || limit > 100 {
+			limit = 30
+		}
+		if len(foods) > limit {
+			foods = foods[:limit]
+		}
+		type slimFood struct {
+			ID       uint    `json:"id"`
+			Name     string  `json:"name"`
+			Category string  `json:"category"`
+			Calories float64 `json:"calories_per_100g"`
+			Protein  float64 `json:"protein_per_100g"`
+			Carbs    float64 `json:"carbs_per_100g"`
+			Fat      float64 `json:"fat_per_100g"`
+		}
+		out := make([]slimFood, 0, len(foods))
+		for _, f := range foods {
+			out = append(out, slimFood{
+				ID: f.ID, Name: f.Name, Category: f.Category,
+				Calories: f.Calories, Protein: f.Protein, Carbs: f.Carbs, Fat: f.Fat,
+			})
+		}
+		return toolJSON(map[string]interface{}{
+			"count": len(out),
+			"foods": out,
+		})
+
+	case "get_weekly_report":
+		rep, err := s.backend.GetWeeklyReport(userID)
+		if err != nil {
+			return toolError(err.Error())
+		}
+		return toolJSON(rep)
+
 	default:
 		return toolError(fmt.Sprintf("Unknown tool: %s", name))
 	}
@@ -831,6 +881,26 @@ func buildToolDefinitions() []ToolDefinition {
 					"amount_ml":   map[string]interface{}{"type": "integer", "description": "Water intake in ml (1-5000)"},
 					"record_date": map[string]interface{}{"type": "string", "description": "Optional YYYY-MM-DD local date (defaults to today)"},
 				},
+			},
+		},
+		{
+			Name:        "search_foods",
+			Description: "Search Vital Fitness's 134+ Chinese/fitness food library (plus user custom foods) to get accurate per-100g calories and macros before calling log_diet or create_meal_combo.",
+			InputSchema: map[string]interface{}{
+				"type": "object",
+				"properties": map[string]interface{}{
+					"keyword":  map[string]interface{}{"type": "string", "description": "Optional food keyword, e.g. 鸡胸肉, 米饭, 拿铁"},
+					"category": map[string]interface{}{"type": "string", "description": "Optional category: 主食, 肉类, 蔬菜, 水果, 奶制品, 饮品, 零食, 轻食外卖"},
+					"limit":    map[string]interface{}{"type": "integer", "description": "Max items to return (default 30, max 100)"},
+				},
+			},
+		},
+		{
+			Name:        "get_weekly_report",
+			Description: "Get this week's structured fitness review: sessions vs goal, total volume & week-over-week change %, top muscle group, average daily calories, diet/water adherence days, and weekly weight change.",
+			InputSchema: map[string]interface{}{
+				"type":       "object",
+				"properties": map[string]interface{}{},
 			},
 		},
 	}

@@ -93,6 +93,28 @@
 				</scroll-view>
 			</view>
 
+			<!-- 热身组递进规划（点击任意热身组可预览该重量单边配重） -->
+			<view v-if="warmupSets.length > 0" class="orm-box">
+				<view class="orm-head">
+					<text class="orm-title">热身组递进规划</text>
+					<text class="orm-val tabular-nums">目标 {{ totalWeight }} {{ unit }}</text>
+				</view>
+				<scroll-view scroll-x class="orm-scroll" :show-scrollbar="false">
+					<view class="orm-row">
+						<view
+							v-for="w in warmupSets"
+							:key="w.stage"
+							class="orm-chip"
+							@tap="applyTargetWeight(w.weight)"
+						>
+							<text class="orm-pct tabular-nums">{{ w.stage }} · {{ w.hint }}</text>
+							<text class="orm-w tabular-nums">{{ w.weight }} {{ unit }}</text>
+							<text class="orm-r tabular-nums">× {{ w.reps }} 次</text>
+						</view>
+					</view>
+				</scroll-view>
+			</view>
+
 			<view class="plate-apply-btn" @tap="applyToSet">
 				<text>填入当前组（{{ totalWeight }} {{ unit }}）</text>
 			</view>
@@ -105,7 +127,8 @@ import {
 	getPlateSpecs,
 	calculateBarbellPlates,
 	computeTotalFromPlates,
-	buildOneRMPercentages
+	buildOneRMPercentages,
+	buildWarmupSets
 } from '../utils/plateCalc'
 
 export default {
@@ -160,6 +183,9 @@ export default {
 		},
 		oneRMInfo() {
 			return buildOneRMPercentages(this.totalWeight, this.initialReps || 8)
+		},
+		warmupSets() {
+			return buildWarmupSets(this.totalWeight, this.barWeight, this.unit)
 		}
 	},
 	watch: {

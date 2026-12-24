@@ -200,3 +200,33 @@ func (b *ServiceBackend) LogWorkout(userID uint, req *model.CreateWorkoutSession
 func (b *ServiceBackend) LogWater(userID uint, req *model.AddWaterRequest) (*model.DailyWaterResponse, error) {
 	return b.waterService.Add(userID, req)
 }
+
+func (b *ServiceBackend) SearchFoods(userID uint, keyword, category string) ([]model.Food, error) {
+	return b.dietService.GetFoods(keyword, category, userID)
+}
+
+func (b *ServiceBackend) GetWeeklyReport(userID uint) (*model.WeeklyReportResponse, error) {
+	db := utils.GetDB()
+	now := time.Now()
+	monday, _ := service.WeekBounds(now)
+	prevMonday := monday.AddDate(0, 0, -7)
+
+	var workouts []model.Workout
+	db.Preload("Exercise").Where("user_id = ? AND workout_date >= ?", userID, prevMonday).Find(&workouts)
+
+	var diets []model.DietRecord
+	db.Where("user_id = ? AND record_date >= ?", userID, prevMonday).Find(&diets)
+
+	var weights []model.WeightRecord
+	db.Where("user_id = ? AND record_date >= ?", userID, prevMonday).Order("record_date ASC").Find(&weights)
+
+	var water []model.WaterRecord
+	db.Where("user_id = ? AND record_date >= ?", userID, prevMonday.Format("2006-01-02")).Find(&water)
+
+	var user model.User
+	_ = db.Select("weekly_workout_goal").Where("id = ?", userID).First(&user).Error
+	goal := service.EffectiveWeeklyGoal(user.WeeklyWorkoutGoal)
+
+	rep := service.ComputeWeeklyReport(now, goal, workouts, diets, weights, water)
+	return &rep, nil
+}

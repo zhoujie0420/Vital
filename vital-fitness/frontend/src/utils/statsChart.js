@@ -346,3 +346,47 @@ export function computeWeightTrendSummary(records = []) {
     maxWeight: Math.round(Math.max(...valid.map(r => r.weight)) * 10) / 10
   }
 }
+
+/**
+ * 根据当前体重（或 7 日均值）、目标体重与周均变化趋势，预估达成目标所需周数与日期（Goal ETA）
+ * @param {{ currentWeight: number, targetWeight: number, weeklyDelta: number|null, refDate?: Date }} params
+ * @returns {{ status: 'reached'|'on_track'|'off_track'|'insufficient', weeks: number, etaDate: string, text: string }}
+ */
+export function estimateWeightGoalETA({ currentWeight, targetWeight, weeklyDelta, refDate = new Date() } = {}) {
+  const cur = Number(currentWeight) || 0
+  const target = Number(targetWeight) || 0
+  if (cur <= 0 || target <= 0) {
+    return { status: 'insufficient', weeks: 0, etaDate: '', text: '' }
+  }
+
+  const diff = Math.round((target - cur) * 10) / 10
+  if (Math.abs(diff) <= 0.2) {
+    return { status: 'reached', weeks: 0, etaDate: '', text: '已达成目标体重，继续保持当前节律' }
+  }
+
+  if (weeklyDelta === null || weeklyDelta === undefined || Math.abs(Number(weeklyDelta)) < 0.05) {
+    return { status: 'insufficient', weeks: 0, etaDate: '', text: '连续记录 1 周以上后将自动预估达标时间' }
+  }
+
+  const rate = Number(weeklyDelta)
+  // 方向是否一致（减脂需 rate < 0，增重需 rate > 0）
+  if (diff * rate <= 0) {
+    return {
+      status: 'off_track',
+      weeks: 0,
+      etaDate: '',
+      text: diff < 0 ? '近期周均呈上升趋势，可微调热量缺口' : '近期周均呈下降趋势，可适当增加碳水与热量'
+    }
+  }
+
+  const weeks = Math.min(104, Math.max(1, Math.ceil(Math.abs(diff) / Math.abs(rate))))
+  const eta = new Date(refDate)
+  eta.setDate(eta.getDate() + weeks * 7)
+  const etaDate = `${eta.getFullYear()}年${eta.getMonth() + 1}月${eta.getDate()}日`
+  return {
+    status: 'on_track',
+    weeks,
+    etaDate,
+    text: `按当前周均 ${rate > 0 ? '+' : ''}${rate}kg 趋势，预计约 ${weeks} 周后达成（${etaDate}）`
+  }
+}

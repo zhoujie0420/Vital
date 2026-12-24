@@ -122,3 +122,38 @@ export function buildOneRMPercentages(weight, reps) {
     }))
   }
 }
+
+/**
+ * 热身组递进规划器：根据正式组目标重量生成不疲劳且充分激活的热身序列
+ * @param {number} workingWeight
+ * @param {number} [barWeight=20]
+ * @param {'kg'|'lbs'} [unit='kg']
+ * @returns {Array<{ stage: string, pct: number, weight: number, reps: number, hint: string }>}
+ */
+export function buildWarmupSets(workingWeight, barWeight = 20, unit = 'kg') {
+  const target = Number(workingWeight) || 0
+  const bar = Number(barWeight) || (unit === 'lbs' ? 45 : 20)
+  const step = unit === 'lbs' ? 5 : 2.5
+  if (target <= bar) return []
+
+  const roundStep = (val) => Math.max(bar, Math.round(val / step) * step)
+  const rawSteps = [
+    { stage: 'W1', pct: 0, weight: bar, reps: 10, hint: '空杆激活' },
+    { stage: 'W2', pct: 50, weight: roundStep(target * 0.5), reps: 6, hint: '找轨迹' },
+    { stage: 'W3', pct: 70, weight: roundStep(target * 0.7), reps: 4, hint: '神经募集' },
+    { stage: 'W4', pct: 85, weight: roundStep(target * 0.85), reps: 2, hint: '适应重量' }
+  ]
+  if (target >= bar * 3) {
+    rawSteps.push({ stage: 'W5', pct: 92, weight: roundStep(target * 0.92), reps: 1, hint: '冲刺前激活' })
+  }
+
+  const out = []
+  const seen = new Set()
+  for (const s of rawSteps) {
+    if (s.weight >= target) continue
+    if (seen.has(s.weight)) continue
+    seen.add(s.weight)
+    out.push({ ...s, stage: `W${out.length + 1}` })
+  }
+  return out
+}

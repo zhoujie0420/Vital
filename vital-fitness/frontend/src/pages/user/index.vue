@@ -34,8 +34,8 @@
 			</view>
 			<view class="strip-divider"></view>
 			<view class="strip-cell" @tap="goTo('/pages/statistics/index')">
-				<text class="strip-val tabular-nums">{{ overview.currentStreak }} 天</text>
-				<text class="strip-label">当前连续打卡</text>
+				<text class="strip-val tabular-nums">{{ overview.weeklyStreak > 0 ? overview.weeklyStreak + ' 周' : overview.currentStreak + ' 天' }}</text>
+				<text class="strip-label">{{ overview.weeklyStreak > 0 ? '连续达标周数' : '当前连续打卡' }}</text>
 			</view>
 			<view class="strip-divider"></view>
 			<view class="strip-cell" @tap="goTo('/pages/weight/list')">
@@ -65,8 +65,8 @@
 						<AppleIcon name="dumbbell" color="#ffffff" :size="32" />
 					</view>
 					<view>
-						<text class="menu-text">杠铃片配重 & 1RM 速查</text>
-						<text class="menu-sub">单边配重方案与 60%–95% 强度参考表</text>
+						<text class="menu-text">杠铃片配重、1RM 与热身规划</text>
+						<text class="menu-sub">单边配重、60%–95% 强度表与正式组热身递进</text>
 					</view>
 				</view>
 				<AppleIcon name="chevron-right" color="#8E8E93" :size="32" />
@@ -201,6 +201,7 @@
 	const overview = reactive({
 		workoutCount: 0,
 		currentStreak: 0,
+		weeklyStreak: 0,
 		latestWeight: ''
 	})
 
@@ -221,6 +222,7 @@
 		if (!checkLoggedIn()) {
 			overview.workoutCount = 0
 			overview.currentStreak = 0
+			overview.weeklyStreak = 0
 			overview.latestWeight = ''
 			return
 		}
@@ -232,6 +234,7 @@
 			if (dashRes?.data) {
 				overview.workoutCount = Number(dashRes.data.workout_count || 0)
 				overview.currentStreak = Number(dashRes.data.current_streak || 0)
+				overview.weeklyStreak = Number(dashRes.data.weekly_streak || 0)
 				overview.latestWeight = dashRes.data.latest_weight || ''
 			}
 			if (profRes?.data) {

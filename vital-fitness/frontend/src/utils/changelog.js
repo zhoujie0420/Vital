@@ -6,9 +6,20 @@
  * type 取值：feature(新增) / improvement(优化) / fix(修复) / security(安全)
  */
 
-export const CURRENT_VERSION = '2.18.0'
+export const CURRENT_VERSION = '2.19.0'
 
 export const CHANGELOG = [
+  {
+    version: '2.19.0',
+    date: '2026-12-24',
+    title: '目标体重达标日期预估、热身组递进规划与 MCP 15 项全闭环',
+    changes: [
+      { type: 'feature', text: '体重与围度页新增「目标达标时间预估（Goal ETA）」：结合近 7 日均值与周均变化趋势，自动推算预计达成目标体重的周数与日期' },
+      { type: 'feature', text: '杠铃片配重工具升级内置「热身组递进规划器」：根据正式组重量自动生成空杆到 92% 的不疲劳热身序列，点击任意热身组可即时查看单边配重' },
+      { type: 'improvement', text: '「我的」主页概览条统一对齐「连续达标周数」展示' },
+      { type: 'feature', text: '个人 MCP Server 扩充至 15 项工具：新增 search_foods（检索 134+ 食物库营养数据）与 get_weekly_report（读取周度复盘），彻底打通 AI 查营养→记饮食→复盘全闭环' }
+    ]
+  },
   {
     version: '2.18.0',
     date: '2026-12-24',

@@ -26,6 +26,9 @@
 					<text class="goal-set-link" v-else>去设置 ›</text>
 				</view>
 			</view>
+			<view v-if="targetWeight > 0 && goalEta && goalEta.text" class="goal-eta-strip" :class="goalEta.status">
+				<text class="goal-eta-text tabular-nums">{{ goalEta.text }}</text>
+			</view>
 		</view>
 
 		<!-- 体重目标趋势折线图 -->
@@ -188,7 +191,7 @@
 	import { getProfile, updateProfile } from '../../api/user'
 	import { isLoggedIn as checkLoggedIn, requireLogin } from '../../utils/authGuard'
 	import { getShareAppMessage, getShareTimeline } from '../../utils/share'
-	import { BODY_MEASUREMENT_FIELDS, extractLatestMeasurements, formatShortDate, computeWeightTrendSummary } from '../../utils/statsChart'
+	import { BODY_MEASUREMENT_FIELDS, extractLatestMeasurements, formatShortDate, computeWeightTrendSummary, estimateWeightGoalETA } from '../../utils/statsChart'
 	import AppleIcon from '../../components/AppleIcon.vue'
 	import TrendLineChart from '../../components/TrendLineChart.vue'
 	import TopSafeHeader from '../../components/TopSafeHeader.vue'
@@ -249,6 +252,14 @@
 			},
 			weightSummary() {
 				return computeWeightTrendSummary(this.weightList)
+			},
+			goalEta() {
+				if (!this.targetWeight || !this.latestWeight) return null
+				return estimateWeightGoalETA({
+					currentWeight: this.weightSummary?.avg7 || this.latestWeight,
+					targetWeight: this.targetWeight,
+					weeklyDelta: this.weightSummary?.weeklyDelta ?? null
+				})
 			},
 			weightWeeklyDeltaText() {
 				const s = this.weightSummary
@@ -517,6 +528,27 @@
 	font-size: $font-footnote;
 	color: var(--accent-text);
 	font-weight: 600;
+}
+
+.goal-eta-strip {
+	margin-top: 16rpx;
+	padding: 12rpx 18rpx;
+	border-radius: 16rpx;
+	background: var(--fill-2);
+	&.on_track, &.reached {
+		background: var(--accent-tint);
+		.goal-eta-text { color: var(--accent-text); }
+	}
+	&.off_track {
+		background: var(--orange-tint);
+		.goal-eta-text { color: var(--orange); }
+	}
+}
+.goal-eta-text {
+	font-size: 22rpx;
+	font-weight: 600;
+	color: var(--label-2);
+	line-height: 1.4;
 }
 
 // --- Section Card (Chart + Snapshot) ---
