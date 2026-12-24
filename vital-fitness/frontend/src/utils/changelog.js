@@ -6,9 +6,20 @@
  * type 取值：feature(新增) / improvement(优化) / fix(修复) / security(安全)
  */
 
-export const CURRENT_VERSION = '2.17.0'
+export const CURRENT_VERSION = '2.18.0'
 
 export const CHANGELOG = [
+  {
+    version: '2.18.0',
+    date: '2026-12-24',
+    title: '饮食方案搭子一键套用、智能周计划生成器与今日三环打卡卡片',
+    changes: [
+      { type: 'feature', text: '饮食规划新增「分享搭子」带参转发：好友点开后可直接查看方案配比，并支持「按我的体重一键套用」或直接启用' },
+      { type: 'feature', text: '训练计划页新增「智能生成周计划」：按阶段目标（减脂/增肌/力量）与每周可练天数（2-5天）一键生成最优分化排程并同步每周目标' },
+      { type: 'feature', text: '首页顶栏新增「今日三环打卡卡片」Canvas 海报导出，极简 Apple 深色风格一键保存发朋友圈/打卡群' },
+      { type: 'improvement', text: '同步更新个人 MCP 接入文档至 13 项工具（含 log_workout / log_diet / log_water 日常对话打卡示例）' }
+    ]
+  },
   {
     version: '2.17.0',
     date: '2026-12-24',

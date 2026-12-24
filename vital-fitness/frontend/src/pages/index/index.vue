@@ -2,9 +2,14 @@
 	<view class="page">
 		<TopSafeHeader title="摘要" :subtitle="`${todayStr} · ${greetingTime}`">
 			<template #right>
-				<view class="header-avatar" @tap="goTo('/pages/user/index')" aria-label="个人中心">
-					<text v-if="isLoggedIn" class="avatar-letter">{{ (userStore.userInfo?.nickname || '你')[0] }}</text>
-					<AppleIcon v-else name="user" color="#ffffff" :size="30" />
+				<view class="header-right-group">
+					<view class="header-share-btn" @tap="showDailyPoster = true" aria-label="生成今日三环卡片">
+						<AppleIcon name="share" color="#0062CE" :size="28" />
+					</view>
+					<view class="header-avatar" @tap="goTo('/pages/user/index')" aria-label="个人中心">
+						<text v-if="isLoggedIn" class="avatar-letter">{{ (userStore.userInfo?.nickname || '你')[0] }}</text>
+						<AppleIcon v-else name="user" color="#ffffff" :size="30" />
+					</view>
 				</view>
 			</template>
 		</TopSafeHeader>
@@ -254,6 +259,14 @@
 				</view>
 			</view>
 		</view>
+
+		<!-- 今日三环打卡海报弹窗 -->
+		<DailyRingsPosterModal
+			:visible="showDailyPoster"
+			:summary="dailyPosterSummary"
+			:nickname="userStore.userInfo?.nickname || ''"
+			@close="showDailyPoster = false"
+		/>
 	</view>
 </template>
 
@@ -284,6 +297,7 @@
 	import StreakCard from '../../components/StreakCard.vue'
 	import OnboardingCard from '../../components/OnboardingCard.vue'
 	import TopSafeHeader from '../../components/TopSafeHeader.vue'
+	import DailyRingsPosterModal from '../../components/DailyRingsPosterModal.vue'
 
 	const ONBOARDING_DISMISS_KEY = 'vital_onboarding_dismissed_v1'
 	const STARTER_DISMISS_KEY = 'vital_starter_checklist_dismissed_v1'
@@ -306,6 +320,7 @@
 	const todayCarbOverride = ref(null)
 	const pendingOfflineCount = ref(0)
 	const syncingOffline = ref(false)
+	const showDailyPoster = ref(false)
 	const isLoggedIn = computed(() => !!userStore.token)
 	const guestDemoEnabled = ref(isGuestDemoEnabled())
 	const isGuestDemoActive = computed(() => !isLoggedIn.value && guestDemoEnabled.value)
@@ -404,6 +419,19 @@
 	const remainingCal = computed(() => {
 		return Math.round(todayTargets.value.calories - todayConsumed.value.calories)
 	})
+
+	const dailyPosterSummary = computed(() => ({
+		dateLabel: todayStr.value,
+		weeklyWorkouts: Number(dashboard.value.weekly_workouts || 0),
+		weeklyGoal: Number(dashboard.value.weekly_workout_goal || 4),
+		weeklyStreak: Number(dashboard.value.weekly_streak || 0),
+		todayCalories: Math.round(Number(dashboard.value.today_calories || todayConsumed.value.calories || 0)),
+		calorieGoal: Math.round(todayTargets.value.calories || 2000),
+		todayProtein: todayConsumed.value.protein,
+		waterTotal: waterTotal.value,
+		waterGoal: waterGoal.value,
+		latestWeight: dashboard.value.latest_weight || ''
+	}))
 
 	const macroPct = (consumed, target) => {
 		if (!target || target <= 0) return '0%'
@@ -583,6 +611,23 @@
 	min-height: 100vh;
 	background: var(--bg-grouped);
 	padding-bottom: calc(220rpx + env(safe-area-inset-bottom));
+}
+
+.header-right-group {
+	display: flex;
+	align-items: center;
+	gap: 14rpx;
+}
+
+.header-share-btn {
+	width: 60rpx;
+	height: 60rpx;
+	border-radius: 50%;
+	background: var(--accent-tint);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	@include press-effect;
 }
 
 .header-avatar {

@@ -2,14 +2,50 @@
 	<view class="page">
 		<TopSafeHeader title="饮食规划" show-back />
 
-		<!-- 当前方案 — 压缩为一行 -->
-		<view v-if="store.activePlan" class="active-bar" @tap="editPlan(store.activePlan.id)">
-			<view class="ab-left">
+		<!-- 好友分享的饮食方案预览卡（1 带 1 搭子裂变闭环） -->
+		<view v-if="sharedPlan" class="shared-card">
+			<view class="shared-head">
+				<text class="shared-badge">搭子分享的方案</text>
+				<text class="shared-close" @tap="sharedPlan = null">关闭</text>
+			</view>
+			<text class="shared-name">{{ sharedPlan.name }}</text>
+			<text class="shared-meta tabular-nums">
+				{{ typeLabel(sharedPlan.type) }} · {{ sharedPlan.calories }} kcal · 蛋 {{ sharedPlan.protein }}g / 碳 {{ sharedPlan.carbs }}g / 脂 {{ sharedPlan.fat }}g
+			</text>
+			<view class="shared-actions">
+				<view
+					v-if="sharedPlan.templateId && latestWeight > 0"
+					class="shared-btn primary"
+					@tap="applySharedByWeight"
+				>
+					<text>按我的体重 ({{ latestWeight }}kg) 一键套用</text>
+				</view>
+				<view
+					class="shared-btn"
+					:class="sharedPlan.templateId && latestWeight > 0 ? 'secondary' : 'primary'"
+					@tap="applySharedDirectly"
+				>
+					<text>直接套用并启用</text>
+				</view>
+			</view>
+		</view>
+
+		<!-- 当前方案 — 压缩为一行 + 分享给搭子 -->
+		<view v-if="store.activePlan" class="active-bar">
+			<view class="ab-left" @tap="editPlan(store.activePlan.id)">
 				<view class="ab-dot"></view>
 				<text class="ab-name">{{ store.activePlan.name }}</text>
 				<text class="ab-cal">{{ store.activePlan.macroTargets.calories }} kcal</text>
 			</view>
-			<text class="ab-chevron">›</text>
+			<view class="ab-right">
+				<!-- #ifdef MP-WEIXIN -->
+				<button open-type="share" class="ab-share-btn">分享搭子</button>
+				<!-- #endif -->
+				<!-- #ifndef MP-WEIXIN -->
+				<text class="ab-share-btn" @tap.stop="copySharedLink">分享搭子</text>
+				<!-- #endif -->
+				<text class="ab-chevron" @tap="editPlan(store.activePlan.id)">›</text>
+			</view>
 		</view>
 		<view v-else class="no-plan-bar">
 			<text class="np-text">暂未启用方案</text>
@@ -74,11 +110,12 @@
 
 <script setup>
 	import { ref, computed } from 'vue'
-	import { onShow, onShareAppMessage, onShareTimeline } from '@dcloudio/uni-app'
+	import { onLoad, onShow, onShareAppMessage, onShareTimeline } from '@dcloudio/uni-app'
 	import { useDietPlanStore } from '../../store/dietPlan'
 	import { useUserStore } from '../../store'
 	import { PUBLIC_TEMPLATES } from '../../utils/dietPlanTemplates'
 	import { checkWeightDriftForPlan } from '../../utils/dietPlanCalc'
+	import { buildSharedDietPlanPath, parseSharedDietPlanQuery } from '../../utils/dietPlanShare'
 	import { getShareAppMessage, getShareTimeline } from '../../utils/share'
 	import TopSafeHeader from '../../components/TopSafeHeader.vue'
 
@@ -86,6 +123,14 @@
 	const userStore = useUserStore()
 	const systemTemplates = PUBLIC_TEMPLATES
 	const latestWeight = ref(0)
+	const sharedPlan = ref(null)
+
+	onLoad((options) => {
+		const parsed = parseSharedDietPlanQuery(options)
+		if (parsed) {
+			sharedPlan.value = parsed
+		}
+	})
 
 	const followScheduleEnabled = computed(() => {
 		return Boolean(store.activePlan?.cycleConfig?.followWorkoutSchedule)
@@ -125,8 +170,66 @@
 		uni.showToast({ title: `已按 ${latestWeight.value} kg 重算目标`, icon: 'success' })
 	}
 
-	onShareAppMessage(() => getShareAppMessage('dietPlan'))
+	onShareAppMessage(() => {
+		const base = getShareAppMessage('dietPlan')
+		if (store.activePlan) {
+			return {
+				...base,
+				title: `分享我的「${store.activePlan.name}」饮食方案，按你的体重一键套用`,
+				path: buildSharedDietPlanPath(store.activePlan)
+			}
+		}
+		return base
+	})
 	onShareTimeline(() => getShareTimeline('dietPlan'))
+
+	const copySharedLink = () => {
+		if (!store.activePlan) return
+		const path = buildSharedDietPlanPath(store.activePlan)
+		const fullUrl = typeof window !== 'undefined' && window.location?.origin
+			? `${window.location.origin}/#${path}`
+			: path
+		uni.setClipboardData({
+			data: fullUrl,
+			success: () => uni.showToast({ title: '方案分享链接已复制', icon: 'success' })
+		})
+	}
+
+	const applySharedByWeight = () => {
+		if (!sharedPlan.value?.templateId || latestWeight.value <= 0) return
+		const created = store.createPlanFromTemplate(
+			sharedPlan.value.templateId,
+			{ name: sharedPlan.value.name },
+			latestWeight.value
+		)
+		if (created?.id) {
+			store.activatePlan(created.id)
+			sharedPlan.value = null
+			uni.showToast({ title: `已按 ${latestWeight.value}kg 套用并启用`, icon: 'success' })
+		}
+	}
+
+	const applySharedDirectly = () => {
+		if (!sharedPlan.value) return
+		const sp = sharedPlan.value
+		let created = null
+		if (sp.templateId && sp.calories <= 0) {
+			created = store.createPlanFromTemplate(sp.templateId, { name: sp.name }, latestWeight.value || 70)
+		} else {
+			created = store.createCustomPlan({
+				name: sp.name,
+				calories: Math.max(800, sp.calories || 2000),
+				protein: Math.max(0, sp.protein || 140),
+				carbs: Math.max(0, sp.carbs || 200),
+				fat: Math.max(0, sp.fat || 55)
+			})
+		}
+		if (created?.id) {
+			store.activatePlan(created.id)
+			sharedPlan.value = null
+			uni.showToast({ title: '已套用并启用该方案', icon: 'success' })
+		}
+	}
 
 	const goBack = () => uni.navigateBack()
 
@@ -189,11 +292,56 @@
 	border-color: transparent;
 	@include press-effect;
 
-	.ab-left { display: flex; align-items: center; gap: $spacing-sm; }
+	.ab-left { display: flex; align-items: center; gap: $spacing-sm; flex: 1; min-width: 0; }
+	.ab-right { display: flex; align-items: center; gap: 12rpx; flex-shrink: 0; }
+	.ab-share-btn {
+		margin: 0;
+		padding: 6rpx 16rpx;
+		line-height: 1.4;
+		border-radius: 999rpx;
+		background: rgba(255, 255, 255, 0.22);
+		color: #ffffff;
+		font-size: 22rpx;
+		font-weight: 600;
+		border: none;
+		&::after { border: none; }
+	}
 	.ab-dot { width: 14rpx; height: 14rpx; border-radius: 50%; background: #ffffff; }
 	.ab-name { font-size: $font-body; font-weight: 600; color: #ffffff; }
 	.ab-cal { font-size: $font-footnote; color: rgba(255,255,255,0.88); font-variant-numeric: tabular-nums; }
 	.ab-chevron { font-size: 36rpx; color: rgba(255,255,255,0.75); font-weight: 300; }
+}
+
+.shared-card {
+	@include card;
+	padding: $spacing-lg;
+	margin-bottom: $spacing-lg;
+	background: var(--accent-tint);
+	border-color: var(--separator);
+}
+.shared-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10rpx; }
+.shared-badge {
+	padding: 4rpx 14rpx;
+	border-radius: 999rpx;
+	background: var(--accent-fill);
+	color: #ffffff;
+	font-size: 20rpx;
+	font-weight: 700;
+}
+.shared-close { font-size: 24rpx; color: var(--label-3); }
+.shared-name { display: block; font-size: $font-headline; font-weight: 700; color: var(--label); }
+.shared-meta { display: block; font-size: 24rpx; color: var(--label-2); margin-top: 6rpx; }
+.shared-actions { display: flex; flex-wrap: wrap; gap: 12rpx; margin-top: 18rpx; }
+.shared-btn {
+	flex: 1;
+	min-width: 240rpx;
+	text-align: center;
+	padding: 14rpx 20rpx;
+	border-radius: 999rpx;
+	font-size: 24rpx;
+	font-weight: 600;
+	&.primary { background: var(--accent-fill); color: #ffffff; }
+	&.secondary { background: var(--bg-cell); color: var(--accent-text); }
 }
 
 .no-plan-bar {

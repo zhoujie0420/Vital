@@ -9,8 +9,13 @@
 					<text class="rec-title">每周训练排程</text>
 					<text class="rec-sub">点击星期可单独指定模板或设为休息日</text>
 				</view>
-				<view class="sched-preset-pill" @tap="openSplitPlanPicker">
-					<text>一键套用分化</text>
+				<view class="sched-head-actions">
+					<view class="sched-preset-pill primary" @tap="openPlanGenerator">
+						<text>智能生成</text>
+					</view>
+					<view class="sched-preset-pill" @tap="openSplitPlanPicker">
+						<text>分化预设</text>
+					</view>
 				</view>
 			</view>
 			<view class="sched-grid">
@@ -172,6 +177,48 @@
 			</view>
 		</view>
 
+		<!-- 智能周度训练计划生成弹窗 -->
+		<view v-if="showGeneratorModal" class="tpl-modal-mask" @tap="showGeneratorModal = false">
+			<view class="tpl-modal-box" @tap.stop>
+				<text class="tpl-modal-title">智能生成本周训练计划</text>
+				<text class="gen-label">1. 选择阶段目标</text>
+				<view class="gen-chips">
+					<view
+						v-for="g in planGoals"
+						:key="g.key"
+						class="gen-chip"
+						:class="{ active: genGoal === g.key }"
+						@tap="genGoal = g.key"
+					>
+						<text class="gc-name">{{ g.label }}</text>
+					</view>
+				</view>
+
+				<text class="gen-label">2. 每周可训练天数</text>
+				<view class="gen-chips">
+					<view
+						v-for="d in planDaysOptions"
+						:key="d"
+						class="gen-chip"
+						:class="{ active: genDays === d }"
+						@tap="genDays = d"
+					>
+						<text class="gc-name tabular-nums">{{ d }} 天/周</text>
+					</view>
+				</view>
+
+				<view class="gen-preview" v-if="generatedPlanPreview">
+					<text class="gp-title">{{ generatedPlanPreview.title }}</text>
+					<text class="gp-desc">{{ generatedPlanPreview.rationale }}</text>
+				</view>
+
+				<view class="gen-actions">
+					<view class="gen-btn cancel" @tap="showGeneratorModal = false"><text>取消</text></view>
+					<view class="gen-btn apply" @tap="applyGeneratedPlan"><text>一键应用并同步</text></view>
+				</view>
+			</view>
+		</view>
+
 		<!-- 可视化新建 / 编辑自定义训练模板弹窗 -->
 		<TemplateEditorModal
 			:visible="showTplEditor"
@@ -195,6 +242,7 @@
 		buildScheduleFromSplitPlan,
 		parseWorkoutSchedule
 	} from '../../utils/workoutSession'
+	import { PLAN_GOALS, PLAN_DAYS_OPTIONS, generateWeeklyWorkoutPlan } from '../../utils/weeklyPlanGenerator'
 	import AppleIcon from '../../components/AppleIcon.vue'
 	import TopSafeHeader from '../../components/TopSafeHeader.vue'
 	import TemplateEditorModal from '../../components/TemplateEditorModal.vue'
@@ -209,6 +257,11 @@
 				selectedSplitCat: '全部',
 				splitPlans: WORKOUT_SPLIT_PLANS,
 				showSplitPlanModal: false,
+				planGoals: PLAN_GOALS,
+				planDaysOptions: PLAN_DAYS_OPTIONS,
+				showGeneratorModal: false,
+				genGoal: 'bulk',
+				genDays: 3,
 				showTplEditor: false,
 				editingTemplate: null,
 				scheduleWeekdays: SCHEDULE_WEEKDAYS,
@@ -230,6 +283,9 @@
 			},
 			todayScheduleSummary() {
 				return this.workoutSchedule[this.todayWeekdayKey] || null
+			},
+			generatedPlanPreview() {
+				return generateWeeklyWorkoutPlan({ goal: this.genGoal, daysPerWeek: this.genDays })
 			},
 			visibleCustomTemplates() {
 				if (this.selectedSplitCat === '全部' || this.selectedSplitCat === '我的') {
@@ -264,6 +320,23 @@
 			openSplitPlanPicker() {
 				if (!checkLoggedIn()) { requireLogin(); return }
 				this.showSplitPlanModal = true
+			},
+			openPlanGenerator() {
+				if (!checkLoggedIn()) { requireLogin(); return }
+				this.showGeneratorModal = true
+			},
+			async applyGeneratedPlan() {
+				const plan = this.generatedPlanPreview
+				if (!plan) return
+				this.workoutSchedule = plan.schedule
+				this.showGeneratorModal = false
+				try {
+					await updateProfile({
+						workout_schedule: JSON.stringify(plan.schedule),
+						weekly_workout_goal: plan.weeklyGoal
+					})
+					uni.showToast({ title: '周计划已生成并同步', icon: 'success' })
+				} catch (e) {}
 			},
 			async applyWholeWeekSplit(sp) {
 				const sched = buildScheduleFromSplitPlan(sp.id)
@@ -763,5 +836,76 @@
 	font-weight: 600;
 
 	&.cancel { background: $color-fill; color: $color-label-secondary; }
+}
+
+.sched-head-actions {
+	display: flex;
+	align-items: center;
+	gap: 10rpx;
+	flex-shrink: 0;
+}
+.sched-preset-pill.primary {
+	background: var(--accent-fill);
+	text { color: #ffffff; }
+}
+.gen-label {
+	display: block;
+	font-size: 24rpx;
+	font-weight: 600;
+	color: var(--label-2);
+	margin: 16rpx 0 10rpx;
+}
+.gen-chips {
+	display: flex;
+	gap: 12rpx;
+	flex-wrap: wrap;
+}
+.gen-chip {
+	padding: 12rpx 22rpx;
+	border-radius: 999rpx;
+	background: var(--fill-2);
+	color: var(--label);
+	font-size: 24rpx;
+	font-weight: 600;
+	&.active {
+		background: var(--accent-fill);
+		color: #ffffff;
+	}
+}
+.gen-preview {
+	margin-top: 20rpx;
+	padding: 18rpx 20rpx;
+	border-radius: 20rpx;
+	background: var(--accent-tint);
+}
+.gp-title {
+	display: block;
+	font-size: 26rpx;
+	font-weight: 700;
+	color: var(--label);
+}
+.gp-desc {
+	display: block;
+	font-size: 22rpx;
+	color: var(--label-2);
+	margin-top: 6rpx;
+	line-height: 1.45;
+}
+.gen-actions {
+	display: flex;
+	gap: 14rpx;
+	margin-top: 22rpx;
+}
+.gen-btn {
+	flex: 1;
+	height: 82rpx;
+	border-radius: $radius-md;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: $font-subhead;
+	font-weight: 600;
+	&.cancel { background: $color-fill; color: $color-label-secondary; }
+	&.apply { background: var(--accent-fill); color: #ffffff; }
 }
 </style>
