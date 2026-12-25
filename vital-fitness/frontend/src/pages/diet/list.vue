@@ -144,6 +144,17 @@
 			</view>
 		</view>
 
+		<!-- 一键复刻昨日全部餐次（当日为空且前一天有记录时显示，2秒闭合全天饮食） -->
+		<view v-if="todayRecords.length === 0 && prevDayRecords.length > 0" class="copy-prev-card">
+			<view class="cpc-left">
+				<text class="cpc-title">一键复刻前一天饮食</text>
+				<text class="cpc-sub tabular-nums">前一天共 {{ prevDayRecords.length }} 条记录 · {{ prevDayCalories }} kcal</text>
+			</view>
+			<view class="cpc-btn" :class="{ loading: copyingPrevDay }" @tap="copyPrevDayMeals">
+				<text>{{ copyingPrevDay ? '复制中...' : '一键复制' }}</text>
+			</view>
+		</view>
+
 		<!-- 按餐次分区 -->
 		<view class="meal-card" v-for="meal in mealSections" :key="meal.type">
 			<view class="meal-header">
@@ -232,6 +243,7 @@
 				dietList: [], page: 1, pageSize: 50, total: 0, loading: false,
 				showHistory: false,
 				loggingFillerId: '',
+				copyingPrevDay: false,
 				todayKey: today,
 				selectedDate: today,
 				workoutSchedule: '',
@@ -259,6 +271,17 @@
 			},
 			todayRecords() {
 				return this.dietList.filter(r => this.getRecordDate(r) === this.selectedDate)
+			},
+			prevDateKey() {
+				const d = new Date(this.selectedDate + 'T00:00:00')
+				d.setDate(d.getDate() - 1)
+				return toLocalDateKey(d)
+			},
+			prevDayRecords() {
+				return this.dietList.filter(r => this.getRecordDate(r) === this.prevDateKey)
+			},
+			prevDayCalories() {
+				return Math.round(this.prevDayRecords.reduce((s, r) => s + (Number(r.total_calories) || 0), 0))
 			},
 			todayCal() { return this.todayRecords.reduce((s, r) => s + (r.total_calories || 0), 0).toFixed(0) },
 			todayProtein() { return this.todayRecords.reduce((s, r) => s + (r.protein || 0), 0).toFixed(0) },
@@ -379,6 +402,34 @@
 					const res = await getProfile()
 					this.workoutSchedule = res?.data?.workout_schedule || ''
 				} catch (e) {}
+			},
+			async copyPrevDayMeals() {
+				if (this.copyingPrevDay || this.prevDayRecords.length === 0) return
+				if (!checkLoggedIn()) { requireLogin(); return }
+				this.copyingPrevDay = true
+				try {
+					const targetIso = `${this.selectedDate}T12:00:00.000Z`
+					let ok = 0
+					for (const rec of this.prevDayRecords) {
+						await createDietRecord({
+							record_date: targetIso,
+							meal_type: rec.meal_type || 'lunch',
+							food_items: rec.food_items || '[]',
+							total_calories: Number(rec.total_calories) || 0,
+							protein: Number(rec.protein) || 0,
+							carbs: Number(rec.carbs) || 0,
+							fat: Number(rec.fat) || 0,
+							notes: rec.notes || ''
+						})
+						ok++
+					}
+					uni.showToast({ title: `已复制 ${ok} 条饮食记录`, icon: 'success' })
+					await this.refresh()
+				} catch (e) {
+					uni.showToast({ title: '复制失败，请稍后重试', icon: 'none' })
+				} finally {
+					this.copyingPrevDay = false
+				}
 			},
 			async loadWater() {
 				if (!checkLoggedIn()) { this.waterTotal = 0; this.waterRecords = []; return }
@@ -1054,5 +1105,28 @@
 	&.loading {
 		opacity: 0.6;
 	}
+}
+
+.copy-prev-card {
+	@include card;
+	padding: $spacing-md $spacing-lg;
+	margin-bottom: $spacing-md;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: $spacing-md;
+	background: var(--accent-tint);
+	border-color: var(--separator);
+}
+.cpc-left { flex: 1; }
+.cpc-title { display: block; font-size: $font-subhead; font-weight: 700; color: $color-label; }
+.cpc-sub { display: block; font-size: 22rpx; color: $color-label-secondary; margin-top: 4rpx; }
+.cpc-btn {
+	flex-shrink: 0;
+	padding: 10rpx 22rpx;
+	border-radius: 999rpx;
+	background: var(--accent-fill);
+	text { font-size: 24rpx; font-weight: 600; color: #ffffff; }
+	&.loading { opacity: 0.6; }
 }
 </style>

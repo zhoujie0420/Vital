@@ -13,7 +13,7 @@ import (
 const (
 	ProtocolVersion = "2025-03-26"
 	ServerName      = "vital-fitness-mcp"
-	ServerVersion   = "2.19.0"
+	ServerVersion   = "2.21.0"
 )
 
 // JSONRPCRequest 标准 JSON-RPC 2.0 请求结构
@@ -71,6 +71,9 @@ type Backend interface {
 	ListExercises(userID uint, category, keyword string) ([]model.Exercise, error)
 	ListWorkoutTemplates(userID uint) ([]model.WorkoutTemplateDTO, error)
 	CreateWorkoutTemplate(userID uint, req *model.SaveWorkoutTemplateRequest) (*model.WorkoutTemplateDTO, error)
+	UpdateWorkoutTemplate(id, userID uint, req *model.SaveWorkoutTemplateRequest) (*model.WorkoutTemplateDTO, error)
+	DeleteWorkoutTemplate(id, userID uint) error
+	GetDietRecords(userID uint, date string, limit int) ([]model.DietRecord, error)
 	SetWeeklySchedule(userID uint, schedule map[string]WeeklyScheduleDay, weeklyGoal *int) (*model.UserProfile, error)
 	ListDietPlans(userID uint) ([]model.DietPlanDTO, error)
 	CreateDietPlan(userID uint, req *model.UpsertDietPlanRequest, activate bool) (*model.DietPlanDTO, error)
@@ -585,6 +588,70 @@ func (s *Server) executeTool(_ context.Context, userID uint, name string, rawArg
 		}
 		return toolJSON(rep)
 
+	case "update_workout_template":
+		var args struct {
+			TemplateID  uint                         `json:"template_id"`
+			Name        string                       `json:"name"`
+			Description string                       `json:"description"`
+			Exercises   []model.TemplateExerciseItem `json:"exercises"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil {
+			return toolError("invalid arguments: " + err.Error())
+		}
+		if args.TemplateID == 0 {
+			return toolError("template_id is required")
+		}
+		if strings.TrimSpace(args.Name) == "" || len(args.Exercises) == 0 {
+			return toolError("name and non-empty exercises are required")
+		}
+		updated, err := s.backend.UpdateWorkoutTemplate(args.TemplateID, userID, &model.SaveWorkoutTemplateRequest{
+			Name:        strings.TrimSpace(args.Name),
+			Description: strings.TrimSpace(args.Description),
+			Exercises:   args.Exercises,
+		})
+		if err != nil {
+			return toolError(err.Error())
+		}
+		return toolJSON(map[string]interface{}{
+			"status":   "updated",
+			"template": updated,
+		})
+
+	case "delete_workout_template":
+		var args struct {
+			TemplateID uint `json:"template_id"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil {
+			return toolError("invalid arguments: " + err.Error())
+		}
+		if args.TemplateID == 0 {
+			return toolError("template_id is required")
+		}
+		if err := s.backend.DeleteWorkoutTemplate(args.TemplateID, userID); err != nil {
+			return toolError(err.Error())
+		}
+		return toolJSON(map[string]interface{}{
+			"status":      "deleted",
+			"template_id": args.TemplateID,
+		})
+
+	case "get_diet_records":
+		var args struct {
+			Date  string `json:"date"`
+			Limit int    `json:"limit"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil {
+			return toolError("invalid arguments: " + err.Error())
+		}
+		recs, err := s.backend.GetDietRecords(userID, strings.TrimSpace(args.Date), args.Limit)
+		if err != nil {
+			return toolError(err.Error())
+		}
+		return toolJSON(map[string]interface{}{
+			"count":   len(recs),
+			"records": recs,
+		})
+
 	default:
 		return toolError(fmt.Sprintf("Unknown tool: %s", name))
 	}
@@ -901,6 +968,42 @@ func buildToolDefinitions() []ToolDefinition {
 			InputSchema: map[string]interface{}{
 				"type":       "object",
 				"properties": map[string]interface{}{},
+			},
+		},
+		{
+			Name:        "update_workout_template",
+			Description: "Update an existing custom workout template owned by the user (name, description, and ordered exercises).",
+			InputSchema: map[string]interface{}{
+				"type":     "object",
+				"required": []string{"template_id", "name", "exercises"},
+				"properties": map[string]interface{}{
+					"template_id": map[string]interface{}{"type": "integer", "description": "Existing template ID from list_workout_templates"},
+					"name":        map[string]interface{}{"type": "string"},
+					"description": map[string]interface{}{"type": "string"},
+					"exercises":   map[string]interface{}{"type": "array", "description": "Updated exercises list with exercise_id, default_sets, rest_time"},
+				},
+			},
+		},
+		{
+			Name:        "delete_workout_template",
+			Description: "Delete a custom workout template owned by the user by template_id.",
+			InputSchema: map[string]interface{}{
+				"type":     "object",
+				"required": []string{"template_id"},
+				"properties": map[string]interface{}{
+					"template_id": map[string]interface{}{"type": "integer", "description": "Template ID to delete"},
+				},
+			},
+		},
+		{
+			Name:        "get_diet_records",
+			Description: "Read recent itemized diet records (optionally filtered by YYYY-MM-DD date) to review exact meals, calories, and macros.",
+			InputSchema: map[string]interface{}{
+				"type": "object",
+				"properties": map[string]interface{}{
+					"date":  map[string]interface{}{"type": "string", "description": "Optional YYYY-MM-DD local date filter"},
+					"limit": map[string]interface{}{"type": "integer", "description": "Max records to fetch (default 30, max 100)"},
+				},
 			},
 		},
 	}

@@ -35,9 +35,9 @@ Vital Fitness 现已原生开放标准 **Streamable HTTP MCP** 接口（JSON-RPC
 
 ---
 
-## 三、已开放的 15 项 MCP 工具
+## 三、已开放的 18 项 MCP 工具
 
-### 只读洞察（7 项）
+### 只读洞察（8 项）
 | 工具名 | 用途 |
 |---|---|
 | `get_profile_and_goals` | 读取身高、体重、目标体重、每周训练目标、饮水目标与当前每周排程 |
@@ -47,11 +47,14 @@ Vital Fitness 现已原生开放标准 **Streamable HTTP MCP** 接口（JSON-RPC
 | `search_foods` | 检索 134+ 中式/健身食物库（含自定义食物），获取精准每 100g 热量与蛋碳脂用于 `log_diet` |
 | `list_workout_templates` | 查看当前已有的自定义云端训练模板 |
 | `list_diet_plans` | 查看已有饮食规划列表及当前启用的方案 |
+| `get_diet_records` | 读取近期或指定日期（`YYYY-MM-DD`）的逐餐饮食明细与三大营养素 |
 
-### 搭建计划与日常记录（8 项）
+### 搭建计划与日常记录（10 项）
 | 工具名 | 用途 |
 |---|---|
 | `create_workout_template` | 使用真实 `exercise_id` 创建自定义训练模板（含默认组数、组间休息），立即同步到小程序「训练计划」页 |
+| `update_workout_template` | 更新已有自定义训练模板的名称、说明与动作编排 |
+| `delete_workout_template` | 删除指定 `template_id` 的自定义训练模板 |
 | `set_weekly_schedule` | 配置周一至周日（`"1"`..`"7"`）的每周训练排程与每周目标场次，立即同步到「首页」与「训练」页 |
 | `create_diet_plan` | 创建均衡 / 碳循环 / 碳水渐降饮食规划，并可选 `activate: true` 立即启用 |
 | `create_meal_combo` | 创建云端常用餐组合（含食物明细与碳蛋脂），方便在小程序饮食页一键记一餐 |

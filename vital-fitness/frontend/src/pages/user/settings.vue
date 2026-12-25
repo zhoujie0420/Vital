@@ -147,6 +147,21 @@
 					<AppleIcon name="chevron-right" color="#8E8E93" :size="32" />
 				</view>
 			</view>
+			<view v-if="isLoggedIn" class="menu-row" @tap="openImportModal">
+				<view class="menu-left">
+					<view class="menu-icon icon-orange">
+						<AppleIcon name="plus" color="#ffffff" :size="32" />
+					</view>
+					<view>
+						<text class="menu-text">导入训练历史（Strong / Hevy）</text>
+						<text class="menu-sub">粘贴 CSV 导出文本，一键迁移历史训练记录</text>
+					</view>
+				</view>
+				<view class="menu-row-right">
+					<text class="menu-value">CSV</text>
+					<AppleIcon name="chevron-right" color="#8E8E93" :size="32" />
+				</view>
+			</view>
 			<view class="menu-row" @tap="showPrivacyModal = true">
 				<view class="menu-left">
 					<view class="menu-icon icon-teal">
@@ -216,6 +231,29 @@
 
 		<view v-if="isLoggedIn" class="danger-zone">
 			<text class="danger-link" @tap="openDeleteModal">注销账号并清除所有云端数据</text>
+		</view>
+
+		<!-- 隐私保护指引弹窗 -->
+		<view v-if="showImportModal" class="modal-mask" @tap="showImportModal = false">
+			<view class="modal-box" @tap.stop>
+				<text class="modal-title">导入 Strong / Hevy CSV</text>
+				<text class="modal-sub">将 Strong 或 Hevy 导出的 CSV 文本粘贴到下方，系统会自动按场次分组并匹配/新建动作后导入。</text>
+				<textarea
+					v-model="importCsvText"
+					class="import-textarea"
+					maxlength="50000"
+					placeholder="Date,Workout Name,Exercise Name,Set Order,Weight,Reps&#10;2026-12-20,Push Day,Bench Press,1,80,8"
+				/>
+				<text v-if="importPreview.sessions.length > 0" class="import-preview tabular-nums">
+					已解析 {{ importPreview.sessions.length }} 场训练 · 共 {{ importPreview.totalSets }} 组
+				</text>
+				<view class="modal-actions">
+					<view class="modal-btn cancel" @tap="showImportModal = false"><text>取消</text></view>
+					<view class="modal-btn primary" :class="{ disabled: importingCsv || importPreview.sessions.length === 0 }" @tap="runCsvImport">
+						<text>{{ importingCsv ? '导入中...' : '开始导入' }}</text>
+					</view>
+				</view>
+			</view>
 		</view>
 
 		<!-- 隐私保护指引弹窗 -->
@@ -328,12 +366,14 @@
 	import { computed, ref, reactive } from 'vue'
 	import { onShow } from '@dcloudio/uni-app'
 	import { logout, getProfile, bindAccount, exportMyData, deleteMyAccount, listMcpTokens, createMcpToken, revokeMcpToken } from '../../api/user'
+	import { getExercises, createExercise, createWorkoutSession } from '../../api/workout'
 	import { useUserStore } from '../../store'
 	import { useDietPlanStore } from '../../store/dietPlan'
 	import { CURRENT_VERSION } from '../../utils/changelog'
 	import { DEFAULT_MCP_URL, buildMcpClientConfig } from '../../utils/mcpConfig'
 	import { loadWorkoutPrefs, saveWorkoutPrefs, REST_PRESET_OPTIONS } from '../../utils/workoutPrefs'
 	import { getReminderPrefs, saveReminderPrefs, requestWorkoutReminderSubscribe } from '../../utils/reminder'
+	import { parseStrongOrHevyCSV } from '../../utils/dataImport'
 	import AppleIcon from '../../components/AppleIcon.vue'
 	import TopSafeHeader from '../../components/TopSafeHeader.vue'
 
@@ -376,6 +416,10 @@
 	const bindForm = reactive({ username: '', password: '' })
 
 	const exporting = ref(false)
+	const showImportModal = ref(false)
+	const importCsvText = ref('')
+	const importingCsv = ref(false)
+	const importPreview = computed(() => parseStrongOrHevyCSV(importCsvText.value))
 	const showPrivacyModal = ref(false)
 	const showDeleteModal = ref(false)
 	const deleteConfirmText = ref('')
@@ -489,6 +533,56 @@
 		bindForm.username = boundUsername.value || ''
 		bindForm.password = ''
 		showBindModal.value = true
+	}
+
+	const openImportModal = () => {
+		importCsvText.value = ''
+		showImportModal.value = true
+	}
+
+	const runCsvImport = async () => {
+		const parsed = importPreview.value
+		if (importingCsv.value || parsed.sessions.length === 0) return
+		importingCsv.value = true
+		try {
+			const exRes = await getExercises()
+			const exMap = new Map()
+			for (const e of (exRes?.data || [])) {
+				exMap.set(String(e.name || '').trim().toLowerCase(), e.id)
+			}
+			let importedCount = 0
+			for (const sess of parsed.sessions.slice(0, 30)) {
+				const items = []
+				for (const ex of sess.exercises) {
+					const key = ex.name.trim().toLowerCase()
+					let exId = exMap.get(key)
+					if (!exId) {
+						const created = await createExercise({ name: ex.name.trim(), category: '胸部', description: 'CSV 导入动作' })
+						exId = created?.data?.id
+						if (exId) exMap.set(key, exId)
+					}
+					if (exId && ex.sets.length > 0) {
+						items.push({ exercise_id: exId, set_details: ex.sets })
+					}
+				}
+				if (items.length > 0) {
+					await createWorkoutSession({
+						session_title: sess.title,
+						workout_date: `${sess.date}T12:00:00.000Z`,
+						duration_seconds: 3000,
+						notes: 'Strong/Hevy CSV 导入',
+						items
+					})
+					importedCount++
+				}
+			}
+			showImportModal.value = false
+			uni.showToast({ title: `成功导入 ${importedCount} 场训练`, icon: 'success' })
+		} catch (e) {
+			uni.showToast({ title: '导入失败，请检查 CSV 格式', icon: 'none' })
+		} finally {
+			importingCsv.value = false
+		}
 	}
 
 	const submitBind = async () => {
@@ -1133,5 +1227,23 @@
 	color: $color-label-tertiary;
 	text-align: center;
 	padding: 16rpx 0;
+}
+.import-textarea {
+	width: 100%;
+	height: 220rpx;
+	padding: 18rpx;
+	margin: 16rpx 0 12rpx;
+	border-radius: 18rpx;
+	background: var(--fill-2);
+	color: var(--label);
+	font-size: 22rpx;
+	box-sizing: border-box;
+}
+.import-preview {
+	display: block;
+	font-size: 23rpx;
+	font-weight: 600;
+	color: var(--accent-text);
+	margin-bottom: 14rpx;
 }
 </style>

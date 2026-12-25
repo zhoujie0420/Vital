@@ -142,6 +142,35 @@ func (b *ServiceBackend) CreateWorkoutTemplate(userID uint, req *model.SaveWorko
 	return b.templateService.Create(userID, req)
 }
 
+func (b *ServiceBackend) UpdateWorkoutTemplate(id, userID uint, req *model.SaveWorkoutTemplateRequest) (*model.WorkoutTemplateDTO, error) {
+	return b.templateService.Update(id, userID, req)
+}
+
+func (b *ServiceBackend) DeleteWorkoutTemplate(id, userID uint) error {
+	return b.templateService.Delete(id, userID)
+}
+
+func (b *ServiceBackend) GetDietRecords(userID uint, date string, limit int) ([]model.DietRecord, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 30
+	}
+	list, _, err := b.dietService.GetRecords(userID, 1, limit)
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(date) == "" {
+		return list, nil
+	}
+	target := strings.TrimSpace(date)
+	filtered := make([]model.DietRecord, 0, len(list))
+	for _, r := range list {
+		if r.RecordDate.Format("2006-01-02") == target {
+			filtered = append(filtered, r)
+		}
+	}
+	return filtered, nil
+}
+
 func (b *ServiceBackend) SetWeeklySchedule(userID uint, schedule map[string]WeeklyScheduleDay, weeklyGoal *int) (*model.UserProfile, error) {
 	raw, err := json.Marshal(schedule)
 	if err != nil {

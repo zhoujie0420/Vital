@@ -10,6 +10,8 @@ import (
 
 type fakeBackend struct {
 	createdTemplate *model.SaveWorkoutTemplateRequest
+	updatedTemplate *model.SaveWorkoutTemplateRequest
+	deletedTplID    uint
 	savedSchedule   map[string]WeeklyScheduleDay
 	createdPlan     *model.UpsertDietPlanRequest
 	activatedPlan   bool
@@ -38,6 +40,17 @@ func (f *fakeBackend) ListWorkoutTemplates(userID uint) ([]model.WorkoutTemplate
 func (f *fakeBackend) CreateWorkoutTemplate(userID uint, req *model.SaveWorkoutTemplateRequest) (*model.WorkoutTemplateDTO, error) {
 	f.createdTemplate = req
 	return &model.WorkoutTemplateDTO{ID: 99, Name: req.Name, Exercises: req.Exercises}, nil
+}
+func (f *fakeBackend) UpdateWorkoutTemplate(id, userID uint, req *model.SaveWorkoutTemplateRequest) (*model.WorkoutTemplateDTO, error) {
+	f.updatedTemplate = req
+	return &model.WorkoutTemplateDTO{ID: id, Name: req.Name, Exercises: req.Exercises}, nil
+}
+func (f *fakeBackend) DeleteWorkoutTemplate(id, userID uint) error {
+	f.deletedTplID = id
+	return nil
+}
+func (f *fakeBackend) GetDietRecords(userID uint, date string, limit int) ([]model.DietRecord, error) {
+	return []model.DietRecord{{ID: 1, UserID: userID, MealType: "lunch", TotalCalories: 620}}, nil
 }
 func (f *fakeBackend) SetWeeklySchedule(userID uint, schedule map[string]WeeklyScheduleDay, weeklyGoal *int) (*model.UserProfile, error) {
 	f.savedSchedule = schedule
@@ -113,8 +126,8 @@ func TestMCPHandshakeAndToolCatalog(t *testing.T) {
 	if listResp.Error != nil {
 		t.Fatalf("tools/list error: %+v", listResp.Error)
 	}
-	if len(srv.Tools()) != 15 {
-		t.Fatalf("expected 15 MCP tools, got %d", len(srv.Tools()))
+	if len(srv.Tools()) != 18 {
+		t.Fatalf("expected 18 MCP tools, got %d", len(srv.Tools()))
 	}
 }
 
@@ -298,5 +311,54 @@ func TestMCPPlanningToolsEndToEnd(t *testing.T) {
 	res = resp.Result.(ToolCallResult)
 	if res.IsError || !strings.Contains(res.Content[0].Text, "12500") {
 		t.Fatalf("get_weekly_report failed: %+v", res)
+	}
+
+	// 11. Update workout template
+	resp, _ = srv.HandleRequest(context.Background(), 7, &JSONRPCRequest{
+		JSONRPC: "2.0",
+		ID:      json.RawMessage(`20`),
+		Method:  "tools/call",
+		Params: json.RawMessage(`{
+			"name": "update_workout_template",
+			"arguments": {
+				"template_id": 99,
+				"name": "四分化·胸三头 v2",
+				"exercises": [{"exercise_id": 1, "default_sets": 5, "rest_time": 120}]
+			}
+		}`),
+	})
+	res = resp.Result.(ToolCallResult)
+	if res.IsError || fb.updatedTemplate == nil || fb.updatedTemplate.Name != "四分化·胸三头 v2" {
+		t.Fatalf("update_workout_template failed: %+v", res)
+	}
+
+	// 12. Delete workout template
+	resp, _ = srv.HandleRequest(context.Background(), 7, &JSONRPCRequest{
+		JSONRPC: "2.0",
+		ID:      json.RawMessage(`21`),
+		Method:  "tools/call",
+		Params: json.RawMessage(`{
+			"name": "delete_workout_template",
+			"arguments": {"template_id": 99}
+		}`),
+	})
+	res = resp.Result.(ToolCallResult)
+	if res.IsError || fb.deletedTplID != 99 {
+		t.Fatalf("delete_workout_template failed: %+v", res)
+	}
+
+	// 13. Get diet records
+	resp, _ = srv.HandleRequest(context.Background(), 7, &JSONRPCRequest{
+		JSONRPC: "2.0",
+		ID:      json.RawMessage(`22`),
+		Method:  "tools/call",
+		Params: json.RawMessage(`{
+			"name": "get_diet_records",
+			"arguments": {"limit": 10}
+		}`),
+	})
+	res = resp.Result.(ToolCallResult)
+	if res.IsError || !strings.Contains(res.Content[0].Text, "620") {
+		t.Fatalf("get_diet_records failed: %+v", res)
 	}
 }

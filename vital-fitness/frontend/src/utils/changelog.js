@@ -6,9 +6,19 @@
  * type 取值：feature(新增) / improvement(优化) / fix(修复) / security(安全)
  */
 
-export const CURRENT_VERSION = '2.20.0'
+export const CURRENT_VERSION = '2.21.0'
 
 export const CHANGELOG = [
+  {
+    version: '2.21.0',
+    date: '2026-12-24',
+    title: '一键复刻昨日饮食、Strong/Hevy CSV 导入与 MCP 18 项工具闭环',
+    changes: [
+      { type: 'feature', text: '饮食记录页新增「一键复刻前一天饮食」：当日为空且前一天有记录时，1 次点击即可复制全部餐次，大幅降低减脂期复记阻力' },
+      { type: 'feature', text: '设置页新增「导入训练历史（Strong / Hevy CSV）」：支持粘贴 CSV 一键解析场次、自动匹配或新建动作并批量导入云端' },
+      { type: 'feature', text: '个人 MCP Server 扩充至 18 项工具：补齐 update_workout_template、delete_workout_template 与 get_diet_records，支持外部 AI 客户端迭代修改训练模板与复盘饮食明细' }
+    ]
+  },
   {
     version: '2.20.0',
     date: '2026-12-24',
